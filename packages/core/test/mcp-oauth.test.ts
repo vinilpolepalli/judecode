@@ -427,28 +427,14 @@ describe("MCP OAuth", () => {
   describe("client registration", () => {
     const cimd = { client_id_metadata_document_supported: true, token_endpoint_auth_methods_supported: ["none"] }
 
-    test("uses the client metadata document when the server supports public CIMD clients", async () => {
-      const { server, registrations, tokenRequests } = authorizationServer(cimd)
-      const credential = await Effect.runPromise(
-        Effect.scoped(
-          Effect.gen(function* () {
-            const { authorization, url } = yield* start(server)
-            expect(url.searchParams.get("client_id")).toBe(McpOAuth.CLIENT_METADATA_URL)
-            const redirect = new URL(url.searchParams.get("redirect_uri")!)
-            redirect.searchParams.set("code", "accepted")
-            redirect.searchParams.set("state", url.searchParams.get("state")!)
-            yield* Effect.promise(() => fetch(redirect))
-            return yield* authorization.callback
-          }),
-        ),
-      ).finally(() => server.stop(true))
-
-      expect(registrations).toHaveLength(0)
-      expect(tokenRequests[0]?.get("client_id")).toBe(McpOAuth.CLIENT_METADATA_URL)
-      expect(McpOAuth.clientFromCredential(credential)).toEqual({
-        client_id: McpOAuth.CLIENT_METADATA_URL,
-        issuer: server.url.origin,
-      })
+    // Jude Code never sends OpenCode's client metadata document (it is hosted on opencode.ai and names OpenCode), so a
+    // server that supports public CIMD clients gets a dynamic registration with Jude Code's own metadata.
+    test("registers dynamically even when the server supports public CIMD clients", async () => {
+      const { server, registrations } = authorizationServer(cimd)
+      const { url } = await Effect.runPromise(Effect.scoped(start(server))).finally(() => server.stop(true))
+      expect(url.searchParams.get("client_id")).toBe("registered")
+      expect(url.searchParams.get("client_id")).not.toBe(McpOAuth.CLIENT_METADATA_URL)
+      expect(registrations).toHaveLength(1)
     })
 
     test("registers dynamically when the server does not accept public clients", async () => {
@@ -460,10 +446,10 @@ describe("MCP OAuth", () => {
       expect(url.searchParams.get("client_id")).toBe("registered")
       expect(registrations).toHaveLength(1)
       expect(registrations[0]).toMatchObject({
-        client_name: "opencode",
-        client_uri: "https://opencode.ai",
-        logo_uri: "https://opencode.ai/web-app-manifest-512x512.png",
+        client_name: "Jude Code",
+        client_uri: "https://github.com/vinilpolepalli/judecode",
       })
+      expect(registrations[0]).not.toHaveProperty("logo_uri")
     })
 
     test("redeems the code with the localhost redirect a server sent the browser back to", async () => {

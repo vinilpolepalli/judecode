@@ -1,0 +1,15 @@
+# gitleaks configuration: the default rules, plus the test fixtures whose secret-shaped strings are fakes.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fake secrets in test fixtures (redaction tests, recorded provider sessions, WebSocket sample keys)"
+paths = [
+  '''packages/core/test/plugin/provider/claude-agent/fixtures/recordings/.*\.jsonl''',
+  '''packages/core/test/fixture/machine-v3\.json''',
+  '''packages/http-recorder/test/(http|redaction|record-replay)\.test\.ts''',
+  '''packages/jude/test/claude-code\.test\.ts''',
+  '''packages/plugin-browser/test/stream-tunnel\.test\.ts''',
+  '''packages/server/test/(browser-tunnel|machine-link)\.test\.ts''',
+  '''packages/tui/test/config(-v2)?\.test\.tsx''',
+]

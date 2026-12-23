@@ -81,7 +81,8 @@ export interface Interface extends State.Transformable<Editor> {
   /** Enabled models of the given types, chat when none are given. Only chat models are offered for sessions. */
   readonly available: (types?: readonly Model.Type[]) => Effect.Effect<readonly Info[]>
   readonly default: () => Effect.Effect<Info | undefined>
-  readonly small: (providerID: Provider.ID) => Effect.Effect<Info | undefined>
+  /** The small model of the same family, provider and region as `like`: a person who chose Claude may have no other. */
+  readonly small: (like: Pick<Info, "id" | "providerID" | "family">) => Effect.Effect<Info | undefined>
 }
 
 export class Service extends Context.Service<Service, Interface>()("@opencode/Model") {}
@@ -313,24 +314,33 @@ const layer = Layer.effect(
         const model = requested && value.byProvider.get(requested.providerID)?.get(requested.modelID)
         return model?.enabled ? model : value.available.find(supportsText)
       }),
-      small: Effect.fn("Model.small")(function* (providerID) {
+      small: Effect.fn("Model.small")(function* (like) {
+        const small = SMALL.find((item) => like.family !== undefined && item.of.test(like.family))
+        if (!small) return undefined
         const value = yield* read()
-        const models = value.available.filter(
+        // Bedrock and OpenRouter put the region or the vendor before the name, as in `eu.anthropic.claude-sonnet-5-5`.
+        const before = (id: string) => id.slice(0, Math.max(0, id.indexOf(small.name)))
+        return value.available.find(
           (model) =>
-            model.providerID === providerID &&
+            model.family === small.family &&
+            model.providerID === like.providerID &&
+            before(model.id) === before(like.id) &&
             model.status === "active" &&
             model.capabilities.input.some((item) => item.startsWith("text")) &&
             model.capabilities.output.some((item) => item.startsWith("text")),
         )
-        return ["gpt-luna", "gemini-flash-lite", "gemini-flash", "claude-haiku"].flatMap(
-          (family) => models.find((model) => model.family === family) ?? [],
-        )[0]
       }),
     })
   }),
 )
 
 export const node = makeLocationNode({ service: Service, layer, deps: [Provider.node, Bus.node, Location.node] })
+
+// The small model of each family that has one for short work such as titles.
+const SMALL = [
+  { of: /^claude\b/, name: "claude", family: "claude-haiku" },
+  { of: /^gpt\b(?!-oss)/, name: "gpt", family: "gpt-luna" },
+]
 
 // Signed out, only free OpenCode models are enabled. Clients default to the first available model, so keep
 // these free models ahead of each new free launch instead of letting release order pick the default.

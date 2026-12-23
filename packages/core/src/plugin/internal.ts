@@ -118,6 +118,8 @@ import { CommandPlugin } from "./command.js"
 import { IdentityPlugin } from "./identity.js"
 import { ForkNoticePlugin } from "./fork-notice.js"
 import { HomeMemoryPlugin } from "./home-memory.js"
+import { JudePlugin } from "./jude.js"
+import { JudeDecisionsPlugin } from "./jude-decisions.js"
 import { PlanPlugin } from "./plan.js"
 import { GoalPlugin } from "./goal.js"
 import { ModelsDevPlugin } from "./models-dev.js"
@@ -319,6 +321,8 @@ const pre = [
   WebSearchTool.Plugin,
   WriteTool.Plugin,
   WarmingPlugin.Plugin,
+  JudePlugin.Plugin,
+  JudeDecisionsPlugin.Plugin,
 ] as const satisfies readonly InternalPlugin[]
 
 const post = [

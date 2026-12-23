@@ -1,6 +1,6 @@
 // Shared counter and lifetime mapping for provider cache lowering.
-import { Effect } from "effect"
-import type { CacheHint, CacheTTL } from "../../schema/index.js"
+import { Effect, Schema } from "effect"
+import { CacheTTL, type CacheHint } from "../../schema/index.js"
 
 export interface Breakpoints {
   remaining: number
@@ -32,6 +32,16 @@ export const cacheControl = () => {
     if (cache === undefined || !take(breakpoints)) return undefined
     return { type: "ephemeral" as const, ttl: cache.ttl }
   }
+}
+
+const isCacheTTL = Schema.is(CacheTTL)
+
+/** Adds up reported cache writes by lifetime. Anything that isn't a lifetime with a token count is left out. */
+export const writeLifetimes = (writes: ReadonlyArray<readonly [ttl: unknown, tokens: unknown]>) => {
+  const total: Record<CacheTTL, number> = {}
+  for (const [ttl, tokens] of writes)
+    if (isCacheTTL(ttl) && typeof tokens === "number") total[ttl] = (total[ttl] ?? 0) + tokens
+  return Object.keys(total).length === 0 ? undefined : total
 }
 
 // OpenAI's request-level lifetime. `prompt_cache_retention` takes only "24h" (or "in_memory") and is the only

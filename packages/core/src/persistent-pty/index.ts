@@ -177,6 +177,8 @@ export interface Interface {
    */
   readonly handoffPrepared: () => boolean
   readonly attach: (id: Pty.ID, input: SubscribeInput) => Effect.Effect<Attachment, NotFoundError | UnavailableError>
+  /** Starts the daemon if needed, so that the first command does not wait for it. */
+  readonly warm: () => Effect.Effect<void, UnavailableError>
   /** Starts the daemon if needed. Fall back to another spawner only on `UnavailableError`. */
   readonly createPipe: (input: CreatePipeInput) => Effect.Effect<PipeInfo, UnavailableError | RequestError>
   /** Resolves when the process exits, on its own connection with no timeout; interrupting closes it. */
@@ -456,6 +458,8 @@ const makeLayer = (options: Options = {}) =>
         }
       })
 
+      const warm = Effect.fn("PersistentPty.warm")(() => Effect.asVoid(request(daemon, { op: "ping" }, true)))
+
       const createPipe = Effect.fn("PersistentPty.createPipe")(function* (input: CreatePipeInput) {
         const response = yield* daemon
           .request(
@@ -527,6 +531,7 @@ const makeLayer = (options: Options = {}) =>
         handoff,
         handoffPrepared: () => Date.now() < handoffExpiresAt,
         attach,
+        warm,
         createPipe,
         waitPipe,
         getPipe,

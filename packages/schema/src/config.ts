@@ -114,7 +114,8 @@ export class Info extends Schema.Class<Info>("Config.Info")({
     description: "Directory defaults for local worktree creation",
   }),
   warming: ConfigWarming.Warming.pipe(optional).annotate({
-    description: "Keep recently active sessions warm with transient model requests (default: false)",
+    description:
+      "Keep the prompt cache of recently active sessions and running subagents alive with small model requests, and write it for an hour in sessions with long pauses. On by default for models that charge extra for cache writes and keep them five minutes; false turns all of it off, true also warms other models.",
   }),
   providers: Schema.Record(Schema.String, ConfigProvider.Info).pipe(optional),
   experimental: ConfigExperimental.Info.pipe(optional),

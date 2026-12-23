@@ -974,6 +974,32 @@ describe("Bedrock Converse route", () => {
     }),
   )
 
+  it.effect("reports how much was written to the cache for each lifetime", () =>
+    Effect.gen(function* () {
+      const usage = (cacheDetails: unknown) =>
+        LLMClient.generate(baseRequest).pipe(
+          Effect.provide(
+            fixedBytes(
+              eventStreamBody(
+                ["messageStop", { stopReason: "end_turn" }],
+                ["metadata", { usage: { inputTokens: 5, outputTokens: 2, cacheWriteInputTokens: 30, cacheDetails } }],
+              ),
+            ),
+          ),
+          Effect.map((response) => response.usage?.cacheWriteLifetimes),
+        )
+
+      expect(
+        yield* usage([
+          { ttl: "1h", inputTokens: 20 },
+          { ttl: "5m", inputTokens: 10 },
+        ]),
+      ).toEqual({ "1h": 20, "5m": 10 })
+      expect(yield* usage(undefined)).toBeUndefined()
+      expect(yield* usage([{ ttl: "forever", inputTokens: 20 }, "odd", { ttl: "5m" }])).toBeUndefined()
+    }),
+  )
+
   it.effect("preserves usage across later metadata events without usage", () =>
     Effect.gen(function* () {
       const body = eventStreamBody(

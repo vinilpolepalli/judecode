@@ -11,10 +11,11 @@ export class Info extends Schema.Class<Info>("Config.Warming")({
     .pipe(optional)
     .annotate({
       description:
-        'Idle time between keep-alive requests (default: "auto"). "auto" uses 90% of the model\'s cache.ttl, or 4 minutes when it has none.',
+        'Idle time between keep-alive requests (default: "auto"). "auto" uses 90% of the cache\'s lifetime, or 4 minutes when it is unknown.',
     }),
   duration: Schema.DurationFromString.pipe(optional).annotate({
-    description: 'Time after the last active request to keep a session warm (default: "30 minutes")',
+    description:
+      "Time after the last active request to keep a session warm (default: 30 minutes, or 3 hours while its cache is written for an hour)",
   }),
 }) {}
 

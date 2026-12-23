@@ -15,6 +15,7 @@ import {
 import { SessionMessage } from "@opencode/schema/session-message"
 import { EOL } from "node:os"
 import { toolOutputText, type MiniToolPart } from "@opencode/tui/mini/tool"
+import { commandWatch, type Activity } from "./command-watch"
 import { UI } from "./ui"
 
 type Input = {
@@ -30,16 +31,25 @@ type Input = {
   auto: boolean
   /** The server is private to this run, so MCP input requests in its location are this run's too. */
   standalone: boolean
+  /** How long to wait for a background command after the answer. Unset, `WAIT_LIMIT`, or less once it goes quiet. */
+  wait?: number
+  /** Lets the commands of a private server run on without it. False when they end with it. */
+  keep: () => Promise<boolean>
+  /** Tells what the commands in the background are doing. */
+  watch?: ReturnType<typeof commandWatch>
   /** Aborted on SIGINT or SIGTERM: the run cancels its Session and background jobs, then returns. */
   signal: AbortSignal
   renderTool: (part: SessionMessageAssistantTool) => Promise<void>
   renderToolError: (part: SessionMessageAssistantTool) => Promise<void>
+  /** How long an undelivered inbox item may wait for its wake to start before the run stops waiting on it. */
+  inboxGrace?: number
 }
 
 type Event = EventSubscribeOutput
 type Job = ExperimentalJobListOutput[number]
 type RunError = { type: string; message: string }
 type Outcome = Pick<SessionMessageIdle, "id" | "outcome" | "error">
+type Command = { id: string; command: string; pid?: number; file: string; sessionID: string; activity: Activity }
 
 type Tool = {
   id: string
@@ -57,11 +67,19 @@ const QUESTION_CANCELLED_FEEDBACK =
 const PERMISSION_REJECTED_FEEDBACK =
   "This non-interactive run cannot ask the user for permission, so the request was rejected. Continue without this action."
 
+/** How long a run waits for a background command that is still working after the answer. */
+const WAIT_LIMIT = 30 * 60_000
+const LOOK_EVERY = 2_000
+const INBOX_GRACE_MS = 2_000
+
 /**
  * Runs one prompt to completion:
  *
  *   admitting → running → settling → waiting for this prompt's jobs → done(exit code)
  *   any state + abort (SIGINT/SIGTERM) → cancelling → done
+ *
+ * Only a job whose result can still come is waited for. A command that serves or has gone quiet is left running, and so
+ * is one that still works at the limit.
  */
 export async function runNonInteractivePrompt(input: Input) {
   const controller = new AbortController()
@@ -78,8 +96,12 @@ export async function runNonInteractivePrompt(input: Input) {
     outcomes: [] as Outcome[],
     // Sessions in this run's tree that own jobs; an execution ending in one can change background state.
     jobSessions: new Set([input.sessionID]),
+    // Set once a job of this run moved to the background.
+    looking: undefined as ReturnType<typeof setInterval> | undefined,
     ended: deferred(),
+    started: deferred(),
   }
+  const watch = input.watch ?? commandWatch()
 
   // Subagents' asks belong to this run too; other sessions on a shared server must be left alone.
   const owned = new Map([[input.sessionID, Promise.resolve(true)]])
@@ -158,12 +180,19 @@ export async function runNonInteractivePrompt(input: Input) {
         if (await ownsForm(event.data.form, event.location)) await cancelForm(event.data.form)
         continue
       }
+      if (event.type === "experimental.job.updated") {
+        if (event.data.info.status === "running" && (await ownsSession(event.data.info.sessionID))) follow()
+        continue
+      }
       if (!("sessionID" in event.data)) continue
       const sessionID = event.data.sessionID
       const terminal = terminalOutcome(event)
       if (state.jobSessions.has(sessionID)) {
-        if (event.type === "session.execution.started" && state.phase === "cancelling")
-          void input.client.session.interrupt({ sessionID }).catch(() => {})
+        if (event.type === "session.execution.started") {
+          if (state.phase === "cancelling") void input.client.session.interrupt({ sessionID }).catch(() => {})
+          state.started.resolve()
+          state.started = deferred()
+        }
         if (terminal) {
           state.ended.resolve()
           state.ended = deferred()
@@ -181,6 +210,7 @@ export async function runNonInteractivePrompt(input: Input) {
   // The jobs this prompt started (older ones belong to someone else), or `[]` while one of their wakes
   // is queued or running. Work moves job → inbox → active, so reading in that order can't miss it.
   const background = async () => {
+    const moved = movement()
     const since = (await state.admission)?.time.created
     if (since === undefined) return undefined
     const jobs = await input.client.experimental.job
@@ -195,16 +225,87 @@ export async function runNonInteractivePrompt(input: Input) {
       state.jobSessions.add(job.sessionID)
       if (job.kind === "subagent") state.jobSessions.add(job.childSessionID)
     })
-    if (running.length > 0) return running
+    return running.length > 0 || (await busy(moved)) ? running : undefined
+  }
+
+  // Any execution in the tree starting or ending from here on means queued work is moving.
+  const movement = () => {
+    const moved = Promise.race([state.started.promise, state.ended.promise])
+    moved.catch(() => {})
+    return moved
+  }
+
+  // Whether a turn in this run's tree is queued or running.
+  const busy = async (moved = movement()) => {
     const inboxes = await Promise.all(
       [...state.jobSessions].map((sessionID) => input.client.session.inbox.list({ sessionID })),
     )
-    if (inboxes.some((inbox) => inbox.length > 0)) return running
     const active = await input.client.session.active()
     for (const sessionID of Object.keys(active)) {
-      if (await ownsSession(sessionID)) return running
+      if (await ownsSession(sessionID)) return true
     }
-    return undefined
+    if (!inboxes.some((inbox) => inbox.length > 0)) return false
+    // A woken inbox item starts its execution within moments. One admitted with `resume: false` after the Session went
+    // idle waits for a wake this run never sends, so waiting on it would never end.
+    return within(moved, input.inboxGrace ?? INBOX_GRACE_MS)
+  }
+
+  // The commands this prompt started that still run, and what each is doing.
+  const look = async (): Promise<Command[]> => {
+    const since = (await state.admission)?.time.created
+    if (since === undefined) return []
+    const { data } = await input.client.shell.list({ location: { directory: input.location.directory } })
+    const commands: Omit<Command, "activity">[] = []
+    for (const { id, command, pid, file, metadata, time } of data) {
+      const sessionID = metadata.sessionID
+      if (time.started < since || typeof sessionID !== "string" || !(await ownsSession(sessionID))) continue
+      commands.push({ id, command, pid, file, sessionID })
+    }
+    const activity = await watch.look(commands)
+    return commands.map((command) => ({ ...command, activity: activity.get(command.id) ?? "working" }))
+  }
+
+  // Looks from when a job moves to the background, so that what it does is known by the time the answer is there.
+  const follow = () => {
+    state.looking ??= setInterval(() => void look().catch(() => {}), LOOK_EVERY)
+  }
+
+  // Waits for a turn that one of these jobs starts. True once only jobs are left that nobody should wait for.
+  let shown = 0
+  const waitedOut = async (jobs: Job[], ended: Promise<void>) => {
+    let since = Date.now()
+    let pending: Job[] | undefined = jobs
+    while (pending && !input.signal.aborted) {
+      if (pending.length > 0) {
+        follow()
+        const commands = await look()
+        const late = Date.now() - since >= (input.wait ?? WAIT_LIMIT)
+        const awaited = pending.some((job) => {
+          if (job.kind === "subagent") return true
+          if (late) return false
+          if (job.kind === "image" || job.kind === "video") return true
+          // A script waits for the commands of its session that are not jobs themselves.
+          const own = commands.filter((command) =>
+            job.kind === "shell"
+              ? command.id === job.shellID
+              : command.sessionID === job.sessionID && !pending?.some((other) => other.id === command.id),
+          )
+          return (
+            own.length === 0 ||
+            own.some(({ activity }) => activity === "working" || (activity === "quiet" && input.wait !== undefined))
+          )
+        })
+        if (!awaited) {
+          if (!(await busy())) return true
+          since = Date.now()
+        }
+        if (pending.length !== shown) render.waiting(pending)
+        shown = pending.length
+      }
+      if (await within(ended, LOOK_EVERY)) return false
+      pending = await background()
+    }
+    return false
   }
 
   const lifecycle = async () => {
@@ -237,7 +338,6 @@ export async function runNonInteractivePrompt(input: Input) {
 
     // running → settling → waiting for this prompt's jobs
     let waited = false
-    let shown = 0
     while (true) {
       const ended = state.ended.promise
       await input.client.experimental.session.wait({ sessionID: input.sessionID })
@@ -246,12 +346,33 @@ export async function runNonInteractivePrompt(input: Input) {
       if (state.failure || state.outcomes.length > 0 || projected.messages.some((item) => item.type === "idle")) {
         const pending = state.failure ? undefined : await background()
         if (!pending) return { ...projected, background: waited }
-        if (pending.length > 0 && pending.length !== shown) render.waiting(pending)
-        shown = pending.length || shown
         waited = true
+        if (await waitedOut(pending, ended)) return { ...projected, background: waited }
+        continue
       }
       await ended
     }
+  }
+
+  // done: what still runs was meant to, or can't be told from what was. It runs on, and the run says so.
+  const leave = async () => {
+    const commands = await look().catch(() => [])
+    if (commands.length === 0) return
+    const kept = !input.standalone || (await input.keep().catch(() => false))
+    render.left(commands, kept)
+    // A background service tells the Session itself. After a private server nobody does.
+    if (!input.standalone || !kept) return
+    await input.client.session
+      .synthetic({
+        sessionID: input.sessionID,
+        description: "Commands left running",
+        text: [
+          "The run ended while these commands were still running. They were left running, and no notice will come when they end.",
+          ...commands.map(({ command, pid, file }) => `- ${command}\n  PID ${pid}, output in ${file}`),
+        ].join("\n"),
+        resume: false,
+      })
+      .catch(() => {})
   }
 
   // cancelling: a wake can still start after the interrupt (the notice each cancelled job queues),
@@ -301,11 +422,13 @@ export async function runNonInteractivePrompt(input: Input) {
     }
     state.phase = "settled"
     await render.reconcile(settled.messages)
+    if (state.looking) await leave()
     const error = finalError(settled, state)
     if (!error) return
     process.exitCode = 1
     render.error(error)
   } finally {
+    clearInterval(state.looking)
     controller.abort()
     void stream.return?.(undefined).catch(() => {})
   }
@@ -480,6 +603,22 @@ function renderer(input: Input) {
       )
     },
 
+    left: (commands: Command[], kept: boolean) => {
+      const list = commands.map(({ id, command, pid, file }) => ({ id, command, pid, output: file }))
+      if (emit("background_left", Date.now(), { running: kept, commands: list })) return
+      for (const { command, pid, file } of commands) {
+        const line = command.trim().replace(/\s+/g, " ")
+        const short = line.length > 100 ? line.slice(0, 99) + "…" : line
+        UI.println(
+          UI.Style.TEXT_DIM +
+            (kept
+              ? `left running: ${short} (PID ${pid}, output in ${file}). To stop it: kill -- -${pid}`
+              : `stopped with the run: ${short}`) +
+            UI.Style.TEXT_NORMAL,
+        )
+      }
+    },
+
     event: async (event: Event) => {
       const time = "created" in event ? event.created : Date.now()
       if (event.type === "session.retry.scheduled") {
@@ -642,6 +781,17 @@ function renderer(input: Input) {
       }
     },
   }
+}
+
+/** Whether `promise` settles within `ms`. */
+function within(promise: Promise<void>, ms: number) {
+  let timer: ReturnType<typeof setTimeout>
+  return Promise.race([
+    promise.then(() => true),
+    new Promise<boolean>((resolve) => {
+      timer = setTimeout(resolve, ms, false)
+    }),
+  ]).finally(() => clearTimeout(timer))
 }
 
 function deferred() {

@@ -69,13 +69,14 @@ const LoginParams = {
   ),
 }
 
-const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME : "opencode", {
-  description: "OpenCode command line interface",
+const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME : "judecode", {
+  description:
+    "Jude Code: a terminal coding agent with a short prompt (alpha; a fork of OpenCode, MIT).\n\n  Jude commands: setup, update, uninstall, learn, status, decisions, daemon, config, calls, stats, claude-code, skill, commit, models, deploy, router (run `judecode <command> --help`)",
   params: {
     ...ServerParams,
     ...PermissionParams,
     directory: Argument.String("directory").pipe(
-      Argument.withDescription("Directory to start OpenCode in"),
+      Argument.withDescription("Directory to start Jude Code in"),
       Argument.optional,
     ),
     continue: Flag.Boolean("continue").pipe(
@@ -92,7 +93,7 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
   },
   commands: [
     Spec.make("upgrade", {
-      description: "Upgrade OpenCode to the latest or a specific version",
+      description: "Install the latest Jude Code release (--check only looks)",
       aliases: ["update"],
       params: {
         target: Argument.String("target").pipe(
@@ -107,7 +108,7 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
       },
     }),
     Spec.make("uninstall", {
-      description: "Uninstall OpenCode, keeping session data, configuration, and state",
+      description: "Remove Jude Code (--purge also deletes your data)",
       params: {
         dryRun: Flag.Boolean("dry-run").pipe(
           Flag.withDescription("Show what would be removed without removing"),
@@ -345,11 +346,11 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
         }),
       ],
     }),
-    Spec.make("models", {
-      description: "List all available models",
+    Spec.make("catalog", {
+      description: "List all available provider models",
       globalFlags: ServerFlags,
     }),
-    Spec.make("stats", {
+    Spec.make("usage", {
       description: "Show shareable usage statistics",
       globalFlags: ServerFlags,
       params: {
@@ -417,7 +418,7 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
       },
     }),
     Spec.make("run", {
-      description: "Run OpenCode with a message",
+      description: "Run Jude Code with a message (non-interactive)",
       globalFlags: ServerFlags,
       params: {
         message: Argument.String("message").pipe(
@@ -447,6 +448,12 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
           Flag.withDescription("Model to use in the format provider/model#variant"),
           Flag.optional,
         ),
+        fast: Flag.Boolean("fast").pipe(
+          Flag.withDescription(
+            "Claude Sonnet 5.5 at medium effort: faster and cheaper, and it solves somewhat fewer tasks",
+          ),
+          Flag.withDefault(false),
+        ),
         agent: Flag.String("agent").pipe(Flag.withDescription("Agent to use"), Flag.optional),
         format: Flag.Literals("format", ["default", "json"]).pipe(
           Flag.withDescription("Output format"),
@@ -465,6 +472,13 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
           Flag.withDefault(false),
         ),
         thinking: Flag.Boolean("thinking").pipe(Flag.withDescription("Show thinking blocks"), Flag.withDefault(false)),
+        wait: Flag.Int("wait").pipe(
+          Flag.withSchema(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
+          Flag.withDescription(
+            "Minutes to wait for a background command after the answer (default: 30, or 1 once it goes quiet)",
+          ),
+          Flag.optional,
+        ),
         ...PermissionParams,
       },
     }),

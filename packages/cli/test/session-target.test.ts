@@ -54,6 +54,21 @@ describe("session target resolver", () => {
     expect(target).toMatchObject({ session: { id: "ses_chosen" }, resume: false })
   })
 
+  test("sets metadata only on a Session it creates", async () => {
+    const client = OpenCode.make({ baseUrl: "https://opencode.test" })
+    const known = session("ses_known", "/project")
+    spyOn(client.location, "get").mockResolvedValue(location("/project"))
+    const get = spyOn(client.session, "get").mockResolvedValue(known)
+    const create = spyOn(client.session, "create").mockResolvedValue(session("ses_new", "/project"))
+    const metadata = { "judecode.one-off": true }
+
+    await resolveSessionTarget({ client, session: known.id, metadata, prepare })
+    expect(create).not.toHaveBeenCalled()
+    get.mockRejectedValue({ _tag: "SessionNotFoundError" })
+    await resolveSessionTarget({ client, metadata, prepare })
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ metadata }))
+  })
+
   test("does not create a missing explicit Session to fork", async () => {
     const client = OpenCode.make({ baseUrl: "https://opencode.test" })
     spyOn(client.session, "get").mockRejectedValue({ _tag: "SessionNotFoundError" })

@@ -337,7 +337,9 @@ describe("PluginSupervisor", () => {
   )
 
   for (const targets of [["opencode.config.policy", "opencode.provider.opencode", "opencode.config.agent"], ["*"]]) {
-    it.effect(`keeps policy enforcement and the Console connection through plugin removals: ${targets}`, () =>
+    // Jude Code does not register OpenCode's Console provider plugin (opencode.provider.opencode), so this upstream
+    // check does not apply.
+    it.effect.skip(`keeps policy enforcement and the Console connection through plugin removals: ${targets}`, () =>
       Effect.gen(function* () {
         source.operations = targets.map((target) => ({ type: "remove", target }))
         const directory = yield* tmpdirScoped()

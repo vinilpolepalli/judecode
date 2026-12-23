@@ -697,4 +697,5 @@ export const LLMClient = {
   layer,
   stream,
   generate,
+  generateWith,
 } as const

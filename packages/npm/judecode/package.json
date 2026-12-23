@@ -1,0 +1,17 @@
+{
+  "name": "judecode",
+  "version": "0.1.0-alpha.1",
+  "description": "Jude Code: a terminal coding agent with a short prompt, a fork of OpenCode (alpha)",
+  "license": "MIT",
+  "homepage": "https://github.com/vinilpolepalli/judecode#readme",
+  "repository": { "type": "git", "url": "git+https://github.com/vinilpolepalli/judecode.git" },
+  "bin": { "judecode": "bin/judecode" },
+  "files": ["bin", "README.md", "LICENSE", "NOTICE"],
+  "os": ["darwin", "linux"],
+  "cpu": ["arm64", "x64"],
+  "optionalDependencies": {
+    "judecode-darwin-arm64": "0.1.0-alpha.1",
+    "judecode-linux-x64": "0.1.0-alpha.1",
+    "judecode-linux-arm64": "0.1.0-alpha.1"
+  }
+}

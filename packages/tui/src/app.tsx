@@ -12,11 +12,11 @@ import { LogProvider, type LogSink } from "./context/log"
 import { ExitProvider, useExit } from "./context/exit"
 import { EpilogueProvider } from "./context/epilogue"
 import { epilogue, type SessionEpilogue } from "./util/presentation"
+import { highlighter } from "./util/highlighter"
 import { Selection } from "./util/selection"
 import {
   CliRenderEvents,
   createCliRenderer,
-  getTreeSitterClient,
   MouseButton,
   type CliRenderer,
   type CliRendererConfig,
@@ -163,6 +163,7 @@ const appBindingCommands = [
   "agent.cycle.reverse",
   "variant.cycle",
   "variant.list",
+  "fast.toggle",
   "speed.cycle",
   "speed.list",
   "provider.connect",
@@ -525,7 +526,7 @@ function App() {
   // and load the markdown grammars itself. Do that once the first frame is out, off the main thread.
   const warmHighlighter = async () => {
     if (disposed) return
-    const client = getTreeSitterClient()
+    const client = highlighter()
     await client.initialize()
     for (const filetype of ["markdown", "markdown_inline"]) {
       if (disposed) return
@@ -660,23 +661,23 @@ function App() {
     if (!terminalTitleEnabled()) return
 
     if (route.data.type === "home") {
-      setTerminalTitle(renderer, "OpenCode")
+      setTerminalTitle(renderer, "Jude Code")
       return
     }
 
     if (route.data.type === "session") {
       const title = session?.title
       if (!title || isFallbackTitle(title)) {
-        setTerminalTitle(renderer, "OpenCode")
+        setTerminalTitle(renderer, "Jude Code")
         return
       }
 
-      setTerminalTitle(renderer, `OC | ${title.length > 40 ? title.slice(0, 37) + "…" : title}`)
+      setTerminalTitle(renderer, `Jude | ${title.length > 40 ? title.slice(0, 37) + "…" : title}`)
       return
     }
 
     if (route.data.type === "plugin") {
-      setTerminalTitle(renderer, `OC | ${route.data.name}`)
+      setTerminalTitle(renderer, `Jude | ${route.data.name}`)
     }
   })
 
@@ -1026,6 +1027,19 @@ function App() {
           dialog.replace(() => <DialogVariant />)
         },
       },
+      ...(local.model.fast.available()
+        ? [
+            {
+              name: "fast.toggle",
+              title: local.model.fast.on() ? "Turn fast mode off" : "Turn fast mode on",
+              category: "Agent",
+              slash: { name: "fast" },
+              run: () => {
+                local.model.fast.toggle()
+              },
+            },
+          ]
+        : []),
       // Only for a model that has other speeds, so nothing about speeds shows for the rest.
       ...(local.model.speed.list().length > 0
         ? [
@@ -1105,7 +1119,7 @@ function App() {
         ? [
             {
               name: "opencode.update",
-              title: "Update OpenCode",
+              title: "Update Jude Code",
               slash: { name: "update" },
               run: () => updater.open?.("manual"),
               category: "System",
@@ -1211,7 +1225,7 @@ function App() {
         name: "docs.open",
         title: "Open docs",
         run: () => {
-          openUrl("https://opencode.ai/docs").catch(() => {})
+          openUrl("https://github.com/vinilpolepalli/judecode#readme").catch(() => {})
           dialog.clear()
         },
         category: "System",

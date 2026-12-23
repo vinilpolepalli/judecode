@@ -2,7 +2,7 @@ import { AmazonBedrockPlugin } from "./provider/amazon-bedrock.js"
 import { AzurePlugin } from "./provider/azure.js"
 import { CerebrasPlugin } from "./provider/cerebras.js"
 import { ChatGPTPlugin } from "./provider/chatgpt.js"
-import { ClaudeAgentPlugin } from "./provider/claude-agent/index.js"
+// import { ClaudeAgentPlugin } from "./provider/claude-agent/index.js"
 import { CloudflareAIGatewayPlugin } from "./provider/cloudflare-ai-gateway.js"
 import { CloudflareWorkersAIPlugin } from "./provider/cloudflare-workers-ai.js"
 import { DatabricksPlugin } from "./provider/databricks.js"
@@ -20,7 +20,7 @@ import { OllamaPlugin } from "./provider/ollama.js"
 import { OpenAIPlugin } from "./provider/openai.js"
 import { OpenAIContextCapsPlugin } from "./provider/openai-context-caps.js"
 import { SnowflakeCortexPlugin } from "./provider/snowflake-cortex.js"
-import { OpencodePlugin } from "./provider/opencode.js"
+// import { OpencodePlugin } from "./provider/opencode.js"
 import { OpenRouterPlugin } from "./provider/openrouter.js"
 import { PoePlugin } from "./provider/poe.js"
 import { PromptCacheKeyPlugin } from "./provider/prompt-cache-key.js"
@@ -49,7 +49,9 @@ export const ProviderPlugins: PluginInternal.InternalPlugin[] = [
   NeonPlugin,
   NvidiaPlugin,
   OllamaPlugin,
-  OpencodePlugin,
+  // Jude Code: OpenCode's hosted services (the Zen and Go model gateways, OpenCode Console sign-in, its web search and
+  // watches) are off. They run on OpenCode's servers and are not part of this fork; sign in with your own provider.
+  // OpencodePlugin,
   SnowflakeCortexPlugin,
   OpenAIPlugin,
   OpenAIContextCapsPlugin,
@@ -60,5 +62,8 @@ export const ProviderPlugins: PluginInternal.InternalPlugin[] = [
   VLLMPlugin,
   XAIPlugin,
   ZenmuxPlugin,
-  ClaudeAgentPlugin,
+  // Jude Code: the Claude Agent provider is off. It drives the user's own `claude` login, which may be a Claude
+  // Free/Pro/Max subscription, and Anthropic does not allow third-party apps to route requests through those plans.
+  // Anthropic API keys (the `anthropic` provider) stay available.
+  // ClaudeAgentPlugin,
 ]

@@ -10,9 +10,9 @@ describe("upgrade command", () => {
     expect(root.exitCode).toBe(0)
     expect(root.stdout).toContain("upgrade")
     expect(help.exitCode).toBe(0)
-    expect(help.stdout).toContain("[<target>]")
-    expect(help.stdout).toContain("--method")
-    expect(help.stdout).toContain("-m")
+    // Jude Code updates through its own install script, so OpenCode's choice of package manager is gone.
+    expect(help.stdout).toContain("judecode update [VERSION]")
+    expect(help.stdout).toContain("--check")
   })
 
   test("detects the installation method and resolves the latest version", async () => {

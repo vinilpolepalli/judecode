@@ -1,7 +1,7 @@
 export * as CodeModeTool from "./tool.js"
 
 import { ToolFailure, type ToolDefinition } from "@opencode/ai/effect"
-import { CodeMode, Namespace, Tool } from "@opencode/codemode"
+import { CodeMode, compactSignature, Namespace, Tool } from "@opencode/codemode"
 import type {
   Content,
   Context as ToolContext,
@@ -22,6 +22,7 @@ import { FileWrite } from "../file-write.js"
 import { Location } from "../location.js"
 import { Permission } from "../permission.js"
 import { PositiveInt } from "../schema.js"
+import { Slim } from "../slim.js"
 import { CodeModeAgents } from "./agents.js"
 import { CodeModeApi } from "./api.js"
 import { CodeModeBun } from "./bun.js"
@@ -154,6 +155,18 @@ const description = (full: boolean) =>
       : []),
   ].join("\n")
 
+const slimDescription = (full: boolean) =>
+  [
+    "Run a JavaScript program that calls tools, works with files and data, and makes HTTP requests. Send plain JavaScript, with no code fence.",
+    full
+      ? "It has `tools`, `fetch`, `path`, and `Bun.file`, `Bun.write` and `Bun.Glob`, but no imports, `fs` or timers."
+      : "It has `tools` and `fetch`, but no imports, file access or timers.",
+    "Each program starts fresh. `return` what you need to see, and await every call: pending ones stop when the program ends.",
+    ...(full
+      ? ["One that passes its timeout keeps running in the background, and you are told when it ends: do not poll."]
+      : []),
+  ].join(" ")
+
 // Mirrors the shell tool's `timeout` and `background`; only with `full_codemode`, where every script runs as a job.
 export const FullInput = Schema.Struct({
   ...CodeMode.Input.fields,
@@ -164,6 +177,14 @@ export const FullInput = Schema.Struct({
     description:
       "Run the script in the background and return immediately with its job ID (useful for long-running work). You will be notified when it completes. DO NOT poll for completion.",
   }),
+})
+
+const SlimFullInput = Schema.Struct({
+  ...CodeMode.Input.fields,
+  timeout: Schema.optionalKey(PositiveInt).annotate({
+    description: "Milliseconds before the program moves to the background (default 120000)",
+  }),
+  background: Schema.optionalKey(Schema.Boolean).annotate({ description: "Start it in the background at once" }),
 })
 
 export const create = (
@@ -179,8 +200,8 @@ export const create = (
 ) => {
   return {
     name: "execute",
-    description: description(services !== undefined),
-    input: services ? FullInput : CodeMode.Input,
+    description: Slim.enabled() ? slimDescription(services !== undefined) : description(services !== undefined),
+    input: services ? Slim.pick(SlimFullInput, FullInput) : CodeMode.Input,
     freeform: { type: "text", field: "code" },
     output: ExecuteOutput,
     execute: ({ code }, context) =>
@@ -218,8 +239,9 @@ export const create = (
         // The files the program changes, shown under the call as it runs and when it ends in the foreground. A failed
         // or stopped one keeps them too, since they really changed.
         const diffs = CodeModeDiffs.make(record(() => {}))
+        const written = CodeMode.keepBackslashes(code, TEXT_PARAMETERS)
         const result = yield* runtime(inventory)
-          .execute(code, undefined, {
+          .execute(written.code, undefined, {
             extensions: runExtensions(services !== undefined, agents !== undefined),
           })
           .pipe(
@@ -266,7 +288,7 @@ export const create = (
         const collected = (yield* Ref.get(files))
           .toSorted((left, right) => left.index - right.index)
           .flatMap((item) => item.files)
-        const output = formatResult(result)
+        const output = formatResult(result, written.warning)
         const value: typeof ExecuteOutput.Type = {
           output,
           toolCalls,
@@ -346,8 +368,34 @@ const isPinned = (registration: Info) => {
   return (pinned ?? registration.options?.pinned) === true
 }
 
+// The part of these results that programs use. `search` gives the whole of it.
+const SLIM_OUTPUT: Readonly<Record<string, string>> = {
+  read: '{ type: "text"; content: string; next?: number } | { type: "directory"; entries: Array<string>; next?: number } | { type: "media" }',
+  shell: "{ exitCode: number | null; output: string; outputPath?: string; shellID?: string }",
+  websearch: "Array<{ url: string; title?: string; content?: string }>",
+}
+
+const slimSignature = (path: string, tool: Tool.Tool<Run>) => {
+  const signature = compactSignature(path, tool)
+  const output = SLIM_OUTPUT[path]
+  const start = signature.indexOf("): Promise<")
+  if (output === undefined || start === -1) return signature
+  // A plugin may have replaced the tool by one with another result.
+  const full = signature.slice(start)
+  if (![...output.matchAll(/\w+\??:/g)].every(([field]) => full.includes(field))) return signature
+  return `${signature.slice(0, start)}): Promise<${output}>`
+}
+
 export const catalog = (inventory: Inventory) => {
   const pinned = new Set(Array.from(inventory.tools.values()).filter(isPinned).map(qualifiedName))
+  const compact = new Map(
+    Slim.enabled()
+      ? Array.from(inventory.tools, ([name, registration]) => [
+          qualifiedName(registration),
+          () => slimSignature(qualifiedName(registration), inventoryTool(inventory, name, registration)),
+        ])
+      : [],
+  )
   const root: CatalogNode = { children: new Map() }
   for (const namespace of inventory.namespaces?.values() ?? []) getNode(root, namespace.name).namespace = namespace
   for (const tool of runtime(inventory).catalog)
@@ -357,7 +405,7 @@ export const catalog = (inventory: Inventory) => {
       description: tool.description,
       // Rendered only for the tools the catalog shows.
       get signature() {
-        return tool.signature
+        return compact.get(tool.path)?.() ?? tool.signature
       },
       pinned: pinned.has(tool.path),
     }
@@ -403,6 +451,9 @@ function runtime(inventory: Inventory) {
   return created
 }
 
+// A shell command and the text of a file keep the backslashes they were written with.
+const TEXT_PARAMETERS = { shell: ["command"], write: ["content"], edit: ["oldString", "newString"] }
+
 /**
  * Runs one program over `inventory` with no model step, binding `bindings` as outer globals.
  */
@@ -424,7 +475,9 @@ export const check = (
     hooks: runHooks,
     limits: input.limits,
   })
-    .execute(input.code, input.bindings, { extensions: runExtensions(input.services !== undefined, false) })
+    .execute(CodeMode.keepBackslashes(input.code, TEXT_PARAMETERS).code, input.bindings, {
+      extensions: runExtensions(input.services !== undefined, false),
+    })
     .pipe(
       Effect.provideService(Run, {
         executeTool: (name, tool, input) => executeTool(name, tool, input).pipe(Effect.map(resultValue)),
@@ -441,23 +494,26 @@ function inventoryTools(inventory: Inventory) {
   // A path may carry namespace metadata, a callable tool, child tools, or all three.
   const root: ToolNode = { children: new Map() }
   for (const namespace of inventory.namespaces?.values() ?? []) getNode(root, namespace.name).namespace = namespace
-  for (const [name, registration] of inventory.tools) {
-    const codemode = registration.options?.codemode
-    // Without Code Mode overrides, the Code Mode definition is the direct one.
-    const child =
-      (typeof codemode === "object" && codemode !== null ? undefined : inventory.definitions?.get(name)) ??
-      definition(registration, true)
-    getNode(root, qualifiedName(registration)).tool = Tool.make({
-      description: child.description,
-      input: child.inputSchema,
-      freeform: registration.freeform !== undefined,
-      // JSON Schema, which Code Mode renders but does not check: Core has validated the result of the tool that ran,
-      // and a plugin may have renamed the call to a tool with another output.
-      output: child.outputSchema ?? { type: ["string", "null"] },
-      execute: (input) => Run.use((run) => run.executeTool(name, registration, input)),
-    })
-  }
+  for (const [name, registration] of inventory.tools)
+    getNode(root, qualifiedName(registration)).tool = inventoryTool(inventory, name, registration)
   return renderTools(root)
+}
+
+function inventoryTool(inventory: Inventory, name: string, registration: Info) {
+  const codemode = registration.options?.codemode
+  // Without Code Mode overrides, the Code Mode definition is the direct one.
+  const child =
+    (typeof codemode === "object" && codemode !== null ? undefined : inventory.definitions?.get(name)) ??
+    definition(registration, true)
+  return Tool.make({
+    description: child.description,
+    input: child.inputSchema,
+    freeform: registration.freeform !== undefined,
+    // JSON Schema, which Code Mode renders but does not check: Core has validated the result of the tool that ran,
+    // and a plugin may have renamed the call to a tool with another output.
+    output: child.outputSchema ?? { type: ["string", "null"] },
+    execute: (input) => Run.use((run) => run.executeTool(name, registration, input)),
+  })
 }
 
 function resultContent(executed: Result) {
@@ -557,25 +613,45 @@ function displayInput(input: unknown): Record<string, typeof Schema.Json.Type> |
   return input as Record<string, typeof Schema.Json.Type>
 }
 
-function formatResult(result: CodeMode.Result) {
+function formatResult(result: CodeMode.Result, warning?: string) {
   const output = result.ok
     ? formatValue(result.value)
     : [result.error.message, ...(result.error.suggestions ?? []).filter((hint) => !result.error.message.includes(hint))]
         .join("\n")
         .trim()
-  const warnings =
-    result.ok && result.warnings && result.warnings.length > 0
-      ? `Warnings:\n${result.warnings.map((item) => `- [${item.kind}] ${item.message}`).join("\n")}`
-      : undefined
+  const items = [
+    ...((result.ok && result.warnings) || []).map((item) => `- [${item.kind}] ${item.message}`),
+    ...(warning === undefined ? [] : [`- ${warning}`]),
+  ]
+  const warnings = items.length > 0 ? `Warnings:\n${items.join("\n")}` : undefined
   const logs = result.logs && result.logs.length > 0 ? `Logs:\n${result.logs.join("\n")}` : undefined
   // A program that only logs returns undefined (sent as null); a "null" line before its logs says nothing.
   const value = result.ok && result.value === null && (warnings || logs) ? undefined : output
   return [value, warnings, logs].filter((part) => part !== undefined && part !== "").join("\n\n")
 }
 
+// A program that reads several files or runs several commands returns their text in an object or array. As JSON, every
+// line break and quote in it costs an escape, so slim mode writes such text out under its path instead.
+function formatSections(value: CodeMode.DataValue, path = ""): string {
+  if (typeof value === "string" && value.includes("\n")) return path === "" ? value : `${path}:\n${value}`
+  if (typeof value !== "object" || value === null || !hasLines(value))
+    return `${path === "" ? "" : `${path}: `}${typeof value === "string" ? value : JSON.stringify(value)}`
+  return Object.entries(value)
+    .map(([key, item]) =>
+      formatSections(item, Array.isArray(value) ? `${path}[${key}]` : path === "" ? key : `${path}.${key}`),
+    )
+    .join("\n")
+}
+
+const hasLines = (value: CodeMode.DataValue): boolean => {
+  if (typeof value === "string") return value.includes("\n")
+  return typeof value === "object" && value !== null && Object.values(value).some(hasLines)
+}
+
 // Compact JSON: indentation adds tokens on every later step without helping the model. Clients pretty-print it.
 function formatValue(value: CodeMode.DataValue) {
   if (typeof value === "string") return value
+  if (Slim.enabled() && hasLines(value)) return formatSections(value)
   return JSON.stringify(value) ?? String(value)
 }
 

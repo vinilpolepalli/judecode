@@ -9,6 +9,7 @@ import { AbsolutePath } from "../schema.js"
 import { Skill } from "../skill.js"
 import { Config } from "../config.js"
 import { Flag } from "../flag.js"
+import { Slim } from "../slim.js"
 import { Global } from "@opencode/util/global"
 import os from "os"
 import opencodeContent from "./skill/opencode.md" with { type: "text" }
@@ -20,9 +21,14 @@ export const OpencodeContent = opencodeContent
 export const ReportContent = reportContent
 
 export const OpencodeDescription =
-  "Use this skill for any question about OpenCode itself, including how OpenCode works, using or configuring it, migrating from V1 to V2, troubleshooting it, developing plugins or integrations, using the OpenCode SDK, clients, server, or API, and contributing to the OpenCode codebase. Also use it for OpenCode agents, commands, skills, tools, permissions, MCP servers, providers, models, themes, keybinds, formatters, the CLI, TUI, desktop app, and web app."
+  "Use this skill for any question about how Jude Code's agent works (it is built on OpenCode, whose documentation this skill follows), including how it works, using or configuring it, migrating from V1 to V2, troubleshooting it, developing plugins or integrations, using the OpenCode SDK, clients, server, or API, and contributing to the OpenCode codebase. Also use it for OpenCode agents, commands, skills, tools, permissions, MCP servers, providers, models, themes, keybinds, formatters, the CLI, TUI, desktop app, and web app."
 const REPORT_DESCRIPTION =
-  "Use when the user wants to report an opencode issue or bug. Collect standard diagnostics, add user-specific reproduction context, and publish the issue with GitHub CLI."
+  "Use when the user wants to report a Jude Code issue or bug. Collect standard diagnostics, add user-specific reproduction context, and publish the issue with GitHub CLI."
+
+// The skills list cuts a long description short, so slim mode names what each is for in one sentence.
+const SLIM_OPENCODE_DESCRIPTION =
+  "How Jude Code and OpenCode, which it is built on, work: configuration, plugins, agents, commands, permissions, MCP, SDK and API, and migrating from V1."
+const SLIM_REPORT_DESCRIPTION = "Report a Jude Code bug: collect diagnostics and publish the issue."
 
 export const Plugin = define({
   id: "opencode.skill",
@@ -36,10 +42,12 @@ export const Plugin = define({
         Skill.Info.make({
           id: Skill.ID.make("opencode"),
           name: Skill.Name.make("OpenCode"),
-          description: OpencodeDescription,
+          description: Slim.pick(SLIM_OPENCODE_DESCRIPTION, OpencodeDescription),
           path: AbsolutePath.make("skill://opencode/SKILL.md"),
           // With opencode:// fetch, its API section points there instead of the `opencode api` command.
-          content: api ? OpencodeContent.replace(/## \[API\][^]*?(?=## \[Client\])/, `${apiContent}\n`) : OpencodeContent,
+          content: api
+            ? OpencodeContent.replace(/## \[API\][^]*?(?=## \[Client\])/, `${apiContent}\n`)
+            : OpencodeContent,
         }),
         api ? files : undefined,
       )
@@ -47,7 +55,7 @@ export const Plugin = define({
         Skill.Info.make({
           id: Skill.ID.make("report"),
           name: Skill.Name.make("Report"),
-          description: REPORT_DESCRIPTION,
+          description: Slim.pick(SLIM_REPORT_DESCRIPTION, REPORT_DESCRIPTION),
           path: AbsolutePath.make("skill://report/SKILL.md"),
           content: reportContent,
         }),

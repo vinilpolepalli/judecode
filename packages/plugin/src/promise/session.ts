@@ -2,6 +2,7 @@ import type { ExperimentalSessionApi, SessionApi } from "@opencode/client/promis
 import type { GenerationOptionsFields, Message, SystemPart } from "@opencode/ai/effect"
 import type { Agent } from "@opencode/schema/agent"
 import type { Model } from "@opencode/schema/model"
+import type { Provider } from "@opencode/schema/provider"
 import type { PromptInput } from "@opencode/schema/prompt-input"
 import type { Session } from "@opencode/schema/session"
 import type { SessionInbox } from "@opencode/schema/session-inbox"
@@ -35,6 +36,11 @@ export interface SessionRequest {
   system: Array<SystemPart>
   messages: Array<SessionRequestMessage>
   options: SessionRequestOptions
+  /**
+   * How long the provider keeps what this request writes to the prompt cache. Unset, the model's `cache.ttl` or the
+   * provider's default applies. A request only reads entries written for the same lifetime. Experimental.
+   */
+  cache?: { ttl?: Provider.CacheTTL }
 }
 
 export interface SessionContext extends SessionRequest {

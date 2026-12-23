@@ -27,6 +27,7 @@ import { useData } from "./data"
 import { usePermission } from "./permission"
 import { useLocation } from "./location"
 import { parse } from "../util/model"
+import { CACHE_REWRITE, effortRewritesCache, fastVariant } from "../util/fast"
 
 export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
   name: "Local",
@@ -286,6 +287,7 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
         ]
           .map((item) => preferences.variant[modelPreferenceKey(item)])
           .find((value) => value !== undefined)
+        const info = findModel(target)
         const variant = normalizeModelVariant(
           preferred ??
             (configured?.providerID === model.providerID && configured.id === model.modelID
@@ -293,9 +295,9 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
               : undefined) ??
             (fallback?.providerID === model.providerID && fallback.modelID === model.modelID
               ? fallback.variant
-              : undefined),
+              : undefined) ??
+            (args.fast ? fastVariant(info) : undefined),
         )
-        const info = findModel(target)
         return {
           providerID: target.providerID,
           modelID: target.modelID,
@@ -352,6 +354,26 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
             selectionKey(durable) === selectionKey(selection)
             ? undefined
             : selection,
+        )
+      }
+
+      /** Returns whether the session has to write its conversation to the cache again for it. */
+      function selectVariant(value: string | undefined) {
+        const m = currentSelection()
+        if (!m) return false
+        const sessionID = route.data.type === "session" ? route.data.sessionID : undefined
+        const durable = sessionID === undefined ? undefined : durableSelection(sessionID)
+        if (sessionID !== undefined) setSessionDraft(sessionID, { ...m, variant: normalizeModelVariant(value) })
+        // A model's speeds share its variant.
+        const standard = standardModel(m)
+        setPreferences("variant", modelPreferenceKey(standard), value ?? "default")
+        void repository.saveVariant(standard, value).catch(() => undefined)
+        return (
+          sessionID !== undefined &&
+          durable !== undefined &&
+          modelPreferenceKey(durable) === modelPreferenceKey(m) &&
+          durable.variant !== normalizeModelVariant(value) &&
+          effortRewritesCache({ providerID: m.providerID, id: m.modelID }, data.session.get(sessionID))
         )
       }
 
@@ -544,20 +566,43 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
             return findModel(m)?.variants?.map((variant) => variant.id) ?? []
           },
           set(value: string | undefined) {
-            const m = currentSelection()
-            if (!m) return
-            if (route.data.type === "session") {
-              setSessionDraft(route.data.sessionID, { ...m, variant: normalizeModelVariant(value) })
-            }
-            // A model's speeds share its variant.
-            const standard = standardModel(m)
-            setPreferences("variant", modelPreferenceKey(standard), value ?? "default")
-            void repository.saveVariant(standard, value).catch(() => undefined)
+            if (selectVariant(value))
+              toast.show({ title: "Effort changed", variant: "info", message: CACHE_REWRITE, duration: 6000 })
           },
           cycle() {
             const variants = this.list()
             if (variants.length === 0) return
             this.set(cycleModelVariant(this.current(), variants))
+          },
+        },
+        fast: {
+          /** Whether the current model has a fast mode. */
+          available() {
+            const m = currentSelection()
+            return m !== undefined && fastVariant(findModel(m)) !== undefined
+          },
+          on() {
+            const m = currentSelection()
+            const fast = m && fastVariant(findModel(m))
+            return fast !== undefined && m?.variant === fast
+          },
+          toggle() {
+            const m = currentSelection()
+            const fast = m && fastVariant(findModel(m))
+            if (!fast) return
+            const on = m.variant !== fast
+            const rewrites = selectVariant(on ? fast : undefined)
+            toast.show({
+              title: on ? "Fast mode on" : "Fast mode off",
+              message: [
+                on
+                  ? "Medium effort: faster and cheaper, and it solves somewhat fewer tasks. New sessions start this way too."
+                  : "The model's own effort, here and in new sessions.",
+                ...(rewrites ? [CACHE_REWRITE] : []),
+              ].join(" "),
+              variant: "info",
+              duration: 6000,
+            })
           },
         },
         speed: {

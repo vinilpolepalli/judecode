@@ -11,6 +11,9 @@ import { RetainedImage } from "./retained-image"
 import { action, parseReleaseVersion, type Policy } from "./updater-action"
 import { errorMessage } from "../util/error"
 
+/** Jude Code never contacts OpenCode's update service. */
+const JUDE_NO_UPSTREAM_UPDATES = true
+
 export const methods = ["curl", "npm", "pnpm", "bun", "yarn", "vp", "brew", "winget"] as const
 
 export type Method = (typeof methods)[number]
@@ -605,7 +608,9 @@ const make = Effect.gen(function* () {
   })
 
   const inspect = Effect.fnUntraced(function* () {
-    if (OPENCODE_LOCAL || ["1", "true"].includes(process.env.OPENCODE_DISABLE_AUTOUPDATE?.toLowerCase() ?? "")) {
+    // Jude Code: OpenCode's update service (opencode.ai/update, its Homebrew formula and npm packages) is for upstream
+    // OpenCode, so the fork never checks it. Update Jude Code by re-running its installer.
+    if (JUDE_NO_UPSTREAM_UPDATES || OPENCODE_LOCAL || ["1", "true"].includes(process.env.OPENCODE_DISABLE_AUTOUPDATE?.toLowerCase() ?? "")) {
       yield* Effect.logInfo("update check skipped", {
         reason: OPENCODE_LOCAL ? "local-install" : "disabled",
         version: OPENCODE_VERSION,
@@ -660,10 +665,15 @@ const make = Effect.gen(function* () {
   })
 
   const check = Effect.fn("cli.updater.check")(function* () {
+    if (JUDE_NO_UPSTREAM_UPDATES)
+      return {
+        type: "unavailable" as const,
+        message: "Leave Jude Code and run `judecode update`.",
+      }
     if (OPENCODE_LOCAL)
       return {
         type: "unavailable" as const,
-        message: "This build runs from a source checkout. Use an installed OpenCode release to check for updates.",
+        message: "This build runs from a source checkout. Update it with git.",
       }
     const detected = yield* method()
     if (!detected && installedOwner) {

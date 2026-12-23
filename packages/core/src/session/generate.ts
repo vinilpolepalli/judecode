@@ -2,7 +2,7 @@ export * as SessionGenerate from "./generate.js"
 
 import type { FileSystem } from "../filesystem.js"
 import { AIError, LLMClient, Message, SystemPart, ToolChoice } from "@opencode/ai/effect"
-import { Effect, type JsonSchema } from "effect"
+import { Clock, Effect, type JsonSchema } from "effect"
 import { Agent } from "../agent.js"
 import { Bus } from "../bus.js"
 import { Database } from "../database/database.js"
@@ -15,6 +15,7 @@ import type { AgentNotFoundError } from "./error.js"
 import { SessionHistory } from "./history.js"
 import { SessionModelRequest } from "./model-request.js"
 import { ModelRetry } from "../model-retry.js"
+import { PromptCache } from "./prompt-cache.js"
 import type { Model } from "../model.js"
 import { Tool } from "@opencode/schema/tool"
 import type { Snapshot } from "../tool.js"
@@ -122,6 +123,7 @@ export const generate = Effect.fn("SessionGenerate.generate")(function* (input: 
       providerID: prepared.model.ref.providerID,
       modelID: prepared.model.ref.id,
     })
+    const sent = yield* Clock.currentTimeMillis
     const send = llm.generate(prepared.prepared.request, prepared.prepared.options).pipe(ModelRetry.retry)
     // Providers or gateways that only accept tool_choice: "auto" reject named toolChoice (#45953). Fall back once to
     // "auto" with only the output tool offered, nudging the model to call it.
@@ -144,6 +146,9 @@ export const generate = Effect.fn("SessionGenerate.generate")(function* (input: 
               .pipe(ModelRetry.retry),
           ),
         )
+    // Another model, tool or system prompt reads another cache than the session's steps do. A keep-alive ping has none.
+    if (input.history !== false && !input.model && !input.output && !input.system)
+      yield* PromptCache.answered(prepared.session.id, sent, prepared.prepared.request.cache)
     const usage = SessionUsage.record(response.usage, prepared.model.cost)
     yield* bus.publish(SessionEvent.UsageRecorded, { sessionID: prepared.session.id, source: "generate", ...usage })
     const call = input.output === undefined ? undefined : response.toolCalls.find((item) => item.name === OUTPUT_TOOL)

@@ -6,6 +6,9 @@ import { ServerConnection } from "../../services/server-connection"
 export default Runtime.handler(Commands.commands.run, (input) =>
   Effect.gen(function* () {
     const { reportRunError, runNonInteractive } = yield* Effect.promise(() => import("../../run/run"))
+    const { fastMode } = yield* Effect.promise(() => import("@opencode/jude/db"))
+    // Kept by the private server this may start (`Slim.unattended`). A background service also serves people.
+    process.env.JUDE_UNATTENDED = "1"
     // A one-off run uses the background service when it is already up, but never leaves a new one running.
     const server = yield* ServerConnection.resolve({ autostart: false }).pipe(
       Effect.tapError((error) => Effect.logError("run could not resolve its server", { cause: error })),
@@ -25,6 +28,7 @@ export default Runtime.handler(Commands.commands.run, (input) =>
           fork: input.fork,
           worktree: Option.getOrUndefined(input.worktree),
           model: Option.getOrUndefined(input.model),
+          fast: input.fast ? "asked" : fastMode() ? "setting" : undefined,
           agent: Option.getOrUndefined(input.agent),
           format: input.format,
           file: [...input.file],
@@ -32,6 +36,7 @@ export default Runtime.handler(Commands.commands.run, (input) =>
           archived: input.archived,
           thinking: input.thinking,
           auto: input.auto || input.yolo || input.dangerouslySkipPermissions,
+          wait: Option.getOrUndefined(input.wait),
         },
         controller.signal,
       ).then(() => resume(Effect.void))

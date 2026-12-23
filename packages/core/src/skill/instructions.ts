@@ -5,6 +5,7 @@ import { Context, Effect, Layer, Schema } from "effect"
 import type { PermissionPolicy } from "../permission/policy.js"
 import { Skill } from "../skill.js"
 import { Instructions } from "../instructions/index.js"
+import { Slim } from "../slim.js"
 
 const Summary = Schema.Struct({
   id: Skill.ID,
@@ -45,6 +46,36 @@ const update = Instructions.listUpdate<Summary>({
   },
 })
 
+// Slim mode's room for descriptions: the listed skills share it, so many skills get a shorter line each.
+const SLIM_LIST_BUDGET = 4_000
+const SLIM_DESCRIPTION = { min: 60, max: 200 }
+
+const slimEntries = (skills: ReadonlyArray<Summary>) => {
+  const share = Math.floor(SLIM_LIST_BUDGET / Math.max(1, skills.length))
+  const limit = Math.min(SLIM_DESCRIPTION.max, Math.max(SLIM_DESCRIPTION.min, share))
+  return skills.map((skill) => `- ${skill.id}: ${Slim.cut(skill.description, limit)}`)
+}
+
+const slimRender = (skills: ReadonlyArray<Summary>) =>
+  [
+    "# Skills",
+    "When a task matches a skill below, load its instructions with the `skill` tool first. A <skill_content> block is one already loaded.",
+    ...slimEntries(skills),
+  ].join("\n")
+
+const slimUpdate = Instructions.listUpdate<Summary>({
+  key: (skill) => skill.id,
+  changed: (before, after) => before.description !== after.description,
+  entries: slimEntries,
+  render: slimRender,
+  text: {
+    replaced: "The available skills have changed. This list replaces the previous one.",
+    added: "New skills are available:",
+    changed: "These skills have changed:",
+    removed: (ids) => `The following skill IDs are no longer available and must not be used: ${ids}.`,
+  },
+})
+
 export interface Interface {
   /** Lists skills the given policy does not deny; callers pass the session's effective permission policy. */
   readonly load: (policy: PermissionPolicy.Policy) => Effect.Effect<Instructions.List>
@@ -71,8 +102,9 @@ const layer = Layer.effect(
           codec: Schema.toCodecJson(Schema.Array(Summary)),
           read: Effect.succeed(available.length === 0 ? Instructions.removed : available),
           render: {
-            initial: render,
-            changed: update,
+            initial: (skills) => (Slim.enabled() ? slimRender(skills) : render(skills)),
+            changed: (previous, current) =>
+              Slim.enabled() ? slimUpdate(previous, current) : update(previous, current),
             removed: () => "Skill guidance is no longer available. Do not use any previously listed skill.",
           },
         })

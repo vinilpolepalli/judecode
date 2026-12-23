@@ -778,7 +778,11 @@ export type ModelCost = {
   tier?: { type: "context"; size: number }
   input: MoneyUSDPerMillionTokens
   output: MoneyUSDPerMillionTokens
-  cache: { read: MoneyUSDPerMillionTokens; write: MoneyUSDPerMillionTokens }
+  cache: {
+    read: MoneyUSDPerMillionTokens
+    write: MoneyUSDPerMillionTokens
+    lifetimes?: { [x: ProviderCacheTTL]: MoneyUSDPerMillionTokens }
+  }
 }
 
 export type GenerateVideoRunning = { id: GenerateVideoID; status: "running" }

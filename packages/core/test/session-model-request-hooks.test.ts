@@ -73,6 +73,31 @@ describe("SessionModelRequest HTTP hooks", () => {
     }).pipe(Effect.provideService(SessionModelTransport.Service, transport)),
   )
 
+  it.effect("asks for the cache lifetime a hook sets, else the model's own", () =>
+    Effect.gen(function* () {
+      const hooks = yield* PluginHooks.Service
+      yield* hooks.register("session", "compaction", (event) =>
+        Effect.sync(() => {
+          event.cache = { ttl: "1h" }
+        }),
+      )
+      const requests = yield* SessionModelRequest.Service.pipe(Effect.provide(SessionModelRequest.layer))
+      const lifetime = (kind: "primary" | "compaction", cache?: typeof model.cache) =>
+        requests[kind]({
+          session,
+          agent: Agent.ID.make("build"),
+          model: { ...model, cache },
+          system: [],
+          messages: [],
+        }).pipe(Effect.map((prepared) => prepared.request.cache))
+
+      expect(yield* lifetime("primary")).toBeUndefined()
+      expect(yield* lifetime("primary", { ttl: "5m" })).toEqual({ ttl: "5m" })
+      expect(yield* lifetime("compaction")).toEqual({ ttl: "1h" })
+      expect(yield* lifetime("compaction", { ttl: "5m" })).toEqual({ ttl: "1h" })
+    }).pipe(Effect.provideService(SessionModelTransport.Service, transport)),
+  )
+
   it.effect("tags every Session request kind on http.request and http.response", () =>
     Effect.gen(function* () {
       const hooks = yield* PluginHooks.Service

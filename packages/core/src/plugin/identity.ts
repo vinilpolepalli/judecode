@@ -5,9 +5,11 @@ import { define } from "@opencode/plugin/effect/plugin"
 import type { SessionHooks } from "@opencode/plugin/effect/session"
 import { Model } from "@opencode/schema/model"
 import { Effect } from "effect"
+import { Slim } from "../slim.js"
 import { OptimizePlugin } from "./optimize.js"
 
 export function identity(model: { readonly name: string; readonly ref: Model.Ref }) {
+  if (Slim.enabled()) return `Your model: ${model.name}, \`${model.ref.providerID}/${model.ref.id}\``
   return [
     "# Your Model",
     `- Name: ${model.name}`,

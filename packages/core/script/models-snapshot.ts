@@ -72,6 +72,23 @@ export async function bundledModelsSnapshot() {
   return snapshot.text
 }
 
+/** Embeds the catalog already normalized. A file, not a string, so its bytes stay out of the module that loads it. */
+export async function prebuiltModelsPlugin(text: string, file: string): Promise<BunPlugin> {
+  const { text: normalized, ...rest } = await Effect.runPromise(ModelsDev.prebuild(text))
+  await Bun.write(file, normalized)
+  return {
+    name: "opencode-models-prebuilt",
+    setup(build) {
+      build.onLoad({ filter: /models-dev[/\\]prebuilt\.ts$/ }, () => ({
+        loader: "js",
+        contents: `import { readFileSync } from "node:fs"
+import file from ${JSON.stringify(file.replaceAll("\\", "/"))} with { type: "file" }
+export default { ...${JSON.stringify(rest)}, read: () => readFileSync(file, "utf8") }`,
+      }))
+    },
+  }
+}
+
 export function modelsSnapshotPlugin(text: string): BunPlugin {
   return {
     name: "opencode-models-snapshot",

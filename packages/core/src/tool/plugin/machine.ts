@@ -9,6 +9,7 @@ import { FileWrite } from "../../file-write.js"
 import { Flag } from "../../flag.js"
 import { Machines } from "../../machine/machines.js"
 import { Permission } from "../../permission.js"
+import { Slim } from "../../slim.js"
 
 const ListOutput = Schema.Struct({ machines: Schema.Array(Machines.Info) })
 
@@ -83,8 +84,10 @@ export const Plugin = {
       .transform((editor) => {
         editor.namespace({
           name: "machine",
-          description:
+          description: Slim.pick(
+            "The user's other paired computers: see which are connected, copy or move files between them, and forward ports. To use one, name it in a path such as `gpu:~/project`, for the file tools or as the shell's `workdir`.",
             "The other computers this server can work on. See which machines exist and which are connected, to pick one or to run the same thing on several. Use a machine by naming it in a path, such as `gpu:~/project`, for the file tools or as the shell tool's workdir. Copy or move a file between two machines, or map a port on one to a port on another; the machines connect to each other directly for it.",
+          ),
         })
         editor.add({
           name: "list",

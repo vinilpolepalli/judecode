@@ -3,6 +3,7 @@ export * as CodeModeInstructions from "./instructions.js"
 import { searchSignature, toolExpression } from "@opencode/codemode"
 import { Effect, Schema } from "effect"
 import { Instructions } from "../instructions/index.js"
+import { Slim } from "../slim.js"
 import { CodeModeCatalog } from "./catalog.js"
 
 // prettier-ignore
@@ -16,6 +17,20 @@ ${hasMoreTools ? `The catalog is partial. Before calling a tool that is not list
 
 ## Code Mode tools (call only inside \`execute\`)`
 
+// Every step sends the conversation again, so slim mode also says how to do more in each one.
+// prettier-ignore
+const slimPrompt = (hasMoreTools: boolean, hasShell: boolean) => `# Programs
+
+\`execute\` runs a JavaScript program. The tools below exist only inside it, as \`await tools.name({ ... })\`. Call your other tools directly, never from a program.${hasMoreTools ? `
+
+Some are only named by group. Before you use one, or to see all of a tool's parameters and results, call \`search("words")\` or \`search({ namespace: "name" })\` in a program: it returns \`{ items: [{ path, description, signature }] }\`, and \`path\` is the expression to call. Never guess a tool name.` : ""}
+
+${hasShell ? `Each step sends the whole conversation again, so put a whole stage of the work in one program:
+- Look: search with enough lines around each match to edit from, and read every other file and range you will need, with \`Promise.all\`.
+- Change: make all the edits, then run the check that proves them. Return only what you need to read.` : `Each step sends the whole conversation again, so make every independent tool call you need in the same step.`}
+
+## Tools inside \`execute\``
+
 // Sent once, when tools arrive that the catalog cannot list in full, so the model learns about `search`.
 // prettier-ignore
 const searchNote = `You can also look up tools that aren't listed with the global \`search(...)\` function inside \`execute\`. Before calling a tool that is not listed, find it this way. Do not guess tool names. Each result's \`path\` is the complete call expression: write it out as code, for example \`await tools.ns.tool_name({ ... })\`. Do not use it as a key such as \`tools[path]\`.
@@ -27,6 +42,22 @@ const UPDATE_BUDGET = 1_000
 export function render(catalog: CodeModeCatalog.Summary) {
   if (catalog.total === 0)
     return "No Code Mode tools are currently available. Later Code Mode catalog updates may add or remove tools. Do not call `execute` unless there is at least one available Code Mode tool."
+
+  if (Slim.enabled())
+    return [
+      slimPrompt(
+        !complete(catalog),
+        catalog.namespaces.some((namespace) => namespace.tools.includes("shell")),
+      ),
+      "",
+      ...catalog.namespaces.flatMap((namespace) => [
+        // A listed tool that is not in a group needs no line for one.
+        ...(namespace.description === undefined && namespace.entries.length === namespace.tools.length
+          ? []
+          : [CodeModeCatalog.namespaceLine(namespace)]),
+        ...namespace.entries.map((entry) => entry.line),
+      ]),
+    ].join("\n")
 
   const tools = catalog.namespaces.flatMap((namespace) => {
     return [CodeModeCatalog.namespaceLine(namespace), ...namespace.entries.map((entry) => entry.line)]

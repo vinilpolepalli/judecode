@@ -61,7 +61,8 @@ for (const flag of [undefined, "1"]) {
           expect(yield* models.available()).toEqual(yield* models.all())
           expect((yield* models.default())?.id).toBe(disabled ? paid : free)
           expect((yield* models.get(providerID, free))?.id).toBe(disabled ? undefined : free)
-          expect((yield* models.small(providerID))?.id).toBe(disabled ? undefined : free)
+          const chosen = { id: paid, providerID, family: Model.Family.make("gpt") }
+          expect((yield* models.small(chosen))?.id).toBe(disabled ? undefined : free)
           if (!disabled) return
           const session = Session.Info.make({
             id: Session.ID.make("ses_free_model"),

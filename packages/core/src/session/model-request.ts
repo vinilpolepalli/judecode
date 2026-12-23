@@ -40,9 +40,11 @@ import { PluginHooks } from "../plugin/hooks.js"
 import { QuestionTool } from "../tool/plugin/question.js"
 import { Tool } from "../tool.js"
 import { SessionAffinity } from "./affinity.js"
+import { JudeTap } from "../jude/tap.js"
 import { SessionModelTransport } from "./model-transport.js"
 import { SessionRunnerModel } from "./runner/model.js"
 import { SessionSchema } from "./schema.js"
+import { Slim } from "../slim.js"
 import { SessionSystemPrompt } from "./system-prompt.js"
 import { toLLMMessages } from "./runner/to-llm-message.js"
 import type { SessionMessage } from "./message.js"
@@ -55,6 +57,9 @@ const IMAGE_REMOVED =
 const OUTPUT_TOKEN_FALLBACK = 32_000
 // No reply needs more, however much the model allows.
 const OUTPUT_TOKEN_MAX = 256_000
+// A GPT model on Bedrock once filled a call with blank space up to its own limit of 128,000 tokens, in 13 minutes. The
+// largest of its 581 other calls in our benchmarks (December 2026) wrote 1,227 tokens.
+const BEDROCK_GPT_OUTPUT_MAX = 32_000
 // Prompt text is estimated at about 4 characters per token, which can run low on dense text such as code.
 const ESTIMATE_ERROR = 0.15
 // Share of the window a turn leaves unused when its output limit is fitted to the room left. Providers count a few
@@ -92,6 +97,10 @@ export interface Input {
   readonly inputTokens?: { readonly measured: number; readonly estimated: number }
 }
 
+/** The most output one call may ask for, on models that are known to run away. */
+export const outputCap = (ref: Model.Ref) =>
+  ref.providerID.startsWith("amazon-bedrock") && /(^|\.)openai\.gpt-/.test(ref.id) ? BEDROCK_GPT_OUTPUT_MAX : undefined
+
 /** The default output limit: the catalog limit, fitted to the room the prompt leaves in the context window. */
 export const outputLimit = (limit: Model.Info["limit"], inputTokens?: Input["inputTokens"], headroom = 0) => {
   const requested = Math.min(limit.output > 0 ? limit.output : OUTPUT_TOKEN_FALLBACK, OUTPUT_TOKEN_MAX)
@@ -101,6 +110,37 @@ export const outputLimit = (limit: Model.Info["limit"], inputTokens?: Input["inp
     inputTokens.measured -
     Math.ceil(inputTokens.estimated * (1 + ESTIMATE_ERROR))
   return Math.min(requested, Math.max(OUTPUT_TOKEN_MIN, room))
+}
+
+const instructionsPart = (instructions: ReadonlyArray<Instructions.Rendered>): SystemPart => ({
+  ...SystemPart.make(Instructions.join(instructions)),
+  metadata: { experimental: { instructions } },
+})
+
+// Instructions that are the same for every project. What follows them names a project, a day or a directory.
+const SHARED = new Set<string>(["core/codemode", "core/codemode-agents"])
+
+const slimInstructions = (instructions: ReadonlyArray<Instructions.Rendered>) => {
+  const shared = instructionsPart(instructions.filter((item) => SHARED.has(item.key)))
+  return [
+    { ...shared, metadata: { ...shared.metadata, shared: true } },
+    instructionsPart(instructions.filter((item) => !SHARED.has(item.key))),
+  ]
+}
+
+/**
+ * Joins everything up to the shared instructions into the first system part. The cache policy marks the end of the
+ * first part, so a new session in any project reads the tools, prompt and catalog an earlier one wrote. It runs after
+ * the plugin hooks, which find the base prompt by its position.
+ */
+const joinShared = (system: ReadonlyArray<SystemPart>): ReadonlyArray<SystemPart> => {
+  const end = system.findLastIndex((part) => part.metadata?.shared === true)
+  if (end < 1) return system
+  const text = system
+    .slice(0, end + 1)
+    .map((part) => part.text)
+    .join("\n\n")
+  return [{ ...system[0]!, text }, ...system.slice(end + 1)]
 }
 
 export const baseTranscript = (input: {
@@ -119,10 +159,7 @@ export const baseTranscript = (input: {
           ? input.agent.system
           : SessionSystemPrompt.make(input.tools.definitions.map((tool) => tool.name)),
       ),
-      {
-        ...SystemPart.make(Instructions.join(input.initial)),
-        metadata: { experimental: { instructions: input.initial } },
-      },
+      ...(Slim.enabled() ? slimInstructions(input.initial) : [instructionsPart(input.initial)]),
     ].filter((part) => part.text.length > 0),
     // Hooks read each stored message's metadata on the messages built from it; `prepare` strips it before the request.
     messages: input.messages.flatMap((message) =>
@@ -287,8 +324,13 @@ export const layer = Layer.effect(
           (t) => [{ description: t.description, input: JSON.parse(JSON.stringify(t.inputSchema)) }, t] as const,
         ),
       )
+      const cap = outputCap(model.ref)
+      const limit =
+        cap === undefined
+          ? model.limit
+          : { ...model.limit, output: model.limit.output > 0 ? Math.min(model.limit.output, cap) : cap }
       // Hooks see the default output limit and may change or remove it. Titles and generate keep the provider default,
-      // because their reasoning is hard to budget.
+      // because their reasoning is hard to budget, except on a model that can run away.
       const shaped = yield* shape(
         {
           sessionID: session.id,
@@ -297,10 +339,12 @@ export const layer = Layer.effect(
           messages: input.messages,
           options:
             kind === "primary"
-              ? { maxTokens: outputLimit(model.limit, input.inputTokens, WINDOW_HEADROOM) }
+              ? { maxTokens: outputLimit(limit, input.inputTokens, WINDOW_HEADROOM) }
               : kind === "compaction"
-                ? { maxTokens: outputLimit(model.limit, input.inputTokens) }
-                : {},
+                ? { maxTokens: outputLimit(limit, input.inputTokens) }
+                : cap === undefined
+                  ? {}
+                  : { maxTokens: limit.output },
         },
         Object.fromEntries(Array.from(given, ([d, t]) => [t.name, d])),
       )
@@ -317,6 +361,7 @@ export const layer = Layer.effect(
       const generation = Object.fromEntries(entries.filter(([k]) => GENERATION_KEYS.has(k))) as GenerationOptionsFields
       const providerOptions = Object.fromEntries(entries.filter(([k]) => !GENERATION_KEYS.has(k)))
       const affinity = SessionAffinity.get(session)
+      const lifetime = shaped.cache?.ttl ?? model.cache?.ttl
       const base = ai.request({
         model: model.model,
         headers: {
@@ -332,8 +377,8 @@ export const layer = Layer.effect(
         },
         // TODO: Persist cache lineage so nested forks reuse the root session's cache key.
         promptCacheKey: /^ses_[0-9a-f]{64}$/.test(affinity) ? affinity.slice(4) : affinity,
-        cache: model.cache?.ttl === undefined ? undefined : { ttl: model.cache.ttl },
-        system: shaped.system,
+        cache: lifetime === undefined ? undefined : { ttl: lifetime },
+        system: Slim.enabled() ? joinShared(shaped.system) : shaped.system,
         // Strip the stored metadata hooks could read, so it never reaches the provider.
         messages: boundImages(
           unsupportedParts(
@@ -361,11 +406,14 @@ export const layer = Layer.effect(
         modelHook.baseURL !== undefined && modelHook.baseURL !== baseURL
           ? base.model.route.with({ endpoint: { baseURL: modelHook.baseURL } })
           : base.model.route
-      const request = {
-        ...base,
-        model: route === base.model.route ? base.model : LanguageModel.update(base.model, { route }),
-        headers: Object.keys(modelHook.headers).length === 0 ? undefined : modelHook.headers,
-      }
+      const request = JudeTap.annotate(
+        {
+          ...base,
+          model: route === base.model.route ? base.model : LanguageModel.update(base.model, { route }),
+          headers: Object.keys(modelHook.headers).length === 0 ? undefined : modelHook.headers,
+        },
+        { sessionID: session.id, agent: input.agent, kind, cwd: session.location.directory, cost: model.cost },
+      )
       const hasHttpHooks =
         (yield* hooks.has("session", "http.request", model.ref.providerID)) ||
         (yield* hooks.has("session", "http.response", model.ref.providerID))

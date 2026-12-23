@@ -225,6 +225,23 @@ export const makeFffLayer = (create: CreatePicker) =>
 
 export const fffLayer = makeFffLayer(Fff.create)
 
+// Asking whether fff is available loads its native library, which takes tens of milliseconds, so the first search asks.
+const makeFirstSearchLayer = (available: () => boolean) =>
+  Layer.effect(
+    Service,
+    Effect.gen(function* () {
+      const context = yield* Effect.context<Location.Service | Environment.Service | Ripgrep.Service | Scope.Scope>()
+      const engine = yield* Effect.cached(
+        Effect.suspend(() => Layer.build(available() ? fffLayer : ripgrepLayer)).pipe(
+          Effect.provide(context),
+          Effect.map((built) => Context.get(built, Service)),
+          Effect.uninterruptible,
+        ),
+      )
+      return Service.of({ find: (input) => Effect.flatMap(engine, (search) => search.find(input)) })
+    }),
+  )
+
 const layer = (options?: Options) =>
   Layer.unwrap(
     Effect.gen(function* () {
@@ -233,10 +250,9 @@ const layer = (options?: Options) =>
       // fff indexes a directory on the server's own disk in-process, so only the server's own environment can use it.
       // Ripgrep routes through the Location environment spawner.
       if (!environment.local) return ripgrepLayer
-      if (options?.fff === false || (options?.fff === undefined && process.platform === "win32") || !Fff.available())
-        return ripgrepLayer
+      if (options?.fff === false || (options?.fff === undefined && process.platform === "win32")) return ripgrepLayer
       // Non-VCS locations can contain many repositories, so avoid eagerly content-indexing the entire aggregate tree.
-      return location.vcs && !Protected.isHome(location.directory) ? fffLayer : ripgrepLayer
+      return location.vcs && !Protected.isHome(location.directory) ? makeFirstSearchLayer(Fff.available) : ripgrepLayer
     }),
   )
 

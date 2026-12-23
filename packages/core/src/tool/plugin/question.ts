@@ -5,7 +5,9 @@ import { ToolFailure } from "@opencode/ai/effect"
 import { Effect, Schema } from "effect"
 import { Form } from "../../form.js"
 import { Permission } from "../../permission.js"
+import { Slim } from "../../slim.js"
 import { Question } from "@opencode/schema/question"
+import { optional } from "@opencode/schema/schema"
 
 export const name = "question"
 
@@ -22,6 +24,26 @@ Usage notes:
 
 export const Input = Schema.Struct({
   questions: Schema.Array(Question.Prompt).check(Schema.isNonEmpty()).annotate({ description: "Questions to ask" }),
+})
+
+const slimDescription =
+  'Ask the user, and wait, when a requirement is unclear or a choice is theirs. They can always type their own answer, so do not offer that. Put the option you recommend first and end its label with "(Recommended)".'
+
+// The same input as `Input`, with only the notes the names do not already give.
+const SlimInput = Schema.Struct({
+  questions: Schema.Array(
+    Schema.Struct({
+      question: Schema.String,
+      header: Schema.String.annotate({ description: "Short label, at most 30 characters" }),
+      options: Schema.Array(
+        Schema.Struct({
+          label: Schema.String.annotate({ description: "1 to 5 words" }),
+          description: Schema.String,
+        }),
+      ),
+      multiple: Schema.Boolean.pipe(optional).annotate({ description: "Allow several choices" }),
+    }),
+  ).check(Schema.isNonEmpty()),
 })
 
 export const Output = Schema.Struct({
@@ -48,6 +70,8 @@ export const toModelContent = (questions: ReadonlyArray<Question.Prompt>, answer
 export const Plugin = {
   id: "opencode.tool.question",
   effect: Effect.fn("QuestionTool.Plugin")(function* (ctx: Context) {
+    // It could only answer that nobody is there.
+    if (Slim.unattended()) return
     const forms = yield* Form.Service
     const permission = yield* Permission.Service
 
@@ -56,8 +80,8 @@ export const Plugin = {
         editor.add({
           name,
           options: { codemode: false },
-          description,
-          input: Input,
+          description: Slim.pick(slimDescription, description),
+          input: Slim.pick(SlimInput, Input),
           output: Output,
           execute: (input, context) =>
             permission

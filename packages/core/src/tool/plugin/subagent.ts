@@ -13,6 +13,7 @@ import { Session } from "../../session.js"
 import { SessionSchema } from "../../session/schema.js"
 import { SubagentDepth } from "../../session/subagent-depth.js"
 import { SubagentJob } from "../../session/subagent-job.js"
+import { Slim } from "../../slim.js"
 
 export const name = "subagent"
 
@@ -56,6 +57,21 @@ export const description = [
   "Pass the returned sessionID to continue that specific child conversation. A follow-up to a running child joins its current run.",
 ].join("\n")
 
+const slimDescription =
+  "Give a task to an agent in a session of its own, in the background: you get its sessionID at once, and a `<background-result>` message each time it goes idle. Do other work meanwhile, or say what you started and end your turn; do not poll. It knows nothing of this conversation, so put all it needs in the prompt."
+const SLIM_AGENT_DESCRIPTION = 160
+
+const SlimInput = Schema.Struct({
+  agent: Schema.String,
+  description: Schema.String.annotate({ description: "3 to 5 words for the user" }),
+  prompt: Schema.String,
+  model: Schema.optionalKey(Schema.String).annotate({
+    description:
+      "Only when the user asks for one: `providerID/modelID`, or with `#variant`, from `tools.opencode.models`",
+  }),
+  sessionID: Schema.optionalKey(SessionSchema.ID).annotate({ description: "Continue with this earlier subagent" }),
+})
+
 export const Plugin = {
   id: "opencode.tool.subagent",
   effect: Effect.fn("SubagentTool.Plugin")(function* (ctx: Context) {
@@ -74,8 +90,8 @@ export const Plugin = {
         editor.add({
           name,
           options: { codemode: false },
-          description,
-          input: Input,
+          description: Slim.pick(slimDescription, description),
+          input: Slim.pick(SlimInput, Input),
           output: Output,
           execute: (input, context) =>
             Effect.gen(function* () {
@@ -229,7 +245,7 @@ export const Plugin = {
           "Available subagents:",
           ...available.map(
             (agent) =>
-              `- ${agent.id}: ${agent.description ?? "This subagent should only be called when explicitly requested."}`,
+              `- ${agent.id}: ${agent.description === undefined ? "This subagent should only be called when explicitly requested." : Slim.enabled() ? Slim.brief(agent.description, SLIM_AGENT_DESCRIPTION) : agent.description}`,
           ),
         ].join("\n")
       })

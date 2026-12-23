@@ -18917,6 +18917,19 @@
                 },
                 "additionalProperties": false
               },
+              "limit": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 20000,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "boolean",
+                    "enum": [false]
+                  }
+                ]
+              },
               "buffer": {
                 "anyOf": [
                   {
@@ -23432,6 +23445,16 @@
               },
               "write": {
                 "$ref": "#/components/schemas/Money.USDPerMillionTokens"
+              },
+              "lifetimes": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "pattern": "^[+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:[Ee][+-]?\\d+)?(?:ms|s|m|h|d)$"
+                },
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/Money.USDPerMillionTokens"
+                }
               }
             },
             "required": ["read", "write"],

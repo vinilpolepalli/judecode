@@ -53,6 +53,8 @@ const STOP_GRACE = Duration.seconds(3)
 // Bounds the reads a result needs when the daemon did not report the line count, so stopping a call stays quick.
 const COUNT_NEWLINES_LIMIT = 16 * 1024 * 1024
 const LINE_START_SCAN_LIMIT = 1024 * 1024
+// How long the output of a command's own background processes still counts as the command's, as in the daemon.
+const DRAIN_AFTER_EXIT = 1_000
 
 type Info = Shell.Info
 export type StopReason = "timeout" | "killed"
@@ -114,6 +116,8 @@ type Run = {
   info: Info
   process: CommandProcess
   toolCall?: ToolCall
+  // Writes its output file itself, so the host sees none of its output.
+  direct?: boolean
   // When a restart should stop it. Unset while a call waits on it: that call's timeout dies with this server.
   timeoutDeadline?: number
   stopReason?: StopReason
@@ -250,7 +254,10 @@ interface Runs<E> {
   readonly list: () => Run[]
   readonly create: (input: {
     readonly info: Info
+    readonly program: string
     readonly args: readonly string[]
+    /** The command writes its output file itself. */
+    readonly direct: boolean
     readonly env: Readonly<Record<string, string>>
     readonly timeout: number
     readonly toolCall: ToolCall | undefined
@@ -469,8 +476,10 @@ const commandRuns = <E>(host: CommandHost<E>) =>
       const attach = Effect.fnUntraced(function* (run: Run, duration: number | undefined) {
         run.wait = yield* fork(
           run.process.wait().pipe(
+            Effect.tap(() => (run.direct && run.info.pid !== undefined ? drained(run.info.pid) : Effect.void)),
             Effect.map((exit): Ended => {
-              run.outputLines = exit.outputLines
+              // A command that wrote its file itself is counted from the file.
+              run.outputLines = exit.outputLines || undefined
               run.outputError = exit.outputError
               // A stopped command reports its reason, and how the stopped process ended, as spawned ones do.
               return {
@@ -508,11 +517,12 @@ const commandRuns = <E>(host: CommandHost<E>) =>
         const pending = {
           info: input.info,
           toolCall: input.toolCall,
+          direct: input.direct,
           timeoutDeadline: !input.waited && input.timeout > 0 ? input.info.time.started + input.timeout : undefined,
           done: Deferred.makeUnsafe<Info, NotFoundError>(),
         }
         const created = yield* host.create({
-          program: input.info.shell,
+          program: input.program,
           args: input.args,
           cwd: input.info.cwd,
           env: input.env,
@@ -582,7 +592,7 @@ const commandRuns = <E>(host: CommandHost<E>) =>
             toolCall: stored.toolCall,
             timeoutDeadline: stored.timeoutDeadline,
             stopReason: stored.stopReason,
-            ...(running ? {} : { outputLines: process.outputLines, outputError: process.outputError }),
+            ...(running ? {} : { outputLines: process.outputLines || undefined, outputError: process.outputError }),
             ...(process.lifecycle.status === "failed" && !stored.stopReason
               ? { killed: `Command was killed: ${process.lifecycle.message}` }
               : {}),
@@ -1011,10 +1021,13 @@ const layer = () =>
         yield* annotate(info)
 
         if (runs && target.local) {
+          const direct = process.platform !== "win32" && leavesWriter(invocation.command)
           const created = yield* runs
             .create({
               info,
-              args,
+              program: direct ? "/bin/sh" : invocation.shell,
+              args: direct ? ["-c", WRITE_DIRECTLY, "sh", file, invocation.shell, ...args] : args,
+              direct,
               // The daemon replaces the environment, so variables removed by hooks stay removed, like the spawner.
               env: Object.fromEntries(
                 Object.entries(invocation.env).filter((entry): entry is [string, string] => entry[1] !== undefined),
@@ -1213,6 +1226,39 @@ const layer = () =>
         handoffPrepared: daemon.handoffPrepared,
       })
     }),
+  )
+
+const WRITE_DIRECTLY = 'out=$1; shift; exec "$@" >>"$out" 2>&1'
+
+/**
+ * Whether a command starts something in the background that keeps the command's own output, as in `bun dev &`. The
+ * daemon closes that output a second after the command ends, and a server that logs a request then fails or dies. Such a
+ * command writes its file itself. One that names its output's device doesn't, because opening a file that way empties it.
+ */
+export function leavesWriter(command: string) {
+  if (/\/dev\/(std(out|err)|fd\/)|\/proc\/self\/fd/.test(command)) return false
+  const parts = command.split(/(?<![&<>|\\])&(?=[\s)}]|$)/)
+  return parts.slice(0, -1).some((part) => {
+    const started = part.slice(Math.max(...["\n", ";", "&&", "||", "("].map((mark) => part.lastIndexOf(mark))) + 1)
+    return !(/>/.test(started) && /2>|&>|>&\s*[^\s\d]/.test(started))
+  })
+}
+
+// The command's processes share its group. It ends without them once the time is up.
+const drained = (group: number) =>
+  Effect.sync(() => {
+    try {
+      return process.kill(-group, 0)
+    } catch {
+      return false
+    }
+  }).pipe(
+    Effect.repeat({
+      while: (alive) => alive,
+      schedule: Schedule.spaced(Duration.millis(20)),
+    }),
+    Effect.timeoutOption(Duration.millis(DRAIN_AFTER_EXIT)),
+    Effect.asVoid,
   )
 
 // Find a character crossing this byte offset. A valid prefix at a live EOF has no end yet.

@@ -8,7 +8,9 @@ import {
   type SessionInboxListOutput,
   type SessionMessageAssistantTool,
   type SessionMessageInfo,
+  type ShellListOutput,
 } from "@opencode/client/promise"
+import type { Activity } from "../../src/run/command-watch"
 import { runNonInteractivePrompt } from "../../src/run/noninteractive"
 
 type V2Event = EventSubscribeOutput
@@ -265,8 +267,15 @@ async function run(input: {
   messages?: (inboxID: string) => SessionMessageInfo[]
   wait?: () => Promise<void>
   jobs?: () => ExperimentalJobListOutput
-  inbox?: (sessionID: string) => SessionInboxListOutput
+  /** `emit` sends further live events, for state that changes as the run reads it. */
+  inbox?: (sessionID: string, emit: (...events: V2Event[]) => void) => SessionInboxListOutput
   active?: () => SessionActiveOutput
+  shells?: () => ShellListOutput["data"]
+  /** What each command is doing. */
+  activity?: (id: string) => Activity
+  waitMinutes?: number
+  keep?: () => Promise<boolean>
+  inboxGrace?: number
   terminalDelay?: number
   signal?: AbortSignal
 }) {
@@ -307,11 +316,18 @@ async function run(input: {
   spyOn(sdk.experimental.session, "wait").mockImplementation(() => input.wait?.() ?? wait.promise)
   spyOn(sdk.experimental.job, "list").mockImplementation((async () => input.jobs?.() ?? []) as never)
   spyOn(sdk.session, "active").mockImplementation((async () => input.active?.() ?? {}) as never)
+  const emit = (...events: V2Event[]) => {
+    values.push(...events)
+    wake?.()
+    wake = undefined
+  }
   spyOn(sdk.session.inbox, "list").mockImplementation(
-    (async (request: { sessionID: string }) => input.inbox?.(request.sessionID) ?? []) as never,
+    (async (request: { sessionID: string }) => input.inbox?.(request.sessionID, emit) ?? []) as never,
   )
   spyOn(sdk.session.inbox, "cancel").mockImplementation(() => ok(undefined))
   spyOn(sdk.session, "interrupt").mockImplementation(() => ok({ interrupted: true }) as never)
+  spyOn(sdk.shell, "list").mockImplementation((async () => ({ location, data: input.shells?.() ?? [] })) as never)
+  spyOn(sdk.session, "synthetic").mockImplementation((async () => ({})) as never)
   spyOn(sdk.shell, "remove").mockImplementation(() => ok(undefined) as never)
   spyOn(sdk.session, "get").mockImplementation(
     ({ sessionID }) => ok({ id: sessionID, parentID: sessionID === "ses_child" ? "ses_1" : undefined }) as never,
@@ -340,9 +356,15 @@ async function run(input: {
     format: input.format ?? "default",
     auto: false,
     standalone: input.standalone ?? false,
+    wait: input.waitMinutes === undefined ? undefined : input.waitMinutes * 60_000,
+    keep: input.keep ?? (() => Promise.resolve(true)),
+    watch: {
+      look: async (commands) => new Map(commands.map(({ id }) => [id, input.activity?.(id) ?? "working"])),
+    },
     signal: input.signal ?? new AbortController().signal,
     renderTool: input.renderTool ?? (() => Promise.resolve()),
     renderToolError: input.renderToolError ?? (() => Promise.resolve()),
+    inboxGrace: input.inboxGrace,
   })
   return sdk
 }
@@ -376,6 +398,24 @@ afterEach(() => {
 
 function shellJob(id: string, command: string): ExperimentalJobListOutput[number] {
   return { kind: "shell", id, sessionID: "ses_1", status: "running", shellID: id, command, time: { started: 1 } }
+}
+
+function scriptJob(id: string): ExperimentalJobListOutput[number] {
+  return { kind: "codemode", id, sessionID: "ses_1", status: "running", time: { started: 1 } }
+}
+
+function shell(id: string, command: string): ShellListOutput["data"][number] {
+  return {
+    id,
+    status: "running",
+    command,
+    cwd: "/work tree",
+    shell: "/bin/bash",
+    file: `/out/${id}.out`,
+    pid: 4242,
+    metadata: { sessionID: "ses_1" },
+    time: { started: 1 },
+  }
 }
 
 const subagentJob: ExperimentalJobListOutput[number] = {
@@ -832,6 +872,64 @@ describe("runNonInteractivePrompt", () => {
     expect(output.stdout).toContain("Shell finished.")
   })
 
+  test("exits when an item admitted without a wake is left in the inbox after the Session goes idle", async () => {
+    // A notice admitted with `resume: false` after the turn waits for a wake that this run never sends.
+    const inbox = (sessionID: string) =>
+      sessionID === "ses_1" ? [{ id: "msg_late_notice" } as SessionInboxListOutput[number]] : []
+    const turn = (id: string) => [prompted(id), settled()]
+    const output = await capture({ inboxGrace: 5, inbox, turn })
+    expect(output.exitCode).toBe(0)
+    mock.restore()
+    // The same with a server left running.
+    const server = await capture({
+      inboxGrace: 5,
+      inbox,
+      turn,
+      jobs: () => [shellJob("sh_dev", "bun dev")],
+      shells: () => [shell("sh_dev", "bun dev")],
+      activity: () => "serving",
+    })
+    expect(server.stderr).toContain("left running: bun dev")
+  })
+
+  test("waits for the reply an inbox item wakes when its execution starts during the grace", async () => {
+    // The item stays queued until its execution starts and delivers it.
+    let item: "idle" | "waking" | "delivered" = "idle"
+    const output = await capture({
+      format: "json",
+      // Longer than the test timeout: only the started execution can end this wait.
+      inboxGrace: 60_000,
+      inbox: (sessionID, emit) => {
+        if (sessionID !== "ses_1" || item === "delivered") return []
+        if (item === "waking") return [{ id: "msg_notice" } as SessionInboxListOutput[number]]
+        item = "waking"
+        setTimeout(() => {
+          item = "delivered"
+          emit(
+            {
+              id: "evt_woken",
+              created: 2,
+              type: "session.execution.started",
+              durable: { aggregateID: "ses_1", seq: 2, version: 1 },
+              data: { sessionID: "ses_1" },
+            },
+            {
+              id: "evt_text",
+              created: 3,
+              type: "session.text.ended",
+              durable: { aggregateID: "ses_1", seq: 3, version: 1 },
+              data: { sessionID: "ses_1", assistantMessageID: "msg_2", ordinal: 0, text: "Notice handled." },
+            },
+            settled(),
+          )
+        })
+        return [{ id: "msg_notice" } as SessionInboxListOutput[number]]
+      },
+      turn: (id) => [prompted(id), settled()],
+    })
+    expect(output.stdout).toContain("Notice handled.")
+  })
+
   test("fails the run when a background state read fails instead of treating it as done", async () => {
     await expect(
       run({
@@ -862,6 +960,125 @@ describe("runNonInteractivePrompt", () => {
     })
     expect(output.exitCode).toBe(0)
     expect(output.stderr).not.toContain("waiting for")
+  })
+
+  test("leaves a server running and ends with the answer", async () => {
+    let kept = 0
+    const output = await capture({
+      turn: (id) => [prompted(id), settled()],
+      standalone: true,
+      jobs: () => [shellJob("sh_dev", "bun dev")],
+      shells: () => [shell("sh_dev", "bun dev")],
+      activity: () => "serving",
+      keep: async () => ++kept > 0,
+    })
+    expect(output.exitCode).toBe(0)
+    expect(kept).toBe(1)
+    expect(output.stderr).toContain("left running: bun dev (PID 4242, output in /out/sh_dev.out)")
+    expect(output.stderr).toContain("kill -- -4242")
+    expect(output.stderr).not.toContain("waiting for")
+  })
+
+  test("tells the Session of a private server, and nobody else, what was left running", async () => {
+    const left = {
+      turn: (id: string) => [prompted(id), settled()],
+      jobs: () => [shellJob("sh_dev", "bun dev")],
+      shells: () => [shell("sh_dev", "bun dev")],
+      activity: () => "serving" as const,
+    }
+    const own = await run({ ...left, standalone: true })
+    expect(own.session.synthetic).toHaveBeenCalledWith(
+      expect.objectContaining({ sessionID: "ses_1", text: expect.stringContaining("bun dev"), resume: false }),
+    )
+    mock.restore()
+    // A background service keeps the job, and with it its own notice.
+    let kept = false
+    const shared = await run({ ...left, keep: async () => (kept = true) })
+    expect(shared.session.synthetic).not.toHaveBeenCalled()
+    expect(kept).toBe(false)
+  })
+
+  test("says so when a command could not be left running", async () => {
+    const output = await capture({
+      format: "json",
+      turn: (id) => [prompted(id), settled()],
+      standalone: true,
+      jobs: () => [shellJob("sh_dev", "bun dev")],
+      shells: () => [shell("sh_dev", "bun dev")],
+      activity: () => "serving",
+      keep: () => Promise.reject(new Error("no daemon")),
+    })
+    expect(jsonLines(output.stdout).at(-1)).toMatchObject({
+      type: "background_left",
+      running: false,
+      commands: [{ id: "sh_dev", command: "bun dev", pid: 4242, output: "/out/sh_dev.out" }],
+    })
+  })
+
+  test("stops waiting for a script once its command serves or has gone quiet", async () => {
+    for (const activity of ["serving", "quiet"] as const) {
+      const output = await capture({
+        turn: (id) => [prompted(id), settled()],
+        jobs: () => [scriptJob("cm_1")],
+        shells: () => [shell("sh_1", "mailman start | tail -3")],
+        activity: () => activity,
+      })
+      expect(output.stderr).toContain("left running: mailman start | tail -3")
+      mock.restore()
+    }
+  })
+
+  test("waits for a suite next to a server", async () => {
+    let done = false
+    const output = capture({
+      turn: (id) => [prompted(id), settled()],
+      jobs: () => [shellJob("sh_dev", "bun dev"), ...(done ? [] : [shellJob("sh_test", "pytest")])],
+      shells: () => [shell("sh_dev", "bun dev"), ...(done ? [] : [shell("sh_test", "pytest")])],
+      activity: (id) => (id === "sh_dev" ? "serving" : "working"),
+    })
+    expect(await Promise.race([output.then(() => "exited"), Bun.sleep(50).then(() => "waiting")])).toBe("waiting")
+    done = true
+    const { stderr } = await output
+    expect(stderr).toContain("left running: bun dev")
+    expect(stderr).not.toContain("left running: pytest")
+  })
+
+  test("stops waiting for a command that still works at the limit, and leaves it running", async () => {
+    const output = await capture({
+      turn: (id) => [prompted(id), settled()],
+      jobs: () => [shellJob("sh_loop", "while :; do :; done")],
+      shells: () => [shell("sh_loop", "while :; do :; done")],
+      activity: () => "working",
+      waitMinutes: 0,
+    })
+    expect(output.exitCode).toBe(0)
+    expect(output.stderr).toContain("left running: while :; do :; done")
+  })
+
+  test("waits for a quiet command as long as it was told to", async () => {
+    const output = capture({
+      turn: (id) => [prompted(id), settled()],
+      jobs: () => [shellJob("sh_deploy", "ssh host make deploy")],
+      shells: () => [shell("sh_deploy", "ssh host make deploy")],
+      activity: () => "quiet",
+      waitMinutes: 0.001,
+    })
+    expect(await Promise.race([output.then(() => "exited"), Bun.sleep(20).then(() => "waiting")])).toBe("waiting")
+    expect((await output).stderr).toContain("left running: ssh host make deploy")
+  })
+
+  test("does not leave while a subagent of the run still works", async () => {
+    let active = true
+    const output = run({
+      turn: (id) => [prompted(id), settled()],
+      jobs: () => [shellJob("sh_dev", "bun dev")],
+      shells: () => [shell("sh_dev", "bun dev")],
+      activity: () => "serving",
+      active: (): SessionActiveOutput => (active ? { ses_child: { type: "running" } } : {}),
+    })
+    expect(await Promise.race([output.then(() => "exited"), Bun.sleep(50).then(() => "waiting")])).toBe("waiting")
+    active = false
+    await output
   })
 
   test("cancelling while waiting on background work stops the Session and this prompt's jobs", async () => {

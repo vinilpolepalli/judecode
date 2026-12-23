@@ -4,6 +4,7 @@ import { makeLocationNode } from "@opencode/util/effect/app-node"
 import { Context, DateTime, Effect, Layer, Schema } from "effect"
 import { Global } from "@opencode/util/global"
 import { Location } from "../location.js"
+import { Slim } from "../slim.js"
 import { Instructions } from "./index.js"
 
 /** A session's working directory as the model writes it, when one is set. */
@@ -53,7 +54,11 @@ const layer = Layer.effect(
               ),
               render: {
                 initial: (environment) =>
-                  ["Here is some useful information about the environment you are running in:", environment].join("\n"),
+                  Slim.enabled()
+                    ? environment
+                    : ["Here is some useful information about the environment you are running in:", environment].join(
+                        "\n",
+                      ),
                 changed: (_previous, environment) =>
                   ["The environment you are running in is now:", environment].join("\n"),
               },
@@ -79,13 +84,23 @@ function environment(
   },
 ) {
   if (!cwd || (cwd.machine === undefined && cwd.path === local.directory))
-    return box([
-      `  Working directory: ${local.directory}`,
-      `  Workspace root folder: ${local.projectDirectory}`,
-      `  Is directory a git repo: ${local.git}`,
-      `  Platform: ${local.platform}`,
-      preferTemporary(local.temporary),
-    ])
+    return Slim.enabled()
+      ? box([
+          `  Working directory: ${local.directory}${local.git === "yes" ? " (in a git repo)" : ""}`,
+          ...(local.projectDirectory === local.directory ? [] : [`  Workspace root: ${local.projectDirectory}`]),
+          `  Platform: ${local.platform}`,
+          `  Temporary files: ${local.temporary} (use it instead of /tmp; access is already approved)`,
+          ...(Slim.unattended()
+            ? ["  Nobody can answer questions during this run: make reasonable assumptions, and state them."]
+            : []),
+        ])
+      : box([
+          `  Working directory: ${local.directory}`,
+          `  Workspace root folder: ${local.projectDirectory}`,
+          `  Is directory a git repo: ${local.git}`,
+          `  Platform: ${local.platform}`,
+          preferTemporary(local.temporary),
+        ])
   if (cwd.machine)
     return box([
       `  Working directory: ${cwd.path}`,

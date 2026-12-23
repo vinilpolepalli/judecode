@@ -16,10 +16,11 @@ export default Runtime.handler(
     const config = yield* ServiceConfig.read()
     if (config.disabled === true)
       return yield* Effect.fail(
-        new Error("Pairing requires the background service; run `opencode service unset disabled` first"),
+        new Error("Pairing requires the background service; run `judecode service unset disabled` first"),
       )
     if (input.remote && Option.isSome(input.url))
       return yield* Effect.fail(new Error("--remote cannot be combined with --url"))
+    if (input.remote) return yield* Effect.fail(new Error(RemoteTunnel.REMOTE_DISABLED))
     if (input.remote && config.remote === undefined) {
       if (!(yield* remoteConsent(config, input))) return
       // Changing the setting restarts the service, and the ensure below starts it again with the tunnel.
@@ -63,7 +64,7 @@ export default Runtime.handler(
         `  ssh -L ${url.port}:${url.hostname}:${url.port} <host>`,
         `  If port ${url.port} is busy locally, forward another port and use it in the link.`,
         "",
-        "  To connect from other devices, run `opencode service set hostname 0.0.0.0`.",
+        "  To connect from other devices, run `judecode service set hostname 0.0.0.0`.",
         "",
       ].join(EOL) + EOL,
     )
@@ -71,9 +72,9 @@ export default Runtime.handler(
 )
 
 export const remoteWarning = [
-  "This will expose your OpenCode server to the internet.",
+  "This will expose your Jude Code server to the internet.",
   "Traffic is end-to-end encrypted, and access requires your server password.",
-  "To pair locally instead, run `opencode pair` without the --remote flag.",
+  "To pair locally instead, run `judecode pair` without the --remote flag.",
 ].join(EOL)
 
 export interface RemoteConsentPrompt {
@@ -103,12 +104,12 @@ export const remoteConsent = Effect.fn("cli.pair.remote-consent")(function* (
   if (!input.yes) {
     const accepted = yield* Effect.promise(terminal.confirm)
     if (isCancel(accepted)) {
-      cancel("Remote access was not enabled. To pair locally, run `opencode pair`.")
+      cancel("Remote access was not enabled. To pair locally, run `judecode pair`.")
       process.exitCode = 130
       return false
     }
     if (accepted !== true) {
-      log.info("Remote access was not enabled. To pair locally, run `opencode pair`.")
+      log.info("Remote access was not enabled. To pair locally, run `judecode pair`.")
       return false
     }
   }
@@ -142,9 +143,9 @@ const remoteURL = Effect.fnUntraced(function* (client: ReturnType<typeof OpenCod
         Effect.fail(
           new Error(
             [
-              "Timed out waiting for the remote tunnel; run `opencode pair --remote` again to retry.",
+              "Timed out waiting for the remote tunnel; run `judecode pair --remote` again to retry.",
               // The service may not inherit the shell's environment, and Bun ignores the Windows system (WinINET) proxy.
-              "Behind an HTTP proxy, give the background service its address with `opencode service set env HTTPS_PROXY <url>` (and `NO_PROXY` for hosts to reach directly).",
+              "Behind an HTTP proxy, give the background service its address with `judecode service set env HTTPS_PROXY <url>` (and `NO_PROXY` for hosts to reach directly).",
             ].join(EOL),
           ),
         ),

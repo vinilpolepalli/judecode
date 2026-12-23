@@ -13,6 +13,7 @@ import { Config } from "../../config.js"
 import { ConfigEntryObserver } from "../../config/plugin/entry-observer.js"
 import { FileWrite } from "../../file-write.js"
 import { Flag } from "../../flag.js"
+import { Slim } from "../../slim.js"
 
 export const name = "write"
 
@@ -48,8 +49,10 @@ export const Plugin = {
             ? {
                 codemode: {
                   pinned: true,
-                  description:
+                  description: Slim.pick(
+                    "Create or overwrite a file, with any missing parent directories. Use `edit` for partial changes.",
                     "Create a new file or overwrite an existing file on the local filesystem, creating missing parent directories automatically. Prefer `edit` for partial changes to existing files.",
+                  ),
                 },
                 permission: "edit",
               }

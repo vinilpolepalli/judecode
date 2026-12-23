@@ -1,6 +1,7 @@
 export * as CodeModeCatalog from "./catalog.js"
 
 import { Schema } from "effect"
+import { Slim } from "../slim.js"
 
 export type Tool = {
   readonly type: "tool"
@@ -50,11 +51,16 @@ export type Options = {
 const DESCRIPTION_LIMIT = 2_000
 const CHARACTERS_PER_TOKEN = 4
 const INLINE_BUDGET = 2_000
+const SLIM_INLINE_BUDGET = 1_200
+const SLIM_DESCRIPTION_LIMIT = 200
+// The harness's own rarely used tools: slim mode names the namespace, and `search` gives the tools.
+const SLIM_ON_DEMAND = new Set(["automation", "machine", "opencode"])
 
 // Keep every namespace visible, then select full listings one per namespace per round, in path order, until the
 // inline budget is exhausted. The selection depends only on the tools, and only selected signatures are rendered.
 export function summarize(inventory: Inventory, options: Options = {}): Summary {
-  const budget = options.budget ?? INLINE_BUDGET
+  const slim = Slim.enabled()
+  const budget = options.budget ?? (slim ? SLIM_INLINE_BUDGET : INLINE_BUDGET)
   const flattened = flatten(inventory.tools)
   const namespaces = [...Map.groupBy(flattened.tools, (tool) => tool.path.split(".", 1)[0] ?? tool.path)]
     .sort(([left], [right]) => {
@@ -69,12 +75,13 @@ export function summarize(inventory: Inventory, options: Options = {}): Summary 
         if (left.path > right.path) return 1
         return 0
       })
+      const listed = slim && SLIM_ON_DEMAND.has(name) ? [] : sorted
       return {
         name,
         ...(description === undefined ? {} : { description }),
         tools: sorted.map((entry) => entry.path),
-        selectionOrder: sorted.filter((entry) => !entry.tool.pinned),
-        selectedListings: sorted.filter((entry) => entry.tool.pinned).map(listing),
+        selectionOrder: listed.filter((entry) => !entry.tool.pinned),
+        selectedListings: listed.filter((entry) => entry.tool.pinned).map(listing),
         selectionIndex: 0,
       }
     })
@@ -135,6 +142,12 @@ export function lookup(inventory: Inventory) {
 }
 
 function listing(entry: { readonly path: string; readonly tool: Tool }) {
+  if (Slim.enabled()) {
+    const description = entry.tool.pinned
+      ? entry.tool.description.replace(/\s+/g, " ").trim()
+      : Slim.brief(entry.tool.description, SLIM_DESCRIPTION_LIMIT)
+    return { path: entry.path, line: `- ${entry.tool.signature}${description === "" ? "" : ` // ${description}`}` }
+  }
   if (entry.tool.pinned) {
     const [first = "", ...rest] = entry.tool.description.trim().split("\n")
     const suffix = first.length === 0 ? "" : ` // ${first.trimEnd()}`

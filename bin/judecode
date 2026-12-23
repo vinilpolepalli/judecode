@@ -1,0 +1,18 @@
+#!/bin/sh
+# Jude Code launcher (`judecode`): runs the fork from source with Bun. Keeps everything under ~/.jude-code
+# (JUDE_CODE_HOME). Release installs use the compiled binary instead (see install and README.md).
+here="$(cd "$(dirname "$0")" && pwd -P)"
+[ -L "$0" ] && here="$(cd "$(dirname "$(readlink "$0")")" && pwd -P)"
+root="$(dirname "$here")"
+bun="${JUDE_BUN:-$(command -v bun || echo "$HOME/.bun/bin/bun")}"
+export JUDE_CODE_HOME="${JUDE_CODE_HOME:-$HOME/.jude-code}"
+export OPENCODE_DISABLE_AUTOUPDATE=1
+# Claude Code's hook and MCP server: straight to their entry points with an empty bunfig, so they start in
+# milliseconds and a project's own bunfig.toml never runs inside them.
+if [ "$1" = "claude-code" ] && { [ "$2" = "hook" ] || [ "$2" = "mcp" ]; }; then
+  cc="$root/packages/jude/src/claude-code"
+  exec "$bun" --config="$cc/bunfig.toml" "$cc/$2.ts"
+fi
+# Bun runs from packages/cli (for its bunfig); Jude's own commands work in the directory judecode was started from.
+export JUDE_CALLER_CWD="${JUDE_CALLER_CWD:-$PWD}"
+exec "$bun" --cwd "$root/packages/cli" "$root/packages/cli/src/index.ts" "$@"

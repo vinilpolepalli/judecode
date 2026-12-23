@@ -685,6 +685,16 @@ const layer = Layer.effect(
      */
     const seedIndex = Effect.fnUntraced(function* (store: Repository, source: Repository, target: string) {
       yield* copyIndex(path.join(source.gitDirectory, "index"), target)
+      yield* joinSplitIndex(store, source, target)
+      // Files whose stamps the source index does not match, or cannot vouch for because it was written in the same
+      // second, would be read again by every capture: all of them in a container image or a fresh clone. Reading them
+      // once here settles that. `--force-write-index` gives the index a new timestamp even when no stamp changed.
+      yield* repositoryOperation("refresh", store, ["update-index", "-q", "--refresh", "--force-write-index"], {
+        index: target,
+      }).pipe(Effect.ignore)
+    })
+
+    const joinSplitIndex = Effect.fnUntraced(function* (store: Repository, source: Repository, target: string) {
       const shared = (yield* fs.readDirectory(source.gitDirectory)).filter((entry) => entry.startsWith("sharedindex."))
       if (shared.length === 0) return
       yield* Effect.forEach(shared, (entry) => {

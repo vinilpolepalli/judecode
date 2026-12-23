@@ -5,6 +5,7 @@ import os from "os"
 import path from "path"
 import { Context, Deferred, Effect, Exit, Fiber, Layer, Scope } from "effect"
 import { TestClock } from "effect/testing"
+import { Fff } from "#fff"
 import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
 import { FileSystem } from "@opencode/core/filesystem"
 import { Protected } from "@opencode/core/filesystem/protected"
@@ -197,6 +198,44 @@ describe("FileSystemSearch", () => {
           .pipe(Effect.map((entries) => entries.map((entry) => entry.path)))
         expect(found).toContain(RelativePath.make("src/existing-alpha.ts"))
       }).pipe(Effect.provide(layer))
+    }),
+  )
+
+  it.live("picks the engine at the first search in a repository", () =>
+    Effect.gen(function* () {
+      const directory = (yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("opencode-search-engine-")))).path
+      yield* Effect.promise(() => Bun.write(path.join(directory, "local.ts"), "local"))
+      expect(Bun.spawnSync(["git", "init", "-q"], { cwd: directory }).exitCode).toBe(0)
+      const available = spyOn(Fff, "available")
+      yield* Effect.addFinalizer(() => Effect.sync(() => available.mockRestore()))
+      const find = Effect.fnUntraced(function* () {
+        const search = yield* FileSystemSearch.Service
+        expect(available).toHaveBeenCalledTimes(0)
+        const found = yield* search.find({ query: "ts", type: "file" })
+        yield* search.find({ query: "local", type: "file" })
+        expect(available).toHaveBeenCalledTimes(1)
+        available.mockClear()
+        return found.map((entry) => entry.path)
+      })
+      const layer = AppNodeBuilder.build(FileSystemSearch.node, [
+        Location.node.replace(
+          Layer.succeed(
+            Location.Service,
+            Location.Service.of(
+              location(
+                { directory: AbsolutePath.make(directory) },
+                { vcs: { type: "git", store: AbsolutePath.make(path.join(directory, ".git")) } },
+              ),
+            ),
+          ),
+        ),
+        Ripgrep.node.replace(ripgrepStub("ripgrep.ts", () => {})),
+      ])
+      const native = Fff.available()
+      available.mockClear()
+      expect(yield* find().pipe(Effect.provide(layer))).toEqual([RelativePath.make(native ? "local.ts" : "ripgrep.ts")])
+      available.mockImplementation(() => false)
+      expect(yield* find().pipe(Effect.provide(layer))).toEqual([RelativePath.make("ripgrep.ts")])
     }),
   )
 

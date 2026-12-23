@@ -17,6 +17,7 @@ import { Provider } from "./provider.js"
 import { Variant } from "./variant.js"
 import { KV } from "./kv.js"
 import snapshotText from "./models-dev/snapshot.txt" with { type: "text" }
+import prebuilt from "./models-dev/prebuilt.js"
 import { isV1, toV2 } from "./models-dev/v1.js"
 
 // Only the fields opencode reads are decoded. Unknown keys are ignored, and a model that
@@ -461,7 +462,11 @@ function cost(input: SourceCost | undefined): Model.Info["cost"] {
   const base = {
     input: textInput.price,
     output: textOutput.price,
-    cache: { read: textInput.cache?.read ?? zero, write: cacheWrite(textInput.cache) ?? zero },
+    cache: {
+      read: textInput.cache?.read ?? zero,
+      write: cacheWrite(textInput.cache) ?? zero,
+      ...lifetimes(textInput.cache),
+    },
   }
   // An override merges field by field, so a tier keeps every base price it doesn't set.
   const tiers = new Map<number, Model.Info["cost"][number]>()
@@ -482,6 +487,9 @@ function cost(input: SourceCost | undefined): Model.Info["cost"] {
       cache: {
         read: override.cache?.read ?? entry.cache.read,
         write: cacheWrite(override.cache) ?? entry.cache.write,
+        ...(cacheWrite(override.cache) === undefined
+          ? { lifetimes: entry.cache.lifetimes }
+          : lifetimes(override.cache)),
       },
     })
   }
@@ -500,11 +508,18 @@ function perTokenText(source: SourceCost | undefined) {
   return { input: text.input, output: text.output }
 }
 
-// opencode has one cache write price: the first TTL listed, else the explicit cache's.
+// The price of a write that asks for no lifetime: the first TTL listed, else the explicit cache's.
 function cacheWrite(cache: typeof CachePrices.Type | undefined) {
   const first = (write: typeof CacheWrite.Type | undefined) =>
     typeof write === "object" ? Object.values(write)[0] : write
   return first(cache?.write) ?? first(cache?.explicit?.write)
+}
+
+// Each listed TTL's write price. A single price says nothing about how long the cache lasts.
+function lifetimes(cache: typeof CachePrices.Type | undefined): Pick<Model.Info["cost"][number]["cache"], "lifetimes"> {
+  const write = cache?.write ?? cache?.explicit?.write
+  if (typeof write !== "object") return {}
+  return { lifetimes: Object.fromEntries(Object.entries(write).filter(([ttl]) => isCacheTTL(ttl))) }
 }
 
 // A mode (a speed, or a mode listed as its own model) without its own cost takes the base prices scaled by its
@@ -515,19 +530,11 @@ function modeCost(model: SourceModel, base: Model.Info["cost"], name: string, mo
   if (mode.cost) return [cost(mode.cost)[0], ...baseTiers]
   const tier = mode.service_tier ?? name
   // A tier's multiplier may only hold for some dates (an introductory price); the one for today is used.
-  const today = new Date().toISOString().slice(0, 10)
+  const today = utcDay()
   const factor = model.cost?.multipliers?.find((multiplier) => {
     if (!Object.keys(multiplier.when).every((key) => key === "service_tier" || key === "date")) return false
     if (Option.getOrUndefined(decodeServiceTier(multiplier.when.service_tier))?.equals !== tier) return false
-    if (multiplier.when.date === undefined) return true
-    const date = Option.getOrUndefined(decodeDate(multiplier.when.date))
-    return (
-      date !== undefined &&
-      (date.lt === undefined || today < date.lt) &&
-      (date.lte === undefined || today <= date.lte) &&
-      (date.gt === undefined || today > date.gt) &&
-      (date.gte === undefined || today >= date.gte)
-    )
+    return multiplier.when.date === undefined || holds(multiplier.when.date, today)
   })?.factor
   if (!baseDefault) return base
   if (factor === undefined) return [baseDefault, ...baseTiers].map((prices) => tierPrices(model.cost, prices, tier))
@@ -540,10 +547,29 @@ function modeCost(model: SourceModel, base: Model.Info["cost"], name: string, mo
       cache: {
         read: scale(baseDefault.cache.read, ["text", "input", "cache", "read"]),
         write: scale(baseDefault.cache.write, ["text", "input", "cache", "write"]),
+        ...(baseDefault.cache.lifetimes && {
+          lifetimes: Object.fromEntries(
+            Object.entries(baseDefault.cache.lifetimes).map(([ttl, price]) => [
+              ttl,
+              scale(price, ["text", "input", "cache", "write", ttl]),
+            ]),
+          ),
+        }),
       },
     },
     ...baseTiers,
   ]
+}
+
+function holds(condition: unknown, day: string) {
+  const date = Option.getOrUndefined(decodeDate(condition))
+  return (
+    date !== undefined &&
+    (date.lt === undefined || day < date.lt) &&
+    (date.lte === undefined || day <= date.lte) &&
+    (date.gt === undefined || day > date.gt) &&
+    (date.gte === undefined || day >= date.gte)
+  )
 }
 
 // Hosts such as DigitalOcean list a tier's prices instead of a multiplier, as overrides of the base prices. A context
@@ -566,10 +592,15 @@ function tierPrices(source: SourceCost | undefined, base: Model.Info["cost"][num
     ...base,
     input: input?.price ?? base.input,
     output: output?.price ?? base.output,
-    cache: { read: input?.cache?.read ?? base.cache.read, write: cacheWrite(input?.cache) ?? base.cache.write },
+    cache: {
+      read: input?.cache?.read ?? base.cache.read,
+      write: cacheWrite(input?.cache) ?? base.cache.write,
+      ...(cacheWrite(input?.cache) === undefined ? { lifetimes: base.cache.lifetimes } : lifetimes(input?.cache)),
+    },
   }
 }
 
+const isCacheTTL = Schema.is(Provider.CacheTTL)
 const decodeServiceTier = Schema.decodeUnknownOption(Schema.Struct({ equals: Schema.optional(Schema.String) }))
 // ISO dates (YYYY-MM-DD), which compare as strings.
 const decodeDate = Schema.decodeUnknownOption(
@@ -704,6 +735,39 @@ export const catalogPath = `/experimental/v2.0/api.json?type=${TYPES.join(",")}&
 export const decodeSnapshot = (text: string, recommended = false) =>
   decodeCatalog(text).pipe(Effect.flatMap((catalog) => normalize(catalog, recommended)))
 
+const utcDay = () => new Date().toISOString().slice(0, 10)
+
+/** A bundled catalog normalized when the release was built, so that a start doesn't repeat the work. */
+export type Prebuilt = {
+  /** The day it was built for, and every date condition its prices depend on. */
+  readonly day: string
+  readonly dates: readonly unknown[]
+  readonly read: () => string
+}
+
+/** What a release build embeds for `text`, in place of `models-dev/prebuilt.ts`. */
+export const prebuild = Effect.fnUntraced(function* (text: string) {
+  const catalog = yield* decodeCatalog(text)
+  const dates = new Map<string, unknown>()
+  const collect = (value: unknown): void => {
+    if (typeof value !== "object" || value === null) return
+    if ("when" in value && typeof value.when === "object" && value.when !== null && "date" in value.when)
+      dates.set(JSON.stringify(value.when.date), value.when.date)
+    Object.values(value).forEach(collect)
+  }
+  collect(catalog)
+  return { day: utcDay(), dates: [...dates.values()], text: JSON.stringify(yield* normalize(catalog, false)) }
+})
+
+/** The prebuilt catalog, or nothing once a price in it has changed with the date. */
+export const restore = (built: Prebuilt | undefined, today = utcDay()) => {
+  if (!built || built.dates.some((date) => holds(date, built.day) !== holds(date, today))) return undefined
+  const snapshots = JSON.parse(built.read()) as readonly Snapshot[]
+  // A frozen model ends the registry's deep freeze there, which would otherwise visit every price of every model.
+  for (const provider of snapshots) provider.models.forEach(Object.freeze)
+  return snapshots
+}
+
 // Bundled snapshot of the catalog at `catalogPath`, committed at
 // packages/core/src/models-dev/snapshot.txt and refreshed via
 // `bun run script/update-models-snapshot.ts`. Release builds bundle the live
@@ -714,7 +778,8 @@ export const decodeSnapshot = (text: string, recommended = false) =>
 const bundledCache = new Map<boolean, readonly Snapshot[]>()
 const bundledSnapshot = (recommended: boolean) =>
   Effect.suspend(() => {
-    const cached = bundledCache.get(recommended)
+    const cached = bundledCache.get(recommended) ?? (recommended ? undefined : restore(prebuilt))
+    if (cached) bundledCache.set(recommended, cached)
     return cached
       ? Effect.succeed(cached)
       : decodeSnapshot(snapshotText, recommended).pipe(

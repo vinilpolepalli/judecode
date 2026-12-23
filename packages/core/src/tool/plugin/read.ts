@@ -14,6 +14,7 @@ import { Permission } from "../../permission.js"
 import { SessionInstructions } from "../../session/instructions.js"
 import { AbsolutePath } from "../../schema.js"
 import { Skill } from "../../skill.js"
+import { Slim } from "../../slim.js"
 import { ReadToolFileSystem } from "../read-filesystem.js"
 import { Environment } from "../../environment/index.js"
 
@@ -29,6 +30,8 @@ const LocationInput = Schema.Struct({
 })
 export const Input = LocationInput
 type Missing = { input: string; requested: FileAccess.Target; context: FileAccess.Invocation }
+
+const slimDescription = `Read a text file, image, PDF or directory from line or entry \`offset\` (1-based), at most ${ReadToolFileSystem.MAX_READ_LINES} lines or ${ReadToolFileSystem.MAX_READ_BYTES / 1024} KB at a time; \`next\` is where the rest starts. Images and PDFs reach you even if the program does not return them.`
 
 const description = (codemode: boolean) =>
   codemode
@@ -63,7 +66,7 @@ export const Plugin = {
         editor.add({
           name,
           options: flags.resolve(loaded.entries).full_codemode.enabled
-            ? { codemode: { pinned: true, description: description(true) } }
+            ? { codemode: { pinned: true, description: Slim.pick(slimDescription, description(true)) } }
             : { codemode: false },
           description: description(false),
           input: Input,

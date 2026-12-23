@@ -2,7 +2,7 @@ export * as SessionRunnerLLM from "./llm.js"
 
 import { Message } from "@opencode/ai/effect"
 import { and, desc, eq, inArray, sql } from "drizzle-orm"
-import { Cause, Effect, Exit, FiberMap, Layer } from "effect"
+import { Cause, Effect, Exit, FiberMap, Layer, Scope } from "effect"
 import { Database } from "../../database/database.js"
 import { Bus } from "../../bus.js"
 import { CodeModeAgents } from "../../codemode/agents.js"
@@ -21,6 +21,7 @@ import { Job } from "../../job.js"
 import { SessionHistory } from "../history.js"
 import { SessionModelRequest } from "../model-request.js"
 import { SessionModelTransport } from "../model-transport.js"
+import { PromptCache } from "../prompt-cache.js"
 import { SessionMessage } from "../message.js"
 import { SessionSchema } from "../schema.js"
 import { SessionStore } from "../store.js"
@@ -28,6 +29,7 @@ import { SessionMessageTable } from "../sql.js"
 import { SessionTitle } from "../title.js"
 import { toSessionError } from "../to-session-error.js"
 import { DrainResult, Service, type Interface } from "./index.js"
+import { Slim } from "../../slim.js"
 import { Snapshot } from "../../snapshot.js"
 import { makeLocationNode } from "@opencode/util/effect/app-node"
 import { llmClient } from "../../effect/app-node-platform.js"
@@ -64,6 +66,8 @@ const layer = Layer.effect(
     const steps = yield* SessionStep.make
     const cwd = yield* SessionCwd.make
     const pty = yield* PersistentPty.Service
+    const environment = yield* Environment.Service
+    const scope = yield* Scope.Scope
     // Title generation starts once input is visible and must not delay model execution.
     const titles = yield* FiberMap.make<SessionSchema.ID, void, never>()
 
@@ -301,6 +305,11 @@ const layer = Layer.effect(
           CodeModeAgents.sessionMarker(loaded.session.id, loaded.session.metadata)?.structured === true
             ? CodeModeAgents.OUTPUT_TOOL
             : undefined
+        // The process daemon that runs shell commands takes a while to start, so it starts while the model writes its
+        // first call, once the request is out.
+        if (step === 1 && Slim.enabled() && environment.local && PersistentPty.available)
+          yield* pty.warm().pipe(Effect.delay("100 millis"), Effect.ignore, Effect.forkIn(scope))
+        const sent = yield* PromptCache.sending(sessionID)
         const outcome = yield* steps
           .attempt({
             isLocationClosed: lifecycle.isClosed,
@@ -339,6 +348,7 @@ const layer = Layer.effect(
         retryAttempt = undefined
         const completed = yield* SessionStep.Outcome.$match(outcome, {
           Completed: Effect.fnUntraced(function* (outcome) {
+            yield* PromptCache.answered(sessionID, sent, prepared.request.cache)
             // The Session is about to go idle, which leaves the background summary time to finish.
             if (!outcome.needsContinuation)
               yield* compaction.precompute(
@@ -356,7 +366,10 @@ const layer = Layer.effect(
             if (outcome.freshAssistant) assistantMessageID = SessionMessage.ID.create()
           }),
           OutputLimit: Effect.fn("SessionRunner.continueOutputLimit")(function* (outcome) {
-            // The current response is included. User input or any other finish breaks the streak.
+            // The current response is included. User input or any other finish breaks the streak. A model that can run
+            // away gets one more try, since every try can cost the whole limit.
+            const cap = SessionModelRequest.outputCap(loaded.model.ref)
+            const tries = cap === undefined ? 3 : 2
             const recent = yield* db
               .select({
                 type: SessionMessageTable.type,
@@ -370,16 +383,19 @@ const layer = Layer.effect(
                 ),
               )
               .orderBy(desc(SessionMessageTable.seq))
-              .limit(3)
+              .limit(tries)
               .all()
               .pipe(Effect.orDie)
             const exhausted =
-              recent.length === 3 && recent.every((row) => row.type === "assistant" && row.finish === "length")
+              recent.length === tries && recent.every((row) => row.type === "assistant" && row.finish === "length")
             if (exhausted)
               return yield* new StepFailedError({
                 error: {
                   type: "output-limit",
-                  message: "Response still truncated after two output token limit continuations",
+                  message:
+                    cap === undefined
+                      ? "Response still truncated after two output token limit continuations"
+                      : `${loaded.model.ref.id} hit the limit of ${cap.toLocaleString("en-US")} output tokens for one call twice in a row, so it was stopped. Send the message again, or choose another model.`,
                 },
               })
             if (outcome.needsContinuation) return true

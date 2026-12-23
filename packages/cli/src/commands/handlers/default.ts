@@ -61,7 +61,7 @@ export default Runtime.handler(Commands, (input) =>
       },
     }).pipe(
       Effect.tapError(() =>
-        Effect.promise(() => preflight.fail("OpenCode update could not start the new background service")),
+        Effect.promise(() => preflight.fail("Jude Code update could not start the new background service")),
       ),
     )
     const session = Option.getOrUndefined(input.session)
@@ -130,6 +130,7 @@ export default Runtime.handler(Commands, (input) =>
         sessionID: sessionExists ? session : undefined,
         newSessionID: sessionExists ? undefined : session,
         prompt: Option.getOrUndefined(input.prompt),
+        fast: (yield* Effect.promise(() => import("@opencode/jude/db"))).fastMode(),
         auto: input.auto || input.yolo || input.dangerouslySkipPermissions,
       },
       config: {

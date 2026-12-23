@@ -177,6 +177,7 @@ export const Definitions = {
   "agent.cycle.reverse": keybind("none", "Previous agent"),
   "variant.cycle": keybind("ctrl+t", "Cycle model variants"),
   "variant.list": keybind("none", "List model variants"),
+  "fast.toggle": keybind("none", "Switch fast mode"),
   "speed.cycle": keybind("none", "Cycle model speeds"),
   "speed.list": keybind("none", "List model speeds"),
 

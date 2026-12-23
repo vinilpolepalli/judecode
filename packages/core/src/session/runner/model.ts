@@ -9,6 +9,7 @@ import type { SessionRequestKind } from "@opencode/plugin/effect/session"
 import { Agent } from "../../agent.js"
 import { ModelResolver } from "../../model-resolver.js"
 import { PluginHooks } from "../../plugin/hooks.js"
+import { Slim } from "../../slim.js"
 import { SessionSchema } from "../schema.js"
 
 export class ModelNotSelectedError extends Schema.TaggedError<ModelNotSelectedError>()(
@@ -16,7 +17,7 @@ export class ModelNotSelectedError extends Schema.TaggedError<ModelNotSelectedEr
   { sessionID: SessionSchema.ID },
 ) {
   override get message() {
-    return `No model is available for session ${this.sessionID}`
+    return `No model is available for session ${this.sessionID}. Run \`judecode setup\`.`
   }
 }
 
@@ -78,6 +79,13 @@ export const resolved = (
   transport: options.transport,
 })
 
+// A session stores "default" when nobody chose a variant.
+const chosen = (info: Model.Info, variant: Model.VariantID | undefined) => {
+  if (variant !== undefined && variant !== "default") return variant
+  const effort = Slim.effort(info.id)
+  return info.variants.some((item) => item.id === effort) ? effort : variant
+}
+
 const layer = Layer.effect(
   Service,
   Effect.gen(function* () {
@@ -95,14 +103,14 @@ const layer = Layer.effect(
         )
       if (session.model) {
         const info = yield* find(session.model)
-        if (info) return { info, variant: session.model.variant }
+        if (info) return { info, variant: chosen(info, session.model.variant) }
         return yield* new ModelUnavailableError({ providerID: session.model.providerID, modelID: session.model.id })
       }
       const agent = (yield* agents.select(session.agent)).info?.model
       const preferred = agent && (yield* find(agent))
-      if (preferred) return { info: preferred, variant: agent.variant }
+      if (preferred) return { info: preferred, variant: chosen(preferred, agent.variant) }
       const info = yield* resolver.fallback()
-      if (info) return { info, variant: undefined }
+      if (info) return { info, variant: chosen(info, undefined) }
       return yield* new ModelNotSelectedError({ sessionID: session.id })
     })
     return Service.of({

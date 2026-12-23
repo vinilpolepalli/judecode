@@ -43,6 +43,7 @@ import { SessionEvent } from "@opencode/core/session/event"
 import { SessionCompaction } from "@opencode/core/session/compaction"
 import { SessionInbox } from "@opencode/core/session/inbox"
 import { SessionMessage } from "@opencode/core/session/message"
+import { PromptCache } from "@opencode/core/session/prompt-cache"
 import { SessionModelTransport } from "@opencode/core/session/model-transport"
 import { Money } from "@opencode/schema/money"
 import { SessionProjector } from "@opencode/core/session/projector"
@@ -80,12 +81,14 @@ import { InstructionDiscovery } from "@opencode/core/instruction-discovery"
 import { SkillInstructions } from "@opencode/core/skill/instructions"
 import { ReferenceInstructions } from "@opencode/core/reference/instructions"
 import { McpInstructions } from "@opencode/core/mcp/instructions"
+import { SessionModelRequest } from "@opencode/core/session/model-request"
 import { SessionSystemPrompt } from "@opencode/core/session/system-prompt"
 import { ID, Model } from "@opencode/core/model"
 import { Location } from "@opencode/core/location"
 import { Provider } from "@opencode/core/provider"
 import {
   Cause,
+  Clock,
   Context,
   DateTime,
   Deferred,
@@ -161,6 +164,12 @@ const recoveryModel = testModel("recovery", { context: 200_000, output: 1_000 })
 const fittedOutputModel = testModel("fitted-output", { context: 100_000, output: 64_000 })
 const smallWindowModel = testModel("small-window", { context: 64_000, output: 16_000 })
 const largeOutputModel = testModel("large-output", { context: 1_000_000, output: 1_000_000 })
+modelLimits.set("global.openai.gpt-6.2-sol", { context: 1_050_000, output: 128_000 })
+const bedrockGptModel = LanguageModel.make({
+  id: "global.openai.gpt-6.2-sol",
+  provider: "amazon-bedrock",
+  route: OpenAIChat.route,
+})
 
 test("calculates step cost using the matching context tier", () => {
   expect(
@@ -1205,6 +1214,28 @@ describe("SessionRunnerLLM", () => {
     expect(s.executions).toEqual(["renamed"])
   })
 
+  scenario("knows how long the cache of an answered step lasts", function* (s) {
+    const hooks = yield* PluginHooks.Service
+    const until = yield* PromptCache.Until
+    const minutes = Effect.map(Clock.currentTimeMillis, (now) => ((until.get(sessionID) ?? now) - now) / 60_000)
+    yield* s.admit("Write for an hour")
+    const hour = yield* hooks.register("session", "context", (event) =>
+      Effect.sync(() => {
+        event.cache = { ttl: "1h" }
+      }),
+    )
+    yield* s.llm.push(TestLLM.stop())
+    yield* s.resume
+    expect(yield* minutes).toBe(60)
+
+    // The next step asks for nothing, so the five minutes it gets replace the hour.
+    yield* hour.dispose
+    yield* s.admit("Write for the default time")
+    yield* s.llm.push(TestLLM.stop())
+    yield* s.resume
+    expect(yield* minutes).toBe(5)
+  })
+
   scenario("passes stored message metadata to the context hook but not to the model request", function* (s) {
     const hooks = yield* PluginHooks.Service
     yield* hooks.register("session", "prompt", (event) =>
@@ -2124,7 +2155,9 @@ describe("SessionRunnerLLM", () => {
     })
     const select = (s: Scenario, agent: Agent.ID) => s.session.switchAgent({ sessionID, agent })
     const texts = (request: LLMRequest) =>
-      request.messages.flatMap((message) => message.content.flatMap((part) => (part.type === "text" ? [part.text] : [])))
+      request.messages.flatMap((message) =>
+        message.content.flatMap((part) => (part.type === "text" ? [part.text] : [])),
+      )
     const prompt = (request: LLMRequest | undefined) => request?.system.map((part) => part.text).join("\n") ?? ""
 
     scenario("puts a starting agent's instructions in the system prompt", function* (s) {
@@ -4226,6 +4259,36 @@ describe("SessionRunnerLLM", () => {
     yield* s.runPrompt("Question")
 
     expect(s.requests[0]?.maxTokens).toBe(256_000)
+  })
+
+  test("caps the output of GPT models on Bedrock alone", () => {
+    const cap = (providerID: string, id: string) =>
+      SessionModelRequest.outputCap(Model.Ref.make({ providerID: Provider.ID.make(providerID), id: Model.ID.make(id) }))
+    for (const id of ["openai.gpt-6.2-sol", "us.openai.gpt-6.2-sol", "global.openai.gpt-6-luna"])
+      expect(cap("amazon-bedrock", id)).toBe(32_000)
+    expect(cap("amazon-bedrock", "global.anthropic.claude-sonnet-5-5")).toBeUndefined()
+    expect(cap("openai", "gpt-6.2-sol")).toBeUndefined()
+    expect(cap("openrouter", "openai/gpt-6.2-sol")).toBeUndefined()
+  })
+
+  scenario("stops a GPT model on Bedrock that fills its output limit twice", function* (s) {
+    s.currentModel = bedrockGptModel
+    const blank = () =>
+      TestLLM.complete(
+        { reason: { normalized: "length" } },
+        LLMEvent.toolInputStart({ id: "call-blank", name: "echo" }),
+        LLMEvent.toolInputDelta({ id: "call-blank", name: "echo", text: `{"text":"${" ".repeat(200)}` }),
+      )
+    yield* s.llm.push(blank(), blank())
+    expect(yield* s.runPrompt("Patch the file").pipe(Effect.flip)).toMatchObject({
+      error: { type: "output-limit", message: expect.stringContaining("32,000 output tokens for one call twice") },
+    })
+    expect(s.requests.map((request) => request.maxTokens)).toEqual([32_000, 32_000])
+    expect(s.executions).toEqual([])
+
+    yield* s.llm.push(blank(), TestLLM.text("Patched", "patched"))
+    yield* s.runPrompt("Try again")
+    expect(s.requests).toHaveLength(4)
   })
 
   scenario("gives the summary its full output limit when the conversation overshot the threshold", function* (s) {

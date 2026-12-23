@@ -56,10 +56,13 @@ export const model: ProviderPackage.Model<Settings, AnthropicMessages.ProviderOp
       provider: id,
       message: "Anthropic apiKey cannot be combined with authToken",
     })
+  // Jude Code: keys that are not scoped to a workspace need `anthropic-workspace-id`; take it from the environment.
+  const workspace =
+    baseURL === undefined || baseURL.includes("api.anthropic.com") ? process.env.ANTHROPIC_WORKSPACE_ID : undefined
   return configure({
     ...(authToken === undefined ? { apiKey: apiKey } : { auth: Auth.bearer(authToken) }),
     baseURL,
-    headers,
+    headers: workspace ? { "anthropic-workspace-id": workspace, ...headers } : headers,
     http: body === undefined ? undefined : { body },
     providerOptions,
   }).model(modelID)

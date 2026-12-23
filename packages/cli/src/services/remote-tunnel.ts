@@ -17,6 +17,7 @@ export const run = Effect.fnUntraced(function* (input: {
   readonly target: string
   readonly onURL: (url: string | undefined) => void
 }) {
+  if (REMOTE_DISABLED) return yield* Effect.logWarning(REMOTE_DISABLED)
   const { OpenTunnelClient, OpenTunnelAttachError } = yield* Effect.promise(() => import("@opentunnel/client/effect"))
   const fatal = (error: OpenTunnelError) =>
     error._tag === "OpenTunnelClientError" &&
@@ -42,14 +43,21 @@ export const run = Effect.fnUntraced(function* (input: {
     Effect.catchCause((cause) =>
       Cause.hasInterruptsOnly(cause)
         ? Effect.failCause(cause)
-        : Effect.logError("remote access tunnel stopped; run `opencode service set remote true` to retry", { cause }),
+        : Effect.logError("remote access tunnel stopped; run `judecode service set remote true` to retry", { cause }),
     ),
   )
 })
 
 // A device without a tunnel creates its shared one here, in the foreground, because issuing the certificate
 // takes a while; the service then only attaches its route on start. An interrupted issuance resumes next time.
+/**
+ * Jude Code: remote access is off. It relies on OpenTunnel (opentunnel.xyz), a relay run by OpenCode's makers, and on
+ * OpenCode's web and mobile apps, which this fork does not ship. To reach a machine remotely, use SSH port forwarding.
+ */
+export const REMOTE_DISABLED = "remote access is not available in Jude Code (it needs OpenCode's tunnel relay and apps); use SSH port forwarding instead"
+
 export const ensure = Effect.fnUntraced(function* () {
+  if (REMOTE_DISABLED) return yield* Effect.fail(new Error(REMOTE_DISABLED))
   const { OpenTunnelClient } = yield* Effect.promise(() => import("@opentunnel/client/effect"))
   return yield* Effect.gen(function* () {
     const client = yield* OpenTunnelClient

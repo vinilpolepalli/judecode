@@ -1,0 +1,25 @@
+#!/bin/sh
+# npm / bun global launcher for Jude Code: runs the prebuilt binary from the platform package
+# (judecode-<os>-<arch>, installed as an optional dependency) and points it at that package's factory scripts.
+set -e
+self="$0"
+# Follow the symlink npm or bun puts on PATH back to this file.
+while [ -L "$self" ]; do
+  link=$(readlink "$self")
+  case "$link" in /*) self="$link" ;; *) self="$(dirname "$self")/$link" ;; esac
+done
+here=$(cd "$(dirname "$self")" && pwd -P)
+case "$(uname -s)" in Darwin) os=darwin ;; Linux) os=linux ;; *) echo "judecode: unsupported OS $(uname -s)" >&2; exit 1 ;; esac
+case "$(uname -m)" in arm64 | aarch64) arch=arm64 ;; x86_64 | amd64) arch=x64 ;; *) echo "judecode: unsupported CPU $(uname -m)" >&2; exit 1 ;; esac
+pkg="judecode-$os-$arch"
+# The platform package sits next to this one (hoisted) or inside its node_modules.
+for dir in "$here/../../$pkg" "$here/../node_modules/$pkg" "$here/../../../$pkg"; do
+  if [ -x "$dir/bin/judecode" ]; then
+    root=$(cd "$dir" && pwd -P)
+    [ -d "$root/factory" ] && export JUDE_FACTORY_DIR="${JUDE_FACTORY_DIR:-$root/factory}"
+    exec "$root/bin/judecode" "$@"
+  fi
+done
+echo "judecode: no prebuilt binary for $os-$arch (looked for the $pkg package)." >&2
+echo "Reinstall with optional dependencies enabled, or use the installer: https://github.com/vinilpolepalli/judecode#install" >&2
+exit 1

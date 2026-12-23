@@ -644,7 +644,7 @@ describe("Provider and Model", () => {
     }),
   )
 
-  it.effect("small model uses the newest release in the first matching family", () =>
+  it.effect("small model uses the newest release in the chosen model's family", () =>
     Effect.gen(function* () {
       const providers = yield* Provider.Service
       const models = yield* Model.Service
@@ -671,7 +671,47 @@ describe("Provider and Model", () => {
         })
       })
 
-      expect((yield* models.small(providerID))?.id).toBe(Model.ID.make("newer-luna"))
+      const like = { id: Model.ID.make("gpt-6-sol"), providerID, family: Model.Family.make("gpt-sol") }
+      expect((yield* models.small(like))?.id).toBe(Model.ID.make("newer-luna"))
+      expect(yield* models.small({ ...like, family: Model.Family.make("gpt-oss") })).toBeUndefined()
+      expect(yield* models.small({ ...like, family: Model.Family.make("gemini-pro") })).toBeUndefined()
+      expect(yield* models.small({ ...like, family: undefined })).toBeUndefined()
+    }),
+  )
+
+  it.effect("small model stays in the chosen model's family and region on a provider that sells several", () =>
+    Effect.gen(function* () {
+      const providers = yield* Provider.Service
+      const models = yield* Model.Service
+      const providerID = Provider.ID.make("amazon-bedrock")
+      yield* providers.transform((editor) => {
+        editor.update(providerID, () => {})
+        for (const [id, family] of [
+          ["global.openai.gpt-6-luna", "gpt-luna"],
+          ["anthropic.claude-haiku-5-5", "claude-haiku"],
+          ["eu.anthropic.claude-haiku-5-5", "claude-haiku"],
+          ["global.anthropic.claude-haiku-5-5", "claude-haiku"],
+        ])
+          editor.models.update(providerID, Model.ID.make(id), (model) => {
+            model.family = Model.Family.make(family)
+            model.capabilities.input = ["text"]
+            model.capabilities.output = ["text"]
+          })
+      })
+      const small = (id: string, family: string) =>
+        models
+          .small({ id: Model.ID.make(id), providerID, family: Model.Family.make(family) })
+          .pipe(Effect.map((model) => model?.id))
+
+      expect(yield* small("global.anthropic.claude-sonnet-5-5", "claude-sonnet")).toBe(
+        Model.ID.make("global.anthropic.claude-haiku-5-5"),
+      )
+      expect(yield* small("eu.anthropic.claude-opus-5-5", "claude-opus")).toBe(
+        Model.ID.make("eu.anthropic.claude-haiku-5-5"),
+      )
+      expect(yield* small("jp.anthropic.claude-sonnet-5-5", "claude-sonnet")).toBeUndefined()
+      expect(yield* small("global.openai.gpt-6-sol", "gpt-sol")).toBe(Model.ID.make("global.openai.gpt-6-luna"))
+      expect(yield* small("qwen.qwen3-coder", "qwen-coder")).toBeUndefined()
     }),
   )
 
@@ -689,7 +729,8 @@ describe("Provider and Model", () => {
         })
       })
 
-      expect(yield* models.small(providerID)).toBeUndefined()
+      const large = yield* models.get(providerID, Model.ID.make("large"))
+      expect(large && (yield* models.small(large))).toBeUndefined()
     }),
   )
 })

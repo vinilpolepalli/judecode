@@ -57,7 +57,8 @@ export const execute = (tool: Tool.Info<any, any>, input: unknown, context: Tool
     )
     const outputSchema = overrides?.output ?? tool.output
     if (outputSchema === undefined) {
-      if ("output" in result) return yield* Effect.die(new Error("Tool result declared output without an output schema"))
+      if ("output" in result)
+        return yield* Effect.die(new Error("Tool result declared output without an output schema"))
       return {
         output: undefined,
         content: normalizeContent(result.content),
@@ -170,12 +171,28 @@ const inputJsonSchema = (schema: Tool.ValueSchema<any>): JsonSchema.JsonSchema =
   if (schema === undefined || schema === null) return {}
   if (isStandardSchema(schema)) return standardJsonSchema(schema, "input")
   if (!Schema.isSchema(schema)) return schema
-  return emptyInputJsonSchema(schema) ?? toJsonSchema(schema)
+  return converted(inputSchemas, schema, () => emptyInputJsonSchema(schema) ?? toJsonSchema(schema))
 }
 
 const outputJsonSchema = (schema: Tool.ValueSchema<any>): JsonSchema.JsonSchema => {
   if (isStandardSchema(schema)) return standardJsonSchema(schema, "output")
-  return Schema.isSchema(schema) ? toJsonSchema(schema) : schema
+  return Schema.isSchema(schema) ? converted(outputSchemas, schema, () => toJsonSchema(schema)) : schema
+}
+
+// The registry rebuilds every definition each time a tool is added or removed, and a schema never changes.
+const inputSchemas = new WeakMap<Schema.Top, JsonSchema.JsonSchema>()
+const outputSchemas = new WeakMap<Schema.Top, JsonSchema.JsonSchema>()
+
+const converted = (
+  cache: WeakMap<Schema.Top, JsonSchema.JsonSchema>,
+  schema: Schema.Top,
+  convert: () => JsonSchema.JsonSchema,
+) => {
+  const cached = cache.get(schema)
+  if (cached) return cached
+  const result = convert()
+  cache.set(schema, result)
+  return result
 }
 
 const standardJsonSchema = (schema: StandardSchemaV1<any, any>, io: "input" | "output"): JsonSchema.JsonSchema => {

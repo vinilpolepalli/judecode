@@ -1,4 +1,4 @@
-import { describe, expect } from "bun:test"
+import { describe, expect, test } from "bun:test"
 import { existsSync, readdirSync, realpathSync } from "node:fs"
 import { appendFile, mkdir, rm, utimes, writeFile } from "node:fs/promises"
 import path from "node:path"
@@ -660,4 +660,72 @@ describe("Shell on a real process daemon", () => {
       }),
     { timeout: 20_000 },
   )
+
+  const posix = windows ? it.live.skip : real
+  posix(
+    "keeps the output of what a command leaves in the background",
+    () =>
+      Effect.gen(function* () {
+        const data = (yield* tmpdirScoped()).path
+        const directory = (yield* tmpdirScoped()).path
+        yield* Effect.gen(function* () {
+          const shell = yield* Shell.Service
+          const info = yield* shell.create({
+            shell: "/bin/sh",
+            command:
+              "(trap '' PIPE; sleep 0.2; echo early; sleep 1.5; echo late && echo alive >&2) & echo started; exit 0",
+          })
+          // What it prints within a second still belongs to the result, whose lines are counted from the file.
+          expect(yield* shell.result(info)).toMatchObject({
+            info: { status: "exited", exit: 0 },
+            capture: { output: "started\nearly\n", truncated: false },
+          })
+          yield* Effect.sleep(1_500)
+          expect((yield* shell.output(info.id)).output).toBe("started\nearly\nlate\nalive\n")
+          // Nothing left behind: no wait.
+          const begun = Date.now()
+          yield* shell.result(yield* shell.create({ shell: "/bin/sh", command: "true & wait" }))
+          expect(Date.now() - begun).toBeLessThan(700)
+        }).pipe(
+          Effect.scoped,
+          Effect.provide(
+            AppNodeBuilder.build(LayerNode.group([Shell.node, FSUtil.node, Global.node, PersistentPty.node]), [
+              Location.node.replace(
+                Layer.succeed(
+                  Location.Service,
+                  Location.Service.of(location(Location.Ref.make({ directory: AbsolutePath.make(directory) }))),
+                ),
+              ),
+              Global.node.replace(Global.layerWith({ data, state: path.join(data, "state") })),
+              Config.node.replace(Config.testLayer()),
+              Environment.node.replace(hostEnvironmentLayer),
+            ]),
+          ),
+        )
+      }),
+    { timeout: 20_000 },
+  )
+})
+
+describe("leavesWriter", () => {
+  test("finds commands that leave something with their output in the background", () => {
+    for (const command of [
+      "bun dev &",
+      "cd app && nohup python3 app.py & sleep 1; curl localhost:8000",
+      "server > server.log & echo ok",
+      "(setsid worker &) | tail -3",
+      "a & b > log 2>&1 &",
+    ])
+      expect([command, Shell.leavesWriter(command)]).toEqual([command, true])
+    for (const command of [
+      "make && make test 2>&1 | tail -5",
+      "nohup server > server.log 2>&1 &",
+      "server &> server.log & sleep 1",
+      "server >& server.log &",
+      "curl 'http://localhost/?a=1&b=2'",
+      "make |& tee log",
+      "echo failed > /dev/stderr & wait",
+    ])
+      expect([command, Shell.leavesWriter(command)]).toEqual([command, false])
+  })
 })

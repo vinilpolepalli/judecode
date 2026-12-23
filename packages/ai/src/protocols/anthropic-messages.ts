@@ -1,5 +1,5 @@
 import { Buffer } from "node:buffer"
-import { Effect, Option, Schema, SchemaGetter } from "effect"
+import { Effect, Option, Predicate, Schema, SchemaGetter } from "effect"
 import { Tool } from "@opencode/schema/tool"
 import { Route } from "../route/client.js"
 import { Auth } from "../route/auth.js"
@@ -1123,6 +1123,16 @@ const mapUsage = (
     nonCachedInputTokens: nonCached,
     cacheReadInputTokens: cacheRead,
     cacheWriteInputTokens: cacheWrite,
+    // `cache_creation: { ephemeral_5m_input_tokens, ephemeral_1h_input_tokens }`, where the endpoint sends it.
+    cacheWriteLifetimes: Cache.writeLifetimes(
+      iterations.flatMap((item) =>
+        Predicate.isObject(item.cache_creation)
+          ? Object.entries(item.cache_creation).map(
+              ([key, tokens]) => [key.match(/^ephemeral_(.+)_input_tokens$/)?.[1], tokens] as const,
+            )
+          : [],
+      ),
+    ),
     reasoningTokens: ProviderShared.sumTokens(...iterations.map((item) => item.output_tokens_details?.thinking_tokens)),
     totalTokens: ProviderShared.totalTokens(inputTokens, outputTokens, undefined),
     ...ProviderShared.reportedBilling(usage, frame),
@@ -1151,6 +1161,7 @@ const mergeUsage = (left: Usage | undefined, right: Usage | undefined, providerM
     nonCachedInputTokens,
     cacheReadInputTokens,
     cacheWriteInputTokens,
+    cacheWriteLifetimes: right.cacheWriteLifetimes ?? left.cacheWriteLifetimes,
     reasoningTokens,
     totalTokens: ProviderShared.totalTokens(inputTokens, outputTokens, undefined),
     cost: right.cost ?? left.cost,

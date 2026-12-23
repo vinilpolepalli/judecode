@@ -107,16 +107,9 @@ test("pair --remote without a terminal fails before enabling anything, and help 
   }
   const [pair, help] = await Promise.all([cli(["pair", "--remote"]), cli(["pair", "--help"])])
 
+  // Jude Code: remote access (OpenCode's OpenTunnel relay) is not available, so --remote fails before any consent.
   expect(pair.exitCode).toBe(1)
-  expect(pair.output).toBe(
-    [
-      "This will expose your OpenCode server to the internet.",
-      "Traffic is end-to-end encrypted, and access requires your server password.",
-      "To pair locally instead, run `opencode pair` without the --remote flag.",
-      "Run interactively or pass --yes to continue.",
-      "",
-    ].join(os.EOL),
-  )
+  expect(pair.output).toContain("remote access is not available in Jude Code")
   expect(await Array.fromAsync(new Bun.Glob("**/service*.json").scan({ cwd: root, dot: true }))).toEqual([])
   expect(help.exitCode).toBe(0)
   expect(help.output).toContain("--yes")

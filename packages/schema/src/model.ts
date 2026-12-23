@@ -105,7 +105,10 @@ export const Cost = Schema.Struct({
   output: Money.USDPerMillionTokens,
   cache: Schema.Struct({
     read: Money.USDPerMillionTokens,
+    /** Price of a write that asks for no lifetime. */
     write: Money.USDPerMillionTokens,
+    /** Write price by cache lifetime, when the catalog lists them. The first is what a request that asks for none gets. */
+    lifetimes: Schema.Record(Provider.CacheTTL, Money.USDPerMillionTokens).pipe(optional),
   }),
 }).annotate({ identifier: "Model.Cost" })
 

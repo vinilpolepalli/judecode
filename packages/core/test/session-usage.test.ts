@@ -22,3 +22,18 @@ test("keeps a reported zero cost, as for a request a subscription covered", () =
     cost: Money.USD.zero,
   })
 })
+
+test("prices cache writes at the listed price of the lifetime they were written for", () => {
+  const price = Money.USDPerMillionTokens.make
+  const cache = { read: price(0.2), write: price(5), lifetimes: { "5m": price(5), "1h": price(8) } }
+  const cost = (usage: ConstructorParameters<typeof Usage>[0], listed = cache) =>
+    SessionUsage.record(new Usage(usage), [{ input: price(4), output: price(20), cache: listed }]).cost
+
+  expect(cost({ cacheWriteInputTokens: 1_000_000 })).toBe(Money.USD.make(5))
+  expect(cost({ cacheWriteInputTokens: 1_000_000, cacheWriteLifetimes: { "1h": 1_000_000 } })).toBe(Money.USD.make(8))
+  expect(cost({ cacheWriteInputTokens: 3_000_000, cacheWriteLifetimes: { "5m": 1_000_000, "1h": 2_000_000 } })).toBe(
+    Money.USD.make(21),
+  )
+  // A lifetime the catalog doesn't list costs what an ordinary write does.
+  expect(cost({ cacheWriteInputTokens: 1_000_000, cacheWriteLifetimes: { "24h": 1_000_000 } })).toBe(Money.USD.make(5))
+})

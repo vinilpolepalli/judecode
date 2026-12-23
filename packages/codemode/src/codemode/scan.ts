@@ -137,7 +137,7 @@ export function scanProgram(
   return Result.succeed({ tools: [...tools], globals: referenced, modules })
 }
 
-function memberName(node: Extract<AnyNode, { type: "MemberExpression" }>) {
+export function memberName(node: Extract<AnyNode, { type: "MemberExpression" }>) {
   if (!node.computed && node.property.type === "Identifier") return node.property.name
   if (node.computed && node.property.type === "Literal" && typeof node.property.value === "string")
     return node.property.value
@@ -355,7 +355,7 @@ function collectPattern(pattern: Pattern, names: Set<string>) {
   }
 }
 
-function visitChildren(
+export function visitChildren(
   node: AnyNode,
   visit: (child: AnyNode | null | undefined) => Diagnostic | undefined,
 ): Diagnostic | undefined {

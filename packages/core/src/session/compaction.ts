@@ -18,6 +18,8 @@ import type { StreamOptions } from "@opencode/ai/route"
 import type { SessionCompactionResult } from "@opencode/plugin/effect/session"
 import type { SessionError } from "@opencode/schema/session-error"
 import { makeLocationNode } from "@opencode/util/effect/app-node"
+import { FSUtil } from "@opencode/util/fs-util"
+import { Global } from "@opencode/util/global"
 import { Cause, Clock, Context, DateTime, Effect, Exit, Fiber, Layer, Result, Scope, Stream } from "effect"
 import { Agent } from "../agent.js"
 import { Bus } from "../bus.js"
@@ -29,12 +31,14 @@ import { Model } from "../model.js"
 import { State } from "../state.js"
 import { Token } from "../util/token.js"
 import { SessionCompactionBackground } from "./compaction-background.js"
+import { SessionCompactionRecord } from "./compaction-record.js"
 import { SessionCompactionSubagents } from "./compaction-subagents.js"
 import type { SessionContext } from "./context.js"
 import { SessionEvent } from "./event.js"
 import { SessionHistory } from "./history.js"
 import type { SessionMessage } from "./message.js"
 import { SessionModelRequest } from "./model-request.js"
+import { PromptCache } from "./prompt-cache.js"
 import { SessionRunnerModel } from "./runner/model.js"
 import { SessionRunnerRetry } from "./runner/retry.js"
 import { toLLMMessages } from "./runner/to-llm-message.js"
@@ -47,6 +51,8 @@ export type Settings = {
   auto: boolean
   /** Room kept free below the model's limits before compacting: a share such as "20%", or tokens. Unset keeps 15%, and at least 16k, free. */
   buffer?: number | string
+  /** Tokens of conversation at which to compact, however large the window is, or false to go by the window alone. */
+  limit?: number | false
   /** Tokens of recent conversation kept verbatim beside the summary. */
   keep: number
   /** Summarize in the background as the context nears the threshold, so automatic compaction can swap it in. */
@@ -135,6 +141,19 @@ const RESERVE_MIN = 16_000
  * the cache. Single steps grew by up to ~22k tokens at p99 in real sessions.
  */
 const RESERVE_SHARE = 0.15
+/**
+ * Tokens of conversation at which a session is compacted when nothing else is set. Every call reads the whole
+ * conversation again, so past this size rereading costs more than a summary and what it takes to get going again.
+ * Chosen by replaying long recorded sessions, where a somewhat lower or higher limit cost about the same.
+ */
+const DEFAULT_LIMIT = 250_000
+/** Where a model's price goes up with the size of the prompt, the share of that size at which to compact instead. */
+const PRICE_STEP_SHARE = 0.8
+/**
+ * The least a conversation grows between two compactions, as a share of the limit. Without it, a session whose
+ * instructions and tools alone come near the limit would be summarized every few steps.
+ */
+const MIN_GROWTH_SHARE = 0.4
 /** A common window size, assumed for the compaction request when the model's window is unknown. */
 const UNKNOWN_WINDOW = 200_000
 /** A summary gets at least this much output, or the room left if less, even when the estimate margin leaves less. */
@@ -158,8 +177,6 @@ const PDF_TOKEN_ESTIMATE = 2_000
  * reads arrive together. How far ahead to start depends on that growth, not on the window, so the lead is fixed.
  */
 const PRECOMPUTE_LEAD = 60_000
-/** Prompt caches expire this long after their last use unless the model sets `cache.ttl`. */
-const CACHE_LIFETIME = 5 * 60_000
 /** A background summary starts only while this much of the latest response's cache lifetime is left. */
 const CACHE_MARGIN = 30_000
 /**
@@ -213,12 +230,23 @@ const SUMMARY_RULES = `Rules:
 - Preserve consequential workflow state, including whether changes are uncommitted, committed, pushed, under review, or merged.
 - Do not mention the summary process or that context was compacted.`
 
-/** `jobs`: the `compaction_jobs` flag, under which the checkpoint lists the session's subagents and background jobs itself. */
-export const buildPrompt = (update: boolean, legacy = false, jobs = false) => {
+/** With a record beside the summary, what only the summary can carry. */
+const RECORD_RULE = `- The user's messages and your own words and commands are kept beside this summary, so do not list them again. Give the space to what is in neither: what you found out, exact results seen in command output (numbers, error text, IDs), decisions with their reasons, and what was tried and did not work.`
+
+/**
+ * `jobs`: the `compaction_jobs` flag, under which the checkpoint lists the session's subagents and background jobs itself.
+ * `record`: the checkpoint keeps the user's messages and the agent's actions itself (see `SessionCompactionRecord`).
+ */
+export const buildPrompt = (
+  update: boolean,
+  legacy = false,
+  jobs = false,
+  record = SessionCompactionRecord.enabled(),
+) => {
   const shared = [
     `Summarize only what the user and the assistant said and did. Leave out instructions and setup the assistant was given rather than told by the user: repository conventions, instruction files such as AGENTS.md, and environment details like ${jobs ? "this session's ID" : "the session ID"}. The next agent receives current versions of all of these separately.`,
     SUMMARY_TEMPLATE,
-    SUMMARY_RULES,
+    record ? `${SUMMARY_RULES}\n${RECORD_RULE}` : SUMMARY_RULES,
     "Do not continue the task or call tools.",
     "Return only the structured summary in the requested format. Do not include a preamble, explanation, or other commentary.",
   ]
@@ -242,7 +270,7 @@ export const buildPrompt = (update: boolean, legacy = false, jobs = false) => {
       : []),
     "Newer history always takes precedence over the existing checkpoint. Preserve previous information unless newer history clearly contradicts, supersedes, resolves, or makes it stale. If something is no longer relevant to continuing the work, you may remove it.",
     "Incorporate newer requirements, decisions, progress, and context. Reconcile Work State and Next Move: move completed work out of Active, remove resolved blockers and answered questions, and preserve unresolved or pending work.",
-    `Return only the updated Markdown sections. Do not reproduce the ${jobs ? "`<conversation-checkpoint>`, `<summary>`, `<recent-context>`, `<subagents>`, or `<background-work>`" : "`<conversation-checkpoint>`, `<summary>`, or `<recent-context>`"} wrapper tags from the previous checkpoint.`,
+    `Return only the updated Markdown sections. Do not reproduce the ${jobs ? "`<conversation-checkpoint>`, `<summary>`, `<recent-context>`, `<subagents>`, or `<background-work>`" : "`<conversation-checkpoint>`, `<summary>`, or `<recent-context>`"} wrapper tags from the previous checkpoint${record ? ", nor its `<user-messages>` and `<your-actions>`" : ""}.`,
     ...shared,
   ].join("\n\n")
 }
@@ -266,9 +294,12 @@ export const layer = Layer.effect(
     const db = (yield* Database.Service).db
     const requests = yield* SessionModelRequest.Service
     const store = yield* SessionStore.Service
+    const fs = yield* FSUtil.Service
+    const global = yield* Global.Service
 
     const scope = yield* Scope.Scope
     const precomputed = new Map<SessionContext.Loaded["session"]["id"], Precomputed>()
+    const cachedUntil = yield* PromptCache.Until
 
     const state = State.create<Settings, Editor>({
       name: "session-compaction",
@@ -283,7 +314,7 @@ export const layer = Layer.effect(
     /** The model that writes the summary, and the request size it aims for. */
     const selectModel = Effect.fnUntraced(function* (
       context: SessionContext.Loaded,
-      buffer: Settings["buffer"],
+      settings: Settings,
       native: boolean,
     ) {
       const agent = native ? undefined : yield* agents.get(Agent.ID.make("compaction"))
@@ -296,11 +327,11 @@ export const layer = Layer.effect(
             })
             .pipe(Effect.orElseSucceed(() => undefined)))) ??
         context.model
-      const ceiling = calculateCeiling(model.limit, buffer)
+      const ceiling = calculateCeiling(model, settings, context.messages)
       // An unknown window never triggers auto compaction, but the compaction request still needs a size to aim for.
       const cap = Number.isFinite(ceiling)
         ? ceiling
-        : calculateCeiling({ ...model.limit, context: UNKNOWN_WINDOW }, buffer)
+        : calculateCeiling({ ...model, limit: { ...model.limit, context: UNKNOWN_WINDOW } }, settings, context.messages)
       return { context: model === context.model ? context : { ...context, model }, cap }
     })
 
@@ -312,13 +343,13 @@ export const layer = Layer.effect(
       if (trigger.reason !== "manual" && !settings.auto) return { status: "skipped" }
       if (
         trigger.reason === "auto" &&
-        !due(context, calculateCeiling(context.model.limit, settings.buffer), trigger.estimate)
+        !due(context, calculateCeiling(context.model, settings, context.messages), trigger.estimate)
       )
         return { status: "skipped" }
       const held = precomputed.get(context.session.id)
       precomputed.delete(context.session.id)
       const native = context.model.compaction?.type === "native"
-      const model = yield* selectModel(context, settings.buffer, native)
+      const model = yield* selectModel(context, settings, native)
       // The provider just rejected this context, so the estimate ran low; the first attempt already aims below it.
       const budget =
         trigger.reason === "overflow"
@@ -364,11 +395,10 @@ export const layer = Layer.effect(
       if (context.model.compaction?.type === "native") return
       // An unknown window has an infinite ceiling, which this never reaches. Past the ceiling it still starts: at the
       // end of a turn, the next prompt then swaps it in instead of waiting for a summary.
-      const ceiling = calculateCeiling(context.model.limit, settings.buffer)
+      const ceiling = calculateCeiling(context.model, settings, context.messages)
       const estimate = given ?? estimatePrompt(context)
-      const first = context.messages.find((message) => hasMeasuredPrompt(message, context.model.ref))
-      const cycleStart = first?.type === "assistant" && first.tokens ? promptTokens(first.tokens) : 0
-      if (total(estimate) < ceiling - Math.min(PRECOMPUTE_LEAD, (ceiling - cycleStart) / 2)) return
+      const start = cycleStart(context.model, context.messages)
+      if (total(estimate) < ceiling - Math.min(PRECOMPUTE_LEAD, (ceiling - start) / 2)) return
 
       const anchorIndex = context.messages.findLastIndex((message) => hasMeasuredPrompt(message, context.model.ref))
       const anchor = context.messages[anchorIndex]
@@ -394,12 +424,15 @@ export const layer = Layer.effect(
       }
       // After a model switch nothing is cached for the new model yet; wait until its first response has written it.
       if (anchor.model.id !== context.model.ref.id || anchor.model.variant !== context.model.ref.variant) return
-      // The same once the latest response is older than the cache lifetime, as when the user comes back from a
-      // break: the summary would write the whole prefix again, at the same time as the next request.
-      const age = (yield* Clock.currentTimeMillis) - DateTime.toEpochMillis(anchor.time.created)
-      if (age > cacheLifetime(context.model.cache?.ttl) - CACHE_MARGIN) return
+      // The same once the latest response's cache has run out, as when the user comes back from a break that keep-alive
+      // did not cover: the summary would write the whole prefix again, at the same time as the next request.
+      const expires = Math.max(
+        DateTime.toEpochMillis(anchor.time.created) + PromptCache.lifetime(context.model.cache?.ttl),
+        cachedUntil.get(sessionID) ?? 0,
+      )
+      if ((yield* Clock.currentTimeMillis) > expires - CACHE_MARGIN) return
 
-      const model = yield* selectModel(context, settings.buffer, false)
+      const model = yield* selectModel(context, settings, false)
       const usage: SessionUsage.Recorded[] = []
       const fiber = yield* summarize({ reason: "auto", context: model.context }, model.cap, settings.keep, {
         messages: context.messages.slice(0, anchorIndex),
@@ -936,6 +969,22 @@ export const layer = Layer.effect(
         yield* bus.publish(SessionEvent.UsageRecorded, { sessionID, source: "compaction", ...usage })
       })
 
+    /** What the user and the agent wrote since the last checkpoint, and the file with the whole conversation. */
+    const recorded = Effect.fnUntraced(function* (context: SessionContext.Loaded, keepID: unknown) {
+      const previous = previousCompaction(context.messages)
+      const messages = previous ? context.messages.slice(1) : context.messages
+      const file = yield* SessionCompactionRecord.save(fs, global.data, context.session.id, messages, previous)
+      return {
+        words: SessionCompactionRecord.words(
+          messages,
+          typeof keepID === "string" ? keepID : undefined,
+          previous,
+          calculateCeiling(context.model, state.get(), context.messages),
+        ),
+        ...(file === undefined ? {} : { history: file }),
+      }
+    })
+
     const publish = Effect.fnUntraced(function* (
       trigger: Trigger,
       outcome: Result | Failure,
@@ -964,7 +1013,12 @@ export const layer = Layer.effect(
           }
         : {}
       const listed = Object.fromEntries(Object.entries(lists).filter(([, items]) => items.length > 0))
-      const metadata = Object.keys(listed).length > 0 ? { ...listed, ...outcome.metadata } : outcome.metadata
+      const record =
+        SessionCompactionRecord.enabled() && outcome.native === undefined
+          ? yield* recorded(context, outcome.metadata?.keepID)
+          : {}
+      const added = { ...listed, ...record }
+      const metadata = Object.keys(added).length > 0 ? { ...added, ...outcome.metadata } : outcome.metadata
 
       yield* bus.publish(
         SessionEvent.Compaction.Ended,
@@ -1007,6 +1061,8 @@ export const node = makeLocationNode({
     Bus.node,
     Database.node,
     Flag.node,
+    FSUtil.node,
+    Global.node,
     Job.node,
     llmClient,
     Model.node,
@@ -1033,14 +1089,6 @@ const tailLimit = (budget: number) => Math.floor(budget * PRECOMPUTED_TAIL_SHARE
 
 const promptTokens = (tokens: { input: number; cache: { read: number; write: number } }) =>
   tokens.input + tokens.cache.read + tokens.cache.write
-
-const DURATION_UNITS = { ms: 1, s: 1_000, m: 60_000, h: 3_600_000, d: 86_400_000 }
-
-/** Milliseconds a prompt cache entry lives, from a `cache.ttl` such as "5m" or "1h". */
-const cacheLifetime = (ttl: string | undefined) => {
-  const match = ttl?.match(/^(\d+)(ms|s|m|h|d)$/)
-  return match ? Number(match[1]) * DURATION_UNITS[match[2] as keyof typeof DURATION_UNITS] : CACHE_LIFETIME
-}
 
 /** History loads from the latest completed compaction, so a previous one is always the first message. */
 const previousCompaction = (messages: ReadonlyArray<SessionMessage.Info>) => {
@@ -1202,11 +1250,50 @@ export const estimatePrompt = (context: SessionContext.Loaded): Estimate => {
 }
 
 /**
+ * The size at which a conversation is compacted: `conversationLimit`, once it has grown enough since the last
+ * compaction, or less when the model's window is smaller.
+ */
+const calculateCeiling = (
+  model: Pick<SessionContext.Loaded["model"], "ref" | "limit" | "cost">,
+  settings: Pick<Settings, "buffer" | "limit">,
+  messages: ReadonlyArray<SessionMessage.Info>,
+) => {
+  const window = windowCeiling(model.limit, settings.buffer)
+  // The default needs a known window, as compacting at all does. A limit someone set holds either way.
+  if (!Number.isFinite(window) && !settings.limit) return window
+  const limit = conversationLimit(model.cost, settings)
+  if (limit === undefined || limit >= window) return window
+  return Math.min(window, Math.max(limit, cycleStart(model, messages) + Math.floor(limit * MIN_GROWTH_SHARE)))
+}
+
+/**
+ * The tokens of conversation to compact at, whatever the window. Someone who set only `buffer` has already said when.
+ */
+const conversationLimit = (
+  cost: SessionContext.Loaded["model"]["cost"],
+  settings: Pick<Settings, "buffer" | "limit">,
+) => {
+  if (settings.limit === false) return undefined
+  if (settings.limit !== undefined) return settings.limit
+  if (settings.buffer !== undefined) return undefined
+  return Math.min(DEFAULT_LIMIT, ...cost.flatMap((item) => (item.tier ? [item.tier.size * PRICE_STEP_SHARE] : [])))
+}
+
+/** The prompt size at the first response since the last compaction, or 0 before one. */
+const cycleStart = (
+  model: Pick<SessionContext.Loaded["model"], "ref">,
+  messages: ReadonlyArray<SessionMessage.Info>,
+) => {
+  const first = messages.find((message) => hasMeasuredPrompt(message, model.ref))
+  return first?.type === "assistant" && first.tokens ? promptTokens(first.tokens) : 0
+}
+
+/**
  * The largest request the model takes while leaving room for its reply: `RESERVE_SHARE` of the window, or
  * `RESERVE_MIN` when that is more. A summary request that must be shrunk is aimed at the same size. A window too small
  * to give up `RESERVE_MIN` keeps `RESERVE_SHARE`.
  */
-const calculateCeiling = (limit: SessionContext.Loaded["model"]["limit"], buffer: Settings["buffer"]) => {
+const windowCeiling = (limit: SessionContext.Loaded["model"]["limit"], buffer: Settings["buffer"]) => {
   // With no window at all, only a provider rejection can limit the request.
   const window = inputWindow(limit)
   if (window <= 0) return Number.POSITIVE_INFINITY

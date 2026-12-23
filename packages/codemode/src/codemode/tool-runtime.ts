@@ -168,6 +168,15 @@ const flattenTools = <R>(
   ]
 }
 
+/** A tool's call signature on one line, without its parameter docs, for a host that must keep its catalog short. */
+export const compactSignature = <R>(path: string, tool: Tool<R>): string =>
+  [
+    toolExpression(path),
+    stringParameter(tool)?.signature.replace(/\/\*\*.*?\*\/\s*/s, "") ??
+      (isEmptyInput(tool) ? "()" : `(${inputTypeScript(tool)})`),
+    `: Promise<${outputTypeScript(tool)}>`,
+  ].join("")
+
 const describeTool = <R>(visible: VisibleTool<R>): ToolDescription => {
   let signature: string | undefined
   return {

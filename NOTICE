@@ -1,0 +1,18 @@
+Jude Code
+Copyright (c) 2026 Vinil Polepalli and the Jude Code contributors.
+
+Jude Code is a fork of OpenCode, https://github.com/anomalyco/opencode (formerly sst/opencode),
+Copyright (c) 2025 opencode. OpenCode is released under the MIT licence; its licence text is kept unchanged in
+LICENSE and covers the code that came from OpenCode. Jude Code's own additions (packages/jude, the call log, the
+model factory, the router, the Claude Code add-on, the installer and the release tooling) are released under the
+same MIT licence.
+
+The fork was taken from OpenCode at commit 82d8fc5bec961043e47b4d2d3fcd03667f40148a (26 Nov 2026).
+
+Jude Code is not built by the OpenCode team and is not affiliated with, sponsored or endorsed by OpenCode or
+Anomaly. "OpenCode" and the OpenCode logo are trademarks of Anomaly; they are used here only to describe where the
+code came from. Jude Code does not use OpenCode's hosted services (the Zen and Go model gateways, OpenCode Console,
+session sharing, the update service, the remote-access relay).
+
+Claude and Claude Code are trademarks of Anthropic. ChatGPT is a trademark of OpenAI. "Jude for Claude Code" and the
+sign-in options describe compatibility only; neither company builds or endorses Jude Code.

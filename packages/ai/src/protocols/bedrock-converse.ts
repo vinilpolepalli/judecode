@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect"
+import { Effect, Predicate, Schema } from "effect"
 import { Base64 } from "effect/encoding"
 import { Route } from "../route/client.js"
 import { Endpoint } from "../route/endpoint.js"
@@ -24,7 +24,7 @@ import { classifyProviderFailure } from "../provider-error.js"
 import { JsonObject, optionalArray, ProviderShared } from "./shared.js"
 import { BedrockAuth } from "./utils/bedrock-auth.js"
 import { BedrockCache } from "./utils/bedrock-cache.js"
-import { warnDropped } from "./utils/cache.js"
+import { warnDropped, writeLifetimes } from "./utils/cache.js"
 import { BedrockMedia } from "./utils/bedrock-media.js"
 import { claudeVersion, supportsThinkingBlockBinding, THINKING_BINDING_BETA } from "./utils/claude-model.js"
 import { Lifecycle } from "./utils/lifecycle.js"
@@ -186,6 +186,8 @@ const BedrockUsageSchema = Schema.Struct({
   totalTokens: Schema.optional(Schema.Number),
   cacheReadInputTokens: Schema.optional(Schema.Number),
   cacheWriteInputTokens: Schema.optional(Schema.Number),
+  // [{ ttl, inputTokens }], the writes for each lifetime.
+  cacheDetails: Schema.optional(Schema.Unknown),
 })
 type BedrockUsageSchema = Schema.Schema.Type<typeof BedrockUsageSchema>
 
@@ -684,6 +686,11 @@ const mapUsage = (usage: BedrockUsageSchema | undefined, providerMetadataKey: st
     nonCachedInputTokens: usage.inputTokens,
     cacheReadInputTokens: usage.cacheReadInputTokens,
     cacheWriteInputTokens: usage.cacheWriteInputTokens,
+    cacheWriteLifetimes: writeLifetimes(
+      Array.isArray(usage.cacheDetails)
+        ? usage.cacheDetails.filter(Predicate.isObject).map((item) => [item.ttl, item.inputTokens] as const)
+        : [],
+    ),
     totalTokens: ProviderShared.totalTokens(inputTokens, usage.outputTokens, usage.totalTokens),
     providerMetadata: { [providerMetadataKey]: usage },
   })

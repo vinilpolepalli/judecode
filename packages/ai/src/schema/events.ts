@@ -10,7 +10,7 @@ import {
   ToolResultPart,
   ToolResultValue,
 } from "./messages.js"
-import { ProviderMetadata } from "./options.js"
+import { CacheTTL, ProviderMetadata } from "./options.js"
 import { Media } from "../media.js"
 
 export const FinishReason = LLM.FinishReason
@@ -32,6 +32,7 @@ export type FinishReason = Schema.Schema.Type<typeof FinishReason>
  * - `nonCachedInputTokens` — the "fresh" portion of the prompt.
  * - `cacheReadInputTokens` — input tokens served from cache.
  * - `cacheWriteInputTokens` — input tokens written to cache.
+ * - `cacheWriteLifetimes`   — the part of `cacheWriteInputTokens` written for each cache lifetime, when reported.
  * - `reasoningTokens` — subset of `outputTokens` spent on hidden reasoning.
  *
  * **Invariant**: `nonCachedInputTokens + cacheReadInputTokens +
@@ -69,6 +70,7 @@ export class Usage extends Schema.Class<Usage>("AI.Usage")({
   nonCachedInputTokens: Schema.optional(Schema.Number),
   cacheReadInputTokens: Schema.optional(Schema.Number),
   cacheWriteInputTokens: Schema.optional(Schema.Number),
+  cacheWriteLifetimes: Schema.optional(Schema.Record(CacheTTL, Schema.Number)),
   reasoningTokens: Schema.optional(Schema.Number),
   totalTokens: Schema.optional(Schema.Number),
   /**

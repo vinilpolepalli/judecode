@@ -8,7 +8,6 @@ import {
   ImageRenderable,
   MarkdownRenderable,
   TextRenderable,
-  getTreeSitterClient,
   type TreeSitterClient,
   type CliRenderer,
   type ScrollbackSurface,
@@ -18,6 +17,7 @@ import { entryBody, entryCanStream, entryDone, entryFlags } from "./entry.body"
 import { monoMarkdownRenderable, monoMarkdownTableOptions } from "./mono"
 import { entryColor, entryLook, entrySyntax } from "./scrollback.shared"
 import { turnSummaryCommit } from "./turn-summary"
+import { highlighter } from "../util/highlighter"
 import { entryWriter, sameEntryGroup, separatorRows, spacerWriter, turnSummaryWriter } from "./scrollback.writer"
 import { type RunTheme } from "./theme"
 import type { RunEntryBody, ScrollbackOptions, StreamCommit } from "./types"
@@ -187,7 +187,7 @@ export class RunScrollbackStream {
     })
     const style = entryLook(commit, this.theme.entry)
     const syntax = body.type === "text" ? undefined : entrySyntax(this.theme, surface.renderContext.nativeScene)
-    const treeSitterClient = body.type === "text" ? undefined : (this.treeSitterClient ??= getTreeSitterClient())
+    const treeSitterClient = body.type === "text" ? undefined : (this.treeSitterClient ??= highlighter())
     const renderable =
       body.type === "text"
         ? new TextRenderable(surface.renderContext, {

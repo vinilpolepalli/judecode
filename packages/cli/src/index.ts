@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
 
+import "./jude-defaults"
 import { ensurePluginRuntime } from "@opencode/plugin/runtime"
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { Cause, Effect } from "effect"
@@ -31,6 +32,23 @@ const noProxy = [
 
 process.env.NO_PROXY = noProxy
 process.env.no_proxy = noProxy
+
+// Started by `judecode run` when it leaves a command running (run/keeper.ts).
+if (process.env.JUDE_KEEP_COMMANDS) {
+  const { Keeper } = await import("@opencode/server/keeper")
+  await Effect.runPromise(Keeper.keep(process.env.JUDE_KEEP_COMMANDS, () => process.stdout.write("keeping")))
+  process.exit()
+}
+
+// Jude Code: its own commands (packages/jude/src/cli.ts) run before OpenCode's parser. Update and uninstall are among
+// them: OpenCode's own would fetch or remove upstream OpenCode.
+{
+  const jude = await import("@opencode/jude/cli")
+  if (jude.COMMANDS.has(process.argv[2] ?? "")) process.exit(await jude.main(process.argv.slice(2)))
+  // First run with no command: find or ask for model access, then the one-line consent (packages/jude/src/onboarding.ts).
+  const { needsOnboarding, onboard } = await import("@opencode/jude/onboarding")
+  if (needsOnboarding(process.argv)) await onboard()
+}
 
 ensurePluginRuntime()
 
@@ -82,8 +100,8 @@ const Handlers = Runtime.handlers(Commands, {
     update: () => import("./commands/handlers/plugin/update"),
     remove: () => import("./commands/handlers/plugin/remove"),
   },
-  models: () => import("./commands/handlers/models"),
-  stats: () => import("./commands/handlers/stats"),
+  catalog: () => import("./commands/handlers/models"),
+  usage: () => import("./commands/handlers/stats"),
   mini: () => import("./commands/handlers/mini"),
   run: () => import("./commands/handlers/run"),
   machine: {

@@ -2,13 +2,22 @@ import { Service, type Endpoint } from "@opencode/client/effect/service"
 import { OpenCode, type SessionMessageAssistantTool } from "@opencode/client/promise"
 import { FSUtil } from "@opencode/util/fs-util"
 import { noTimeoutFetch } from "@opencode/util/no-timeout-fetch"
+import { ONE_OFF } from "@opencode/schema/session-metadata"
 import { constants } from "node:fs"
 import { open } from "node:fs/promises"
+import { setTimeout } from "node:timers/promises"
 import path from "node:path"
 import { readStdin, readStdinIfReady } from "../util/io"
 import { ServerConnection } from "../services/server-connection"
-import { createWorktreeLocation, parseSessionTargetModel, resolveSessionTarget } from "../session-target"
+import {
+  createWorktreeLocation,
+  parseSessionTargetModel,
+  resolveSessionTarget,
+  type SessionTargetPreparation,
+} from "../session-target"
 import { toolInlineInfo } from "@opencode/tui/mini/tool"
+import { CACHE_REWRITE, effortRewritesCache, fastVariant } from "@opencode/tui/util/fast"
+import { startKeeper } from "./keeper"
 import { runNonInteractivePrompt } from "./noninteractive"
 import { UI } from "./ui"
 import { Env } from "../env"
@@ -22,6 +31,8 @@ export type RunCommandInput = {
   fork?: boolean
   worktree?: string | true
   model?: string
+  /** Fast mode, from `--fast` or from `judecode config fast on`. The setting is for new sessions only. */
+  fast?: "asked" | "setting"
   agent?: string
   format: "default" | "json"
   file: string[]
@@ -29,6 +40,8 @@ export type RunCommandInput = {
   archived?: boolean
   thinking?: boolean
   auto?: boolean
+  /** Minutes to wait for a background command after the answer. */
+  wait?: number
 }
 
 type FilePart = { text: string } | { attachment: { uri: string; name: string } }
@@ -105,10 +118,14 @@ async function execute(input: RunCommandInput, prepared: Prepared, endpoint: End
       : undefined,
     agent: input.agent,
     environment: input.server.service ? Env.session() : undefined,
+    metadata: { [ONE_OFF]: true },
     prepare: async (next) => {
       if (explicit?.variant && !next.model)
         throw new RunTargetError("Cannot select a variant before selecting a model", next.session?.id)
-      return { model: next.model, agent: next.agent }
+      if (!input.fast || (input.fast === "setting" && (next.session || explicit?.variant)))
+        return { model: next.model, agent: next.agent }
+      if (explicit?.variant) throw new RunTargetError("--fast picks the effort, so the model cannot name one too")
+      return { model: await fastModel(next, input.fast === "asked"), agent: next.agent }
     },
   }).catch((error) => {
     if (!(error instanceof RunTargetError)) throw error
@@ -138,10 +155,43 @@ async function execute(input: RunCommandInput, prepared: Prepared, endpoint: End
     format: input.format,
     auto: input.auto ?? false,
     standalone: input.server.standalone ?? false,
+    wait: input.wait === undefined ? undefined : input.wait * 60_000,
+    keep: async () => {
+      const { handoff } = await client.experimental.persistentPty.handoff()
+      return handoff !== null && startKeeper(handoff)
+    },
     signal,
     renderTool: (part) => renderTool(part, target.location.directory),
     renderToolError: (part) => renderToolError(part, target.location.directory),
   }).catch((error) => reportRunError(input, errorMessage(error), target.session.id))
+}
+
+/** The session's model at fast mode's effort, or the model as it was where there is no fast mode. Exported for tests. */
+export async function fastModel(next: Parameters<SessionTargetPreparation>[0], asked: boolean) {
+  const location = { location: { directory: next.location.directory } }
+  // A cold location lists no plugins until its configuration is read, and names another default model before that.
+  for (const until = Date.now() + 5_000; Date.now() < until; await setTimeout(25))
+    if ((await next.client.plugin.list(location)).data.length > 0) break
+  const [agents, models] = await Promise.all([next.client.agent.list(location), next.client.model.list(location)])
+  const agent = next.agent
+    ? agents.data.find((item) => item.id === next.agent)
+    : agents.data.find((item) => item.mode !== "subagent" && !item.hidden)
+  const chosen = next.model ?? agent?.model ?? (await next.client.model.default(location)).data ?? undefined
+  if (!chosen || (!asked && "variant" in chosen && chosen.variant)) return next.model
+  const variant = fastVariant(
+    models.data.find((item) => item.providerID === chosen.providerID && item.id === chosen.id),
+  )
+  if (!variant) {
+    if (asked) note(`--fast is for Claude Sonnet 5.5. ${chosen.providerID}/${chosen.id} runs at its own effort.`)
+    return next.model
+  }
+  if (next.session?.model && next.session.model.variant !== variant && effortRewritesCache(chosen, next.session))
+    note(`The effort changed. ${CACHE_REWRITE}`)
+  return { providerID: chosen.providerID, id: chosen.id, variant }
+}
+
+function note(message: string) {
+  UI.println(UI.Style.TEXT_DIM + message + UI.Style.TEXT_NORMAL)
 }
 
 export function mergeInput(message: string | undefined, piped: string | undefined) {

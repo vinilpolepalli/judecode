@@ -6,6 +6,7 @@ import { Effect, Schema } from "effect"
 import { FSUtil } from "@opencode/util/fs-util"
 import { Skill } from "../../skill.js"
 import { Permission } from "../../permission.js"
+import { Slim } from "../../slim.js"
 
 export const name = "skill"
 
@@ -23,6 +24,9 @@ export const description = [
   "The skill ID must match an available skill or a skill explicitly referenced by the user.",
 ].join("\n")
 
+const slimDescription = "Load a skill's instructions: one from the skills list, or one the user names."
+const SlimInput = Schema.Struct({ id: Skill.ID })
+
 export const toModelOutput = Skill.toModelOutput
 
 const unableToLoad = (name: string, error?: unknown) =>
@@ -39,8 +43,8 @@ export const Plugin = {
         editor.add({
           name,
           options: { codemode: false },
-          description,
-          input: Input,
+          description: Slim.pick(slimDescription, description),
+          input: Slim.pick(SlimInput, Input),
           output: Output,
           execute: (input, context) =>
             Effect.gen(function* () {

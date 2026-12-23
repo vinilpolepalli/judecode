@@ -5,6 +5,7 @@ import type { SessionHooks } from "@opencode/plugin/effect/session"
 import { Model } from "@opencode/schema/model"
 import { Effect } from "effect"
 import { SessionSystemPrompt } from "../session/system-prompt.js"
+import { Slim } from "../slim.js"
 
 import PROMPT_GPT from "./system-prompt/gpt.txt"
 import PROMPT_GPT_6_2 from "./system-prompt/gpt-6.2.txt"
@@ -36,6 +37,8 @@ export const AnthropicPlugin = make(
   (model) => {
     const id = model.id.toLowerCase()
     if (!id.includes("claude")) return undefined
+    // The slim base prompt has the same rule.
+    if (Slim.enabled()) return undefined
     return PROMPT_ANTHROPIC
   },
   "append",

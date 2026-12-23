@@ -3,7 +3,7 @@ export * as Config from "."
 import { createBindingLookup } from "@opentui/keymap/extras"
 import { Vcs } from "@opencode/schema/vcs"
 import { Schema } from "effect"
-import { createContext, createMemo, onCleanup, type JSX, useContext } from "solid-js"
+import { createComponent, createContext, createMemo, onCleanup, type JSX, useContext } from "solid-js"
 import { createStore, reconcile } from "solid-js/store"
 import { safeWatch } from "../util/watch"
 import path from "path"
@@ -252,7 +252,7 @@ export const Info = Schema.Struct({
   }),
   animations: Schema.optional(Schema.Boolean).annotate({ description: "Enable interface animations" }),
   highlights: Schema.optional(Schema.Boolean).annotate({
-    description: "Show the release highlights once after OpenCode updates",
+    description: "Show the release highlights once after Jude Code updates",
   }),
   mouse: Schema.optional(Schema.Boolean).annotate({ description: "Enable terminal mouse capture" }),
   cursor: Schema.optional(Cursor),
@@ -374,9 +374,13 @@ export function ConfigProvider(props: {
       })
     : undefined
   onCleanup(() => watcher?.close())
-  return (
-    <ConfigContext.Provider value={{ data: config, path: host?.path, update }}>{props.children}</ConfigContext.Provider>
-  )
+  // Not JSX: that imports the terminal renderer, and every command, the server included, loads this file for its schema.
+  return createComponent(ConfigContext.Provider, {
+    value: { data: config, path: host?.path, update },
+    get children() {
+      return props.children
+    },
+  })
 }
 
 export function useConfig() {

@@ -8,6 +8,7 @@ import { Environment } from "../../environment/index.js"
 import { FileAccess } from "../../file-access.js"
 import { Flag } from "../../flag.js"
 import { Session } from "../../session.js"
+import { Slim } from "../../slim.js"
 import { SessionCwd } from "../../session/cwd.js"
 
 export const Input = Schema.Struct({
@@ -16,6 +17,9 @@ export const Input = Schema.Struct({
       "Target directory: a path in the current working directory's environment (absolute, relative, or ~/…), an explicit computer path (`local:/path`, `gpu:/work/app`, `gpu:~/project`, or `wrk_…:/workspace`), or `null` to reset to the session's default directory.",
   }),
 })
+
+const slimDescription =
+  "Change the session's working directory from the next step on: a path here, `gpu:/path` on a paired machine, `local:/path` on this server, or `null` for the session's default."
 
 const Output = Schema.Struct({
   cwd: Schema.NullOr(Schema.String),
@@ -34,10 +38,12 @@ export const Plugin = {
       .transform((editor) => {
         editor.add({
           name: "cd",
-          description: [
-            "Change this session's working directory. Plain paths resolve in the current working directory's environment; use `local:/path` (or `null` to reset to the session default) to return to the server host, `gpu:/work/app` for a paired computer, or `wrk_…:/workspace` for a sandbox.",
-            "Takes effect from the next step (other tool calls in the same step keep the current working directory). Loads the new directory's AGENTS.md automatically; project .opencode/ plugins stay with the session's Location.",
-          ].join(" "),
+          description: Slim.enabled()
+            ? slimDescription
+            : [
+                "Change this session's working directory. Plain paths resolve in the current working directory's environment; use `local:/path` (or `null` to reset to the session default) to return to the server host, `gpu:/work/app` for a paired computer, or `wrk_…:/workspace` for a sandbox.",
+                "Takes effect from the next step (other tool calls in the same step keep the current working directory). Loads the new directory's AGENTS.md automatically; project .opencode/ plugins stay with the session's Location.",
+              ].join(" "),
           input: Input,
           output: Output,
           options: { codemode: true },

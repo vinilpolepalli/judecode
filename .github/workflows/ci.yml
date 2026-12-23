@@ -1,0 +1,26 @@
+# Checks every push and pull request: types for the CLI, the TUI and core, and the Jude package's tests.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: Typecheck
+        run: |
+          for p in cli core tui; do (cd "packages/$p" && bun run typecheck); done
+      - name: Jude tests
+        working-directory: packages/jude
+        run: bun test --timeout 60000

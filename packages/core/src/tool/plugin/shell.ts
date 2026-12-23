@@ -25,6 +25,7 @@ import { ShellPermissions } from "../../shell/permissions.js"
 import { ShellSelect } from "../../shell/select.js"
 import { ShellResult } from "../../shell/result.js"
 import { toolFailure } from "../runtime.js"
+import { Slim } from "../../slim.js"
 
 export const name = "shell"
 export const DEFAULT_TIMEOUT_MS = 2 * 60 * 1_000
@@ -54,6 +55,13 @@ const description = (shell?: string, codeMode = false) =>
     // Code Mode has no background parameter.
     ...(codeMode ? [] : ["Background commands return immediately, and you will be notified when they complete."]),
     "The current session ID is available in the OPENCODE_SESSION_ID environment variable.",
+  ].join(" ")
+
+const slimDescription = (shell?: string) =>
+  [
+    `Run a shell command${shell ? ` (${OS}, ${shell})` : ""}. \`output\` is its stdout and stderr, cut when long, with all of it in the file at \`outputPath\`.`,
+    `A command that passes \`timeout\` (milliseconds, default ${CODE_MODE_TIMEOUT_MS}) keeps running in the background: the result then has a \`shellID\`, and you are told when it ends.`,
+    "The session ID is in OPENCODE_SESSION_ID.",
   ].join(" ")
 
 const timeoutInput = (foreground: number) =>
@@ -243,10 +251,17 @@ const startJob = Effect.fnUntraced(function* (
       Effect.tap((output) => Deferred.succeed(settled, output)),
       Effect.map((output) => resultMessages(output, input.timeout?.()).join("\n\n")),
       // Interrupting the job (its registry closing) stops the command too, unless the server is handing its daemon
-      // over: then the command keeps running for the next server.
-      Effect.onInterrupt(() =>
-        shell.handoffPrepared() ? Effect.void : shell.stop(info.id, "killed").pipe(Effect.ignore, Effect.asVoid),
-      ),
+      // over: then the command keeps running for the next server. A one-off run has no next server, so there the job's
+      // row goes, or a later server would tell the session that the command was cancelled.
+      Effect.onInterrupt(() => {
+        if (!shell.handoffPrepared()) return shell.stop(info.id, "killed").pipe(Effect.ignore, Effect.asVoid)
+        if (!Slim.oneOff()) return Effect.void
+        return jobs
+          .get(info.id)
+          .pipe(
+            Effect.flatMap((job) => (job?.notificationID ? jobs.completeBackground(job.notificationID) : Effect.void)),
+          )
+      }),
     ),
     // Cancelling the job stops the command, keeping it and its output file.
     cancel: shell.stop(info.id, "killed").pipe(Effect.ignore, Effect.asVoid),
@@ -423,7 +438,7 @@ export const Plugin = {
             ? {
                 codemode: {
                   pinned: true,
-                  description: description(shellName, true),
+                  description: Slim.enabled() ? slimDescription(shellName) : description(shellName, true),
                   input: CodeModeInput,
                 },
               }

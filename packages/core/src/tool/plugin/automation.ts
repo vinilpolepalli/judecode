@@ -10,6 +10,7 @@ import { ConfigEntryObserver } from "../../config/plugin/entry-observer.js"
 import { Permission } from "../../permission.js"
 import PROMPT_AUTOMATION from "../../plugin/command/automation.txt"
 import { Session } from "../../session.js"
+import { Slim } from "../../slim.js"
 import type { SessionSchema } from "../../session/schema.js"
 
 /** An automation as the model reads it, with times in the automation's own zone. */
@@ -79,8 +80,10 @@ export const Plugin = {
         if (!enabled()) return
         editor.namespace({
           name: "automation",
-          description:
+          description: Slim.pick(
+            "Run a prompt or a program at a time, on an interval, a cron or an MCP event. Use these when asked to schedule, remind, repeat or check back, instead of sleeping or polling.",
             "Schedule recurring or one-off jobs (cron jobs, timers, reminders). Each one runs a prompt or Code Mode action at a time, every interval, on a cron or when a connected MCP server pushes an event. Use these when the user asks you to schedule, remind, repeat or check back on something, instead of waiting, sleeping or polling.",
+          ),
         })
         editor.add({
           name: "create",

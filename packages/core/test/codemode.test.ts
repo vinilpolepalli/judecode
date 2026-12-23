@@ -86,6 +86,52 @@ describe("CodeMode", () => {
     }).pipe(Effect.scoped, Effect.provide(toolNode)),
   )
 
+  it.effect("hands a command over as written, and says in the result what it could not", () =>
+    Effect.gen(function* () {
+      const tools = yield* Tool.Service
+      const given: Array<string> = []
+      yield* tools.transform((editor) => {
+        editor.add({
+          name: "shell",
+          description: "Run a command",
+          input: Schema.Struct({ command: Schema.String }),
+          output: Schema.String,
+          execute: ({ command }) =>
+            Effect.suspend(() => {
+              given.push(command)
+              return command.startsWith("fail")
+                ? Effect.fail(new Tool.Error({ message: "it failed" }))
+                : Effect.succeed({ output: "(no output)" })
+            }),
+        })
+      })
+      const snapshot = yield* tools.snapshot()
+      const execute = (code: string) =>
+        snapshot
+          .execute({
+            sessionID: Session.ID.make("ses_codemode_backslash"),
+            agent: Agent.ID.make("build"),
+            messageID: SessionMessage.ID.create(),
+            call: { type: "tool-call", id: "call-execute", name: "execute", input: { code } },
+          })
+          .pipe(Effect.map((result) => result.content))
+      const text = (value: string) => [{ type: "text" as const, text: value }]
+      const lost = String.raw`Warnings:
+- JavaScript dropped or changed single backslashes in this program's strings: \| in a\|b (line 1). Where the text needs a backslash, write \\.`
+
+      expect(yield* execute(String.raw`return await tools.shell({ command: "grep 'a\|b' x" })`)).toEqual(
+        text("(no output)"),
+      )
+      expect(yield* execute(String.raw`return await tools.shell({ command: "rg 'a\|b' x" })`)).toEqual(
+        text(`(no output)\n\n${lost}`),
+      )
+      expect(yield* execute(String.raw`return await tools.shell({ command: "fail; rg 'a\|b' x" })`)).toEqual(
+        text(`it failed\n\n${lost}`),
+      )
+      expect(given).toEqual([String.raw`grep 'a\|b' x`, "rg 'a|b' x", "fail; rg 'a|b' x"])
+    }).pipe(Effect.scoped, Effect.provide(toolNode)),
+  )
+
   it.effect("renders Effect numbers in built-in tool signatures as number", () =>
     Effect.gen(function* () {
       const tools = yield* Tool.Service

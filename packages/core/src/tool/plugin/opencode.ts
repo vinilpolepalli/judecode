@@ -12,6 +12,7 @@ import { toolFailure } from "../runtime.js"
 import { FileAccess } from "../../file-access.js"
 import { Git } from "../../git.js"
 import { Permission } from "../../permission.js"
+import { Slim } from "../../slim.js"
 import { Worktree } from "../../worktree.js"
 
 export const RenameInput = Schema.Struct({
@@ -101,6 +102,8 @@ export const Plugin = {
     const permission = yield* Permission.Service
     const hook = (event: SessionHooks["context"]) =>
       Effect.sync(() => {
+        // The namespace says this in slim mode, where the system prompt must not differ between projects.
+        if (Slim.enabled() && "execute" in event.tools) return
         const text =
           "execute" in event.tools
             ? "When you create a worktree outside the current working directory and intend to use it as your primary working directory, consider using `execute` to call `tools.opencode.session.move` and make the worktree the session's working directory."
@@ -116,8 +119,10 @@ export const Plugin = {
       .transform((draft) => {
         draft.namespace({
           name: "opencode",
-          description:
+          description: Slim.pick(
+            "Manage OpenCode itself: sessions, worktrees, models and MCP resources. To work in a worktree you made, move there: `await tools.opencode.session.move({ directory })`.",
             "Tools for managing OpenCode itself, such as working with sessions and worktrees, searching the available models, and reading MCP resources.",
+          ),
         })
         draft.add({
           name: "rename",

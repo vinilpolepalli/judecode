@@ -17,6 +17,7 @@ import {
   Semaphore,
 } from "effect"
 import { Instructions } from "../instructions/index.js"
+import { Slim } from "../slim.js"
 import { CodeModeExecution } from "./execution.js"
 
 /** Key stored in a child session's metadata when started by Code Mode's `agent()`. */
@@ -136,6 +137,9 @@ For speed, put scouting, per-item pipelining (\`Promise.all(items.map(async (ite
 
 Each \`agent()\` is a full subagent run. Start agents only when the user asks for parallel agents, multi-agent work or a workflow; otherwise describe what a script would do and ask. Load the \`codemode-agents\` skill only if you need advanced multi-stage patterns.`
 
+const slimGuide =
+  "Programs also have `await agent(prompt, options)`, a full subagent run that returns its answer, and `await llm(prompt, options)`, one quick model call without tools, to classify, extract or summarize text the program already has. Load the `codemode-agents` skill before you use either one. Start agents only when the user asks for parallel agents or a workflow."
+
 const instructionsKey = Instructions.Key.make("core/codemode-agents")
 const instructionsCodec = Schema.toCodecJson(Schema.String)
 
@@ -144,7 +148,7 @@ export const instructions = (enabled: boolean): Instructions.List =>
   Instructions.make({
     key: instructionsKey,
     codec: instructionsCodec,
-    read: Effect.succeed(enabled ? guide : Instructions.removed),
+    read: Effect.succeed(enabled ? Slim.pick(slimGuide, guide) : Instructions.removed),
     render: {
       initial: (text) => text,
       changed: (previous, current) => (previous === current ? undefined : current),

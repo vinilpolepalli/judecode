@@ -9,8 +9,7 @@
     "typecheck": "bun check --no-script",
     "typecheck:tsc": "tsc --noEmit",
     "build": "tsc -p tsconfig.build.json",
-    "pack": "bun run script/pack.ts",
-    "generate": "bun script/icon-name.ts"
+    "pack": "bun run script/pack.ts"
   },
   "exports": {
     ".": "./src/promise/index.ts",

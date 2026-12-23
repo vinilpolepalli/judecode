@@ -440,17 +440,59 @@ describe("ModelsDev Service", () => {
         tier: { type: "context" as const, size: 200000 },
         input: price(4),
         output: price(15),
-        cache: { read: price(0.4), write: price(2.5) },
+        cache: { read: price(0.4), write: price(2.5), lifetimes: { "5m": price(2.5), "1h": price(4) } },
       }
       expect(acme?.models[0]?.cost).toEqual([
-        { input: price(2), output: price(10), cache: { read: price(0.2), write: price(2.5) } },
+        {
+          input: price(2),
+          output: price(10),
+          cache: { read: price(0.2), write: price(2.5), lifetimes: { "5m": price(2.5), "1h": price(4) } },
+        },
         tier,
       ])
       expect(acme?.models[1]?.cost).toEqual([
-        { input: price(4), output: price(20), cache: { read: price(0.4), write: price(5) } },
+        {
+          input: price(4),
+          output: price(20),
+          cache: { read: price(0.4), write: price(5), lifetimes: { "5m": price(5), "1h": price(8) } },
+        },
         tier,
       ])
       expect(acme?.models[1]?.body).toEqual({ service_tier: "priority" })
+    }),
+  )
+
+  it.effect("restores the prebuilt catalog as the bundled snapshot normalizes, until a price in it changes", () =>
+    Effect.gen(function* () {
+      const text = yield* Effect.promise(() =>
+        Bun.file(new URL("../src/models-dev/snapshot.txt", import.meta.url)).text(),
+      )
+      const { text: normalized, ...built } = yield* ModelsDev.prebuild(text)
+      const restored = ModelsDev.restore({ ...built, read: () => normalized })
+      expect(restored).toEqual(yield* ModelsDev.decodeSnapshot(text))
+
+      const priced = yield* ModelsDev.prebuild(
+        JSON.stringify({
+          acme: {
+            ...fixture.acme,
+            models: {
+              intro: sourceModel("intro", {
+                cost: {
+                  input: 2,
+                  output: 10,
+                  multipliers: [
+                    { when: { service_tier: { equals: "priority" }, date: { lt: "2026-06-01" } }, factor: 1.5 },
+                  ],
+                },
+              }),
+            },
+          },
+        }),
+      )
+      const before = { day: "2026-05-01", dates: priced.dates, read: () => priced.text }
+      expect(ModelsDev.restore(before, "2026-05-31")?.[0]?.models[0]?.id).toBe(Model.ID.make("intro"))
+      expect(ModelsDev.restore(before, "2026-06-01")).toBeUndefined()
+      expect(ModelsDev.restore(undefined)).toBeUndefined()
     }),
   )
 
@@ -715,7 +757,6 @@ describe("ModelsDev Service", () => {
         experimental: speed("kimi", "priority"),
         body: { service_tier: "priority" },
       })
-
     }),
   )
 

@@ -4,6 +4,8 @@ import path from "path"
 
 process.env.OPENCODE_DB = ":memory:"
 process.env.NPM_CONFIG_AUDIT = "false"
+// These tests cover OpenCode's own prompt, tools and step loop. The slim tests turn slim mode on themselves.
+process.env.JUDE_SLIM ??= "off"
 
 // Direct `bun test` invocations bypass `packages/core/script/test.ts`.
 // Isolate home and XDG roots before any module reads them.
@@ -14,6 +16,8 @@ if (!process.env.OPENCODE_TEST_HOME) {
 
   process.env.HOME = home
   process.env.OPENCODE_TEST_HOME = home
+  // Jude Code roots every global path in JUDE_CODE_HOME and ignores XDG, so isolate that too.
+  process.env.JUDE_CODE_HOME = path.join(home, ".jude-code")
   process.env.XDG_CONFIG_HOME = path.join(home, ".config")
   process.env.XDG_DATA_HOME = path.join(home, ".local", "share")
   process.env.XDG_CACHE_HOME = path.join(home, ".cache")

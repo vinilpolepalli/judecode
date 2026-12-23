@@ -10,6 +10,8 @@ export interface Args {
   newSessionID?: string
   fork?: boolean
   auto?: boolean
+  /** `judecode config fast on`: new sessions start in fast mode when nobody chose an effort. */
+  fast?: boolean
 }
 
 export const { use: useArgs, provider: ArgsProvider } = createSimpleContext({

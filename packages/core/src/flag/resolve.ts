@@ -3,6 +3,7 @@ export * as FlagResolve from "./resolve.js"
 import { Context, Record } from "effect"
 import { ConfigFlag } from "@opencode/schema/config/flag"
 import type { Document, Entry } from "@opencode/schema/config"
+import { Slim } from "../slim.js"
 
 export interface State {
   readonly enabled: boolean
@@ -28,6 +29,7 @@ const onByDefault = (channel: string) => channel === "local" || channel === "dev
  * block, then on for local and dev builds. `all_flags: false` falls through rather than turning flags off.
  * Opt-in-only flags skip both wildcards and default to off on every channel. Local-only flags are off outside local and
  * dev builds, whatever the environment or config say.
+ * Slim mode needs programs that can edit and run commands, so it turns `full_codemode` on by default in every build.
  * A remote kill switch belongs above `OPENCODE_FLAGS` here.
  */
 export function resolve(input: {
@@ -60,7 +62,7 @@ export function resolve(input: {
         ? [override, "env"]
         : configured !== undefined
           ? [configured, "config"]
-          : [!optInOnly && onByDefault(input.channel), "default"]
+          : [!optInOnly && (onByDefault(input.channel) || (key === "full_codemode" && Slim.enabled())), "default"]
     return { enabled, source }
   })
 }

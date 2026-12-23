@@ -288,6 +288,8 @@ export const makeDaemonTransport = Effect.fn("PersistentPty.makeDaemonTransport"
     return yield* Effect.gen(function* () {
       const deadline = Date.now() + 5_000
       let last: DaemonError | undefined
+      // The daemon is usually ready within a few milliseconds, and the first command waits for it.
+      let wait = 2
       while (Date.now() < deadline && child.exitCode === null && child.signalCode === null) {
         const found = yield* discover().pipe(
           Effect.map((value) => ({ value })),
@@ -305,7 +307,8 @@ export const makeDaemonTransport = Effect.fn("PersistentPty.makeDaemonTransport"
           yield* claim(found.value)
           return found.value
         }
-        yield* Effect.sleep(50)
+        yield* Effect.sleep(wait)
+        wait = Math.min(wait * 2, 50)
       }
       return yield* Effect.fail(
         last ?? new DaemonError({ kind: "connect", message: "opencode-pty did not become ready" }),

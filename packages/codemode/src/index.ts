@@ -4,6 +4,7 @@ export * as Namespace from "./codemode/namespace.js"
 export * as Tool from "./codemode/tool.js"
 export * as OpenAPI from "./codemode/openapi/index.js"
 export {
+  compactSignature,
   fromBytes,
   searchSignature,
   SnapshotError,

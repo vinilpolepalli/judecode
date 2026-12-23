@@ -524,6 +524,37 @@ describe("Git capture", () => {
     }),
   )
 
+  it.live("reads files whose stamps the source index does not match once, when it seeds the store", () =>
+    Effect.gen(function* () {
+      const root = yield* tmpdirScoped()
+      const project = path.join(root.path, "project")
+      yield* Effect.promise(async () => {
+        await fs.mkdir(project)
+        await initRepo(project)
+        await Bun.write(path.join(project, "same.txt"), "same\n")
+        await Bun.write(path.join(project, "changed.txt"), "before\n")
+        await $`git add . && git commit -q -m initial`.cwd(project).quiet()
+        await Bun.write(path.join(project, "changed.txt"), "after!\n")
+        // As in a copied or unpacked checkout.
+        for (const file of ["same.txt", "changed.txt"]) await fs.utimes(path.join(project, file), 1_000, 1_000)
+      })
+      const git = yield* Git.Service
+      const source = yield* git.repo.discover(AbsolutePath.make(project))
+      if (!source) throw new Error("Repository not found")
+      const stale = (directory: string) =>
+        Effect.promise(() => $`git --git-dir ${directory} --work-tree ${project} diff-files --name-only`.text())
+      expect(yield* stale(path.join(project, ".git"))).toBe("changed.txt\nsame.txt\n")
+
+      const storage = AbsolutePath.make(path.join(root.path, "storage"))
+      const repository = yield* git.repo.create({ worktree: source.worktree, gitDirectory: storage, seed: source })
+      expect(yield* stale(storage)).toBe("changed.txt\n")
+      const tree = yield* git.tree.capture({ repository, scopes: [RelativePath.make(".")], ignores: source })
+      const content = yield* Effect.promise(() => $`git --git-dir ${storage} show ${tree}:changed.txt`.text())
+      expect(content).toBe("after!\n")
+      expect(yield* stale(storage)).toBe("")
+    }),
+  )
+
   it.live("seeds and rebuilds the store from a source with a split index", () =>
     Effect.gen(function* () {
       const root = yield* tmpdirScoped()

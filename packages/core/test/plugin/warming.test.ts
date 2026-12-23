@@ -1,8 +1,10 @@
 import { describe, expect } from "bun:test"
-import type { SessionContext } from "@opencode/plugin/effect/session"
+import { Message } from "@opencode/ai/effect"
+import type { SessionContext, SessionIdle } from "@opencode/plugin/effect/session"
 import { Document, Info } from "@opencode/schema/config"
 import { Event } from "@opencode/schema/event"
 import { Money } from "@opencode/schema/money"
+import { ONE_OFF } from "@opencode/schema/session-metadata"
 import { Agent } from "@opencode/core/agent"
 import { Config } from "@opencode/core/config"
 import { Location } from "@opencode/core/location"
@@ -13,6 +15,7 @@ import { Provider } from "@opencode/core/provider"
 import { AbsolutePath } from "@opencode/core/schema"
 import { Session } from "@opencode/core/session"
 import { SessionEvent } from "@opencode/core/session/event"
+import { SessionMessage } from "@opencode/core/session/message"
 import { Clock, DateTime, Duration, Effect, Exit, Queue, Schema, Scope, Stream } from "effect"
 import { TestClock } from "effect/testing"
 import { it } from "../lib/effect"
@@ -22,12 +25,13 @@ const sessionID = Session.ID.make("ses_warming_test")
 const directory = AbsolutePath.make("/project")
 const model = Model.Info.default(Provider.ID.make("test"), Model.ID.make("test-model"))
 
+const sessionTime = { created: DateTime.makeUnsafe(0), updated: DateTime.makeUnsafe(0) }
 const session = Session.Info.make({
   id: sessionID,
   projectID: Project.ID.global,
   cost: Money.USD.zero,
   tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
-  time: { created: DateTime.makeUnsafe(0), updated: DateTime.makeUnsafe(0) },
+  time: sessionTime,
   location: Location.Ref.make({ directory }),
 })
 
@@ -41,66 +45,120 @@ const context: SessionContext = {
   options: {},
 }
 
+const price = Money.USDPerMillionTokens.make
+/** Claude's prices: a write for an hour costs more than one for five minutes. */
+const claude: Model.Info["cost"] = [
+  {
+    input: price(4),
+    output: price(20),
+    cache: { read: price(0.2), write: price(5), lifetimes: { "5m": price(5), "1h": price(8) } },
+  },
+]
+
 const hit = { read: 1000, write: 10 }
 const miss = { read: 0, write: 1000 }
 const unreported = { read: 0, write: 0 }
 
 /**
  * Runs the warming plugin with the given top-level `warming` and a catalog holding the test model's `cache`. Each ping
- * reports the next cache usage in `usage` and takes `ping` to respond.
+ * reports the next cache usage in `usage` and takes `ping` to respond. `setup` changes the model's prices, what a ping
+ * costs, and the session.
  */
 const run = Effect.fnUntraced(function* (
   warming: unknown,
   cache?: Provider.Cache,
   usage: ReadonlyArray<typeof hit> = [],
   ping = Duration.zero,
+  setup: {
+    cost?: Model.Info["cost"]
+    ping?: number
+    session?: Partial<Session.Info>
+    id?: string
+    providerID?: Provider.ID
+  } = {},
 ) {
   const warms: number[] = []
+  /** The cache lifetime each request and ping asked for. */
+  const lifetimes: (string | undefined)[] = []
   const events = yield* Queue.unbounded<
-    SessionEvent.Execution.Succeeded | SessionEvent.Compaction.Failed | SessionEvent.Deleted
+    | SessionEvent.Execution.Succeeded
+    | SessionEvent.Execution.Interrupted
+    | SessionEvent.Step.Streamed
+    | SessionEvent.Compaction.Failed
+    | SessionEvent.Archived
+    | SessionEvent.Deleted
   >()
-  const hooks = new Map<string, (input: SessionContext) => Effect.Effect<void>>()
+  const hooks = new Map<string, (input: SessionContext | SessionIdle) => Effect.Effect<void>>()
+  const id = Model.ID.make(setup.id ?? model.id)
+  const providerID = setup.providerID ?? model.providerID
+  const message = (text: string) => Message.user(text)
+  const hook = (name: string, messages = [message("Fix the bug")]) => {
+    const callback = hooks.get(name)
+    if (!callback) return Effect.die(`warming plugin did not register a ${name} hook`)
+    const event: SessionContext = { ...context, model: { id, providerID }, messages }
+    return callback(event).pipe(Effect.andThen(Effect.sync(() => void lifetimes.push(event.cache?.ttl))))
+  }
   yield* WarmingPlugin.Plugin.effect(
     host({
       model: {
-        list: () => Effect.succeed({ location: { directory }, data: [{ ...model, settings: { cache } }] }),
+        list: () =>
+          Effect.succeed({
+            location: { directory },
+            data: [{ ...model, id, providerID, settings: { cache }, cost: setup.cost ?? model.cost }],
+          }),
         default: () => Effect.die("unused model.default"),
         transform: () => Effect.die("unused model.transform"),
         reload: () => Effect.die("unused model.reload"),
       },
       event: { subscribe: () => Stream.fromQueue(events) },
       session: {
-        get: () => Effect.succeed(session),
-        generate: () =>
-          Clock.currentTimeMillis.pipe(
+        get: () => Effect.succeed({ ...session, ...setup.session }),
+        generate: ({ prompt }) =>
+          hook("generate", [message("Fix the bug"), message(prompt)]).pipe(
+            Effect.andThen(Clock.currentTimeMillis),
             Effect.map((now) => {
               const cache = usage[warms.length] ?? unreported
               warms.push(now / 60_000)
-              return { text: "OK", tokens: { input: 0, output: 1, reasoning: 0, cache }, cost: Money.USD.zero }
+              return {
+                text: "OK",
+                tokens: { input: 0, output: 1, reasoning: 0, cache },
+                cost: Money.USD.make(setup.ping ?? 0),
+              }
             }),
             Effect.tap(() => Effect.sleep(ping)),
           ),
         hook: (name, callback) => {
-          hooks.set(name, callback as (input: SessionContext) => Effect.Effect<void>)
+          hooks.set(name, callback as (input: SessionContext | SessionIdle) => Effect.Effect<void>)
           return Effect.succeed({ dispose: Effect.void })
         },
       },
     }),
   ).pipe(
     Effect.provide(
-      Config.testLayer([new Document({ type: "document", info: Schema.decodeUnknownSync(Info)({ warming }) })]),
+      Config.testLayer([
+        new Document({
+          type: "document",
+          info: Schema.decodeUnknownSync(Info)(warming === undefined ? {} : { warming }),
+        }),
+      ]),
     ),
   )
-  const hook = (name: string) => {
-    const callback = hooks.get(name)
-    return callback ? callback({ ...context }) : Effect.die(`warming plugin did not register a ${name} hook`)
-  }
   const durable = { aggregateID: sessionID, seq: Event.Seq.make(0), version: Event.Version.make(1) }
   const emit = (event: Effect.Effect<void>) => event.pipe(Effect.andThen(Effect.yieldNow))
   /** A request being sent: the step's context hook. */
   const send = hook("context")
   /** A compaction request being sent. */
   const compact = hook("compaction")
+  /** The model's response arriving in full, so that only its tool calls still run. */
+  const streamed = emit(
+    Queue.offer(events, {
+      id: Event.ID.create(),
+      created: 0,
+      durable,
+      type: "session.step.streamed",
+      data: { sessionID, assistantMessageID: SessionMessage.ID.create() },
+    }),
+  )
   /** The turn ending. */
   const end = emit(
     Queue.offer(events, {
@@ -110,6 +168,19 @@ const run = Effect.fnUntraced(function* (
       type: "session.execution.succeeded",
       data: { sessionID },
     }),
+  )
+  /** The user stopping the turn. */
+  const interrupt = emit(
+    Queue.offer(events, {
+      id: Event.ID.create(),
+      created: 0,
+      durable,
+      type: "session.execution.interrupted",
+      data: { sessionID, reason: "user" },
+    }),
+  )
+  const archive = emit(
+    Queue.offer(events, { id: Event.ID.create(), created: 0, durable, type: "session.archived", data: { sessionID } }),
   )
   /** The compaction ending without a summary. */
   const compactionFailed = emit(
@@ -127,7 +198,256 @@ const run = Effect.fnUntraced(function* (
   /** One whole turn whose response ends right away. */
   const turn = send.pipe(Effect.andThen(end))
   const at = (minutes: number) => TestClock.setTime(minutes * 60_000).pipe(Effect.andThen(Effect.yieldNow))
-  return { warms, send, end, compact, compactionFailed, remove, turn, at }
+  /** Moves the clock to a time a minute at a time, so that every ping due on the way is sent. */
+  const until = (minutes: number) =>
+    Clock.currentTimeMillis.pipe(
+      Effect.flatMap((now) =>
+        Effect.forEach(
+          Array.from(
+            { length: Math.round((minutes - now / 60_000) * 2) },
+            (_, index) => now / 60_000 + (index + 1) / 2,
+          ),
+          at,
+          { discard: true },
+        ),
+      ),
+    )
+  return {
+    warms,
+    lifetimes,
+    send,
+    streamed,
+    end,
+    interrupt,
+    compact,
+    compactionFailed,
+    archive,
+    remove,
+    turn,
+    at,
+    until,
+    /** A one-off `llm()` call: a generate request without the session's history. */
+    aside: hook("generate"),
+  }
+})
+
+describe("WarmingPlugin default", () => {
+  it.effect("warms a model that charges for cache writes for half an hour", () =>
+    Effect.gen(function* () {
+      const warming = yield* run(undefined, undefined, [], Duration.zero, { cost: claude })
+      yield* warming.turn
+      yield* warming.until(60)
+      expect(warming.warms).toEqual([4.5, 9, 13.5, 18, 22.5, 27])
+    }),
+  )
+
+  it.effect("warms a Claude model whose catalog entry lists one write price", () =>
+    Effect.gen(function* () {
+      const cost = [{ input: price(4), output: price(20), cache: { read: price(0.2), write: price(5) } }]
+      const claude = yield* run(undefined, undefined, [], Duration.zero, { cost, id: "claude-opus-5.5" })
+      const other = yield* run(undefined, undefined, [], Duration.zero, { cost, id: "gpt-6.2-sol" })
+      yield* claude.turn
+      yield* other.turn
+      yield* claude.until(5)
+      expect(claude.warms).toEqual([4.5])
+      expect(other.warms).toEqual([])
+    }),
+  )
+
+  it.effect("leaves models alone that don't charge for cache writes or keep them longer than five minutes", () =>
+    Effect.gen(function* () {
+      const free = [{ input: price(2), output: price(10), cache: { read: price(0.2), write: price(0) } }]
+      const same = { read: price(0.3), write: price(3), lifetimes: { "5m": price(3), "1h": price(6) } }
+      const long = { read: price(0.1), write: price(2.5), lifetimes: { "30m": price(2.5), "12h": price(5) } }
+      for (const cost of [
+        free,
+        [{ input: price(3), output: price(15), cache: same }],
+        [{ input: price(2), output: price(10), cache: long }],
+      ]) {
+        const warming = yield* run(undefined, undefined, [], Duration.zero, { cost })
+        yield* TestClock.setTime(0)
+        yield* warming.turn
+        yield* warming.until(60)
+        expect(warming.warms).toEqual([])
+      }
+    }),
+  )
+
+  it.effect("leaves Claude Agent's cache to Claude Code", () =>
+    Effect.gen(function* () {
+      const providerID = Provider.ID.claudeAgent
+      const warming = yield* run(undefined, undefined, [], Duration.zero, { cost: claude, providerID })
+      yield* warming.turn
+      yield* warming.until(40)
+      yield* warming.turn
+      expect(warming.warms).toEqual([])
+      expect(warming.lifetimes).toEqual([undefined, undefined])
+    }),
+  )
+
+  it.effect("turns everything off with one switch", () =>
+    Effect.gen(function* () {
+      const warming = yield* run(false, undefined, [], Duration.zero, { cost: claude })
+      yield* warming.turn
+      yield* warming.until(20)
+      yield* warming.turn
+      yield* warming.until(100)
+      expect(warming.warms).toEqual([])
+      expect(warming.lifetimes).toEqual([undefined, undefined])
+    }),
+  )
+
+  it.effect("never spends more on pings than writing the cache again costs", () =>
+    Effect.gen(function* () {
+      // Writing 1,000 tokens again costs $0.005, so two pings of $0.002 fit and a third doesn't.
+      const cached = { read: 1000, write: 0 }
+      const warming = yield* run({ duration: "3 hours" }, undefined, [cached, cached, cached, cached], Duration.zero, {
+        cost: claude,
+        ping: 0.002,
+      })
+      yield* warming.turn
+      yield* warming.until(60)
+      expect(warming.warms).toEqual([4.5, 9])
+    }),
+  )
+})
+
+describe("WarmingPlugin finished sessions", () => {
+  const subagent = { cost: claude, session: { parentID: Session.ID.make("ses_parent") } }
+
+  it.effect("warms a subagent while its command runs and stops when it finishes", () =>
+    Effect.gen(function* () {
+      const warming = yield* run(undefined, undefined, [hit, hit, hit], Duration.zero, subagent)
+      yield* warming.send
+      yield* warming.streamed
+      yield* warming.until(10)
+      expect(warming.warms).toEqual([4.5, 9])
+      yield* warming.end
+      yield* warming.until(60)
+      expect(warming.warms).toEqual([4.5, 9])
+    }),
+  )
+
+  it.effect("stops warming a subagent the user interrupts", () =>
+    Effect.gen(function* () {
+      const warming = yield* run(undefined, undefined, [], Duration.zero, subagent)
+      yield* warming.send
+      yield* warming.streamed
+      yield* warming.until(1)
+      yield* warming.interrupt
+      yield* warming.until(60)
+      expect(warming.warms).toEqual([])
+    }),
+  )
+
+  const oneOff = { cost: claude, session: { metadata: { [ONE_OFF]: true } } }
+  for (const [kind, setup] of Object.entries({ "a subagent": subagent, "a one-off run": oneOff }))
+    it.effect(`sends nothing while ${kind} only waits for a command, and warms the turn its notice starts`, () =>
+      Effect.gen(function* () {
+        const warming = yield* run(undefined, undefined, [hit], Duration.zero, setup)
+        // The turn ends with the answer while a command it started still runs.
+        yield* warming.turn
+        yield* warming.until(20)
+        expect(warming.warms).toEqual([])
+        // The pause outlasted the cache, so the next turn writes it for an hour.
+        yield* warming.send
+        yield* warming.streamed
+        yield* warming.until(80)
+        expect(warming.warms).toEqual([74])
+        yield* warming.end
+        yield* warming.until(140)
+        expect(warming.warms).toEqual([74])
+      }),
+    )
+
+  it.effect("stops when a one-off run ends its turn", () =>
+    Effect.gen(function* () {
+      const warming = yield* run(undefined, undefined, [], Duration.zero, {
+        cost: claude,
+        session: { metadata: { [ONE_OFF]: true } },
+      })
+      yield* warming.turn
+      yield* warming.until(60)
+      expect(warming.warms).toEqual([])
+    }),
+  )
+
+  it.effect("stops warming an archived session", () =>
+    Effect.gen(function* () {
+      const warming = yield* run(undefined, undefined, [], Duration.zero, { cost: claude })
+      yield* warming.turn
+      yield* warming.until(5)
+      yield* warming.archive
+      yield* warming.until(60)
+      expect(warming.warms).toEqual([4.5])
+    }),
+  )
+})
+
+describe("WarmingPlugin cache lifetime", () => {
+  it.effect("writes for an hour once a pause outlasted the cache, and warms that for three hours", () =>
+    Effect.gen(function* () {
+      const warming = yield* run(undefined, undefined, [], Duration.zero, { cost: claude })
+      yield* warming.turn
+      yield* warming.until(20)
+      yield* warming.turn
+      expect(warming.lifetimes.at(-1)).toBeUndefined()
+      yield* warming.until(80)
+      const pings = warming.warms.length
+      yield* warming.turn
+      expect(warming.lifetimes.at(-1)).toBe("1h")
+      yield* warming.until(360)
+      expect(warming.warms.slice(pings)).toEqual([134, 188, 242])
+      expect(warming.lifetimes.slice(-3)).toEqual(["1h", "1h", "1h"])
+      yield* warming.turn
+      expect(warming.lifetimes.at(-1)).toBe("1h")
+    }),
+  )
+
+  it.effect("stays on five minutes after a pause that an hour and its pings would not have covered", () =>
+    Effect.gen(function* () {
+      const warming = yield* run(undefined, undefined, [], Duration.zero, { cost: claude })
+      yield* warming.turn
+      yield* warming.until(241)
+      yield* warming.turn
+      expect(warming.lifetimes.at(-1)).toBeUndefined()
+    }),
+  )
+
+  it.effect("goes by the last turn's end for a session from before a restart", () =>
+    Effect.gen(function* () {
+      const session = { time: { ...sessionTime, idle: DateTime.makeUnsafe(0) } }
+      const soon = yield* run(undefined, undefined, [], Duration.zero, { cost: claude, session })
+      const later = yield* run(undefined, undefined, [], Duration.zero, { cost: claude, session })
+      yield* soon.until(3)
+      yield* soon.turn
+      yield* later.until(40)
+      yield* later.turn
+      expect(soon.lifetimes.slice(0, 1)).toEqual([undefined])
+      expect(later.lifetimes).toEqual(["1h"])
+    }),
+  )
+
+  it.effect("keeps a lifetime the user set", () =>
+    Effect.gen(function* () {
+      const warming = yield* run(undefined, { ttl: "5m" }, [], Duration.zero, { cost: claude })
+      yield* warming.turn
+      yield* warming.until(80)
+      yield* warming.turn
+      expect(warming.lifetimes.at(-1)).toBeUndefined()
+    }),
+  )
+
+  it.effect("doesn't take a request without the session's history for a use of its cache", () =>
+    Effect.gen(function* () {
+      const warming = yield* run(undefined, undefined, [], Duration.zero, { cost: claude })
+      yield* warming.turn
+      yield* warming.until(4)
+      yield* warming.aside
+      yield* warming.until(5)
+      expect(warming.warms).toEqual([4.5])
+    }),
+  )
 })
 
 describe("WarmingPlugin interval", () => {
@@ -142,7 +462,7 @@ describe("WarmingPlugin interval", () => {
 
   it.effect("doesn't warm a cache that outlives the warming window", () =>
     Effect.gen(function* () {
-      const warming = yield* run(true, { ttl: "1h" })
+      const warming = yield* run({ duration: "30 minutes" }, { ttl: "1h" })
       yield* warming.turn
       for (const minutes of [4, 27, 54]) yield* warming.at(minutes)
       expect(warming.warms).toEqual([])

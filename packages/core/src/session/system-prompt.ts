@@ -1,9 +1,11 @@
 export * as SessionSystemPrompt from "./system-prompt.js"
 
+import { Slim } from "../slim.js"
 import PROMPT from "./runner/prompt/system.txt"
+import PROMPT_SLIM from "./runner/prompt/slim.txt"
 
 export function make(tools: string[]) {
-  return render(PROMPT, tools)
+  return Slim.enabled() ? render(PROMPT_SLIM, tools).trimEnd() : render(PROMPT, tools)
 }
 
 export function render(prompt: string, tools: string[]) {

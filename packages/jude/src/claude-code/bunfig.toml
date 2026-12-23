@@ -1,0 +1,2 @@
+# Empty on purpose: Jude's Claude Code hook and MCP server run with --config pointing here, so a project's own
+# bunfig.toml (preloads, plugins) never runs inside them.

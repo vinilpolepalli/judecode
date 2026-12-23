@@ -9,3 +9,6 @@ export const SessionMetadata = Schema.Record(Schema.String, Schema.Json).annotat
   identifier: "Session.Metadata",
 })
 export type SessionMetadata = typeof SessionMetadata.Type
+
+/** `judecode run` sets this to true on a session it creates: nobody will prompt it again, so nothing waits for that. */
+export const ONE_OFF = "judecode.one-off"

@@ -339,6 +339,7 @@ it.effect("uses a hook-provided title without a model request", () =>
 
 it.effect("uses a small model from the primary provider", () =>
   Effect.gen(function* () {
+    selectedPrimary = primaryInfo([])
     selectedSmall = small
     yield* enableTitleAgent
     const sessionID = Session.ID.make("ses_title_small_model")
@@ -359,6 +360,7 @@ it.effect("falls back to the primary model when the small model fails", () =>
   Effect.gen(function* () {
     titleStream = () =>
       requests.length === 1 ? Stream.fail(providerRejected({ message: "Small model unavailable" })) : successfulTitle()
+    selectedPrimary = primaryInfo([])
     selectedSmall = lowSmall
     yield* enableTitleAgent
     const sessionID = Session.ID.make("ses_title_small_fallback")
@@ -693,6 +695,26 @@ it.effect("preserves the existing title when regeneration fails", () =>
     const store = yield* SessionStore.Service
     expect(requests).toHaveLength(1)
     expect((yield* store.get(sessionID))?.title).toBe("Original title")
+  }),
+)
+
+it.effect("leaves the session untitled, without an error, when neither model answers", () =>
+  Effect.gen(function* () {
+    titleStream = () => Stream.fail(providerRejected({ message: "No access to this model" }))
+    selectedPrimary = primaryInfo([])
+    selectedSmall = small
+    yield* enableTitleAgent
+    const sessionID = Session.ID.make("ses_title_no_access")
+    yield* insertSession(sessionID)
+    yield* prompt(sessionID, "A title nobody can write")
+    const store = yield* SessionStore.Service
+    const before = (yield* store.get(sessionID))?.title
+
+    const title = yield* SessionTitle.Service
+    yield* title.generate(sessionID)
+
+    expect(requests.map((request) => String(request.model.id))).toEqual(["title-small", "title-model"])
+    expect((yield* store.get(sessionID))?.title).toBe(before)
   }),
 )
 

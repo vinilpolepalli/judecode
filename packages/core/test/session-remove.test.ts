@@ -1,5 +1,5 @@
 import { describe, expect } from "bun:test"
-import { Effect, Layer, RcMap, Scope } from "effect"
+import { Duration, Effect, Layer, RcMap, Scope } from "effect"
 import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
 import { LayerNode } from "@opencode/util/effect/layer-node"
 import { Database } from "@opencode/core/database/database"
@@ -9,10 +9,13 @@ import { Location } from "@opencode/core/location"
 import { Project } from "@opencode/core/project"
 import { AbsolutePath } from "@opencode/core/schema"
 import { Session } from "@opencode/core/session"
+import { SessionCompactionRecord } from "@opencode/core/session/compaction-record"
 import { SessionExecution } from "@opencode/core/session/execution"
 import { SessionModelTransport } from "@opencode/core/session/model-transport"
 import { SessionProjector } from "@opencode/core/session/projector"
 import { SessionStore } from "@opencode/core/session/store"
+import { FSUtil } from "@opencode/util/fs-util"
+import { Global } from "@opencode/util/global"
 import { SessionEnvironment } from "@opencode/core/session/environment"
 import { LocationServiceMap } from "@opencode/core/location-services"
 import { testEffect } from "./lib/effect"
@@ -46,6 +49,8 @@ const it = testEffect(
       Session.node,
       Instance.node,
       LocationServiceMap.node,
+      FSUtil.node,
+      Global.node,
     ]),
     [
       Project.node.replace(globalProjectNode),
@@ -79,6 +84,45 @@ describe("Session.remove", () => {
       expect(yield* environments.get(child.id)).toBeUndefined()
       expect(yield* Effect.result(session.get(parent.id))).toMatchObject({ _tag: "Failure" })
       expect(yield* Effect.result(session.get(child.id))).toMatchObject({ _tag: "Failure" })
+    }),
+  )
+
+  it.live("removes the file with the conversation that compactions wrote", () =>
+    Effect.gen(function* () {
+      const temporary = yield* tmpdirScoped()
+      const fs = yield* FSUtil.Service
+      const { data } = yield* Global.Service
+      const sessions = yield* Session.Service
+      const session = yield* sessions.create({
+        location: Location.Ref.make({ directory: AbsolutePath.make(temporary.path) }),
+      })
+      const file = yield* SessionCompactionRecord.save(fs, data, session.id, [], undefined)
+      expect(yield* fs.exists(file ?? "")).toBe(true)
+
+      yield* sessions.remove(session.id)
+
+      expect(yield* fs.exists(file ?? "")).toBe(false)
+    }),
+  )
+
+  it.live("sweeps the files of sessions that were compacted long ago, with no compaction to trigger it", () =>
+    Effect.gen(function* () {
+      const { path: data } = yield* tmpdirScoped()
+      const fs = yield* FSUtil.Service
+      const save = (name: string) =>
+        SessionCompactionRecord.save(fs, data, Session.ID.make(`ses_${name}`), [], undefined).pipe(
+          Effect.map((file) => file ?? ""),
+        )
+      const old = yield* save("old")
+      const recent = yield* save("recent")
+      const past = new Date(Date.now() - Duration.toMillis(SessionCompactionRecord.RETENTION) - 60_000)
+      yield* fs.utimes(old, past, past)
+
+      yield* SessionCompactionRecord.cleanup(fs, data)
+
+      expect(yield* fs.exists(old)).toBe(false)
+      expect(yield* fs.exists(recent)).toBe(true)
+      expect((yield* fs.stat(recent)).mode & 0o777).toBe(0o600)
     }),
   )
 

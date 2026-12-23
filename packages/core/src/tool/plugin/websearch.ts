@@ -9,6 +9,7 @@ import { ConfigEntryObserver } from "../../config/plugin/entry-observer.js"
 import { Flag } from "../../flag.js"
 import { Form } from "../../form.js"
 import { Permission } from "../../permission.js"
+import { Slim } from "../../slim.js"
 import { WebSearch } from "../../websearch.js"
 
 export const name = "websearch"
@@ -22,6 +23,8 @@ const httpErrors = new Map([
 export const description = `Search the web using the user's selected search integration. Use this for current information beyond knowledge cutoff.
 
 The current year is ${new Date().getFullYear()}. Use this year when searching for recent information or current events.`
+
+const slimDescription = `Search the web for current information. The current year is ${new Date().getFullYear()}.`
 
 export const Input = Schema.Struct({
   query: Schema.String.annotate({ description: "Websearch query" }),
@@ -53,7 +56,7 @@ export const Plugin = {
           options: flags.resolve(loaded.entries).full_codemode.enabled
             ? { codemode: { pinned: true } }
             : { codemode: false },
-          description,
+          description: Slim.pick(slimDescription, description),
           input: Input,
           output: Output,
           execute: (input, context) =>

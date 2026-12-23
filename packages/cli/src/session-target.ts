@@ -39,6 +39,8 @@ export async function resolveSessionTarget(input: {
   model?: ModelRef
   agent?: string
   environment?: Readonly<Record<string, string>>
+  /** Set on the session when this creates one. */
+  metadata?: SessionInfo["metadata"]
   prepare: SessionTargetPreparation
   signal?: AbortSignal
 }): Promise<SessionTarget> {
@@ -68,6 +70,7 @@ export async function resolveSessionTarget(input: {
           agent: prepared.agent,
           model: prepared.model,
           location: { directory: location.directory },
+          ...(input.metadata && { metadata: input.metadata }),
         },
         ...requestOptions(input.signal),
       )

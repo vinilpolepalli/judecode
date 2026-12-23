@@ -199,6 +199,20 @@ describe("PersistentPty pipe processes", () => {
     }),
   )
 
+  it.live("finds the daemon ahead of the first command, which then starts at once", () =>
+    Effect.gen(function* () {
+      const daemon = yield* fakeDaemon()
+      yield* Effect.gen(function* () {
+        const pty = yield* PersistentPty.Service
+        yield* pty.warm()
+        const warmed = daemon.ops.length
+        expect(daemon.ops).toContain("ping")
+        yield* pty.createPipe(pipeInput(daemon.options.root))
+        expect(daemon.ops.slice(warmed)).toEqual(["create_pipe"])
+      }).pipe(Effect.provide(layer(daemon)))
+    }),
+  )
+
   it.live("keeps pipe processes and terminals apart", () =>
     Effect.gen(function* () {
       const daemon = yield* fakeDaemon()

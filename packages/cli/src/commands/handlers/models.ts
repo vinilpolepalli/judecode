@@ -8,7 +8,7 @@ import { ServerConnection } from "../../services/server-connection"
 import { waitForPlugins } from "../../services/plugin-startup"
 
 export default Runtime.handler(
-  Commands.commands.models,
+  Commands.commands.catalog,
   Effect.fn("cli.models")(function* () {
     const server = yield* ServerConnection.resolve()
     const client = OpenCode.make({

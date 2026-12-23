@@ -9,7 +9,7 @@ import { Runtime } from "../../framework/runtime"
 import { ServerConnection } from "../../services/server-connection"
 import { errorMessage } from "../../util/error"
 
-const handler = Effect.fn("cli.stats")(function* (input: Runtime.Input<typeof Commands.commands.stats>) {
+const handler = Effect.fn("cli.stats")(function* (input: Runtime.Input<typeof Commands.commands.usage>) {
   const days = Option.getOrUndefined(input.days)
   const year = Option.getOrUndefined(input.year)
   const project = Option.getOrUndefined(input.project)
@@ -55,7 +55,7 @@ const handler = Effect.fn("cli.stats")(function* (input: Runtime.Input<typeof Co
   process.stdout.write(output + EOL)
 })
 
-export default Runtime.handler(Commands.commands.stats, (input) =>
+export default Runtime.handler(Commands.commands.usage, (input) =>
   handler(input).pipe(
     Effect.catch((error) =>
       Effect.sync(() => {
@@ -108,7 +108,7 @@ export function renderStats(stats: SessionStatsInfo, options: RenderOptions) {
       : `${style(formatPercent(toolRate), primary, options.color)} tool success`
   const details = options.models || options.tools || options.cost
   const empty = stats.sessions === 0 && stats.prompts === 0 && stats.steps === 0
-  const heading = `${style("opencode stats", primary, options.color)} ${style(`· ${options.label} · ${options.scope}`, "2", options.color)}`
+  const heading = `${style("judecode usage", primary, options.color)} ${style(`· ${options.label} · ${options.scope}`, "2", options.color)}`
   const lines = details
     ? [style(`${options.label} · ${options.scope}`, "2", options.color)]
     : empty
@@ -117,7 +117,7 @@ export function renderStats(stats: SessionStatsInfo, options: RenderOptions) {
           "",
           style("no activity in this range", "2", options.color),
           "",
-          style("opencode.ai", "2", options.color),
+          style("github.com/vinilpolepalli/judecode", "2", options.color),
         ]
       : [
           heading,
@@ -128,7 +128,7 @@ export function renderStats(stats: SessionStatsInfo, options: RenderOptions) {
           `${metricCount(stats.prompts, "prompt", options.color)} · ${metricCount(stats.steps, "step", options.color)} · ${metricCount(totalTokens, "token", options.color)}`,
           `${toolSummary} · ${metricCount(stats.activeDays, "active day", options.color)} · best streak ${style(stats.streak.toString(), primary, options.color)} day${stats.streak === 1 ? "" : "s"}`,
           "",
-          style("opencode.ai", "2", options.color),
+          style("github.com/vinilpolepalli/judecode", "2", options.color),
         ]
 
   if (options.cost) lines.push(...(lines.length > 0 ? [""] : []), ...renderCost(stats))

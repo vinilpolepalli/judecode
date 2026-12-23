@@ -285,6 +285,7 @@ export type Request = Provider.Request
 export const Compaction = Provider.Compaction
 export type Compaction = Provider.Compaction
 
+export const CacheTTL = Provider.CacheTTL
 export const Cache = Provider.Cache
 export type Cache = Provider.Cache
 

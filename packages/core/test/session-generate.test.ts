@@ -38,6 +38,7 @@ import { SessionContext } from "@opencode/core/session/context"
 import { SessionGenerate } from "@opencode/core/session/generate"
 import { InstructionState } from "@opencode/core/session/instruction-state"
 import { SessionMessage } from "@opencode/core/session/message"
+import { PromptCache } from "@opencode/core/session/prompt-cache"
 import { SessionProjector } from "@opencode/core/session/projector"
 import { SessionRunnerModel } from "@opencode/core/session/runner/model"
 import { SessionSchema } from "@opencode/core/session/schema"
@@ -56,7 +57,7 @@ import { PluginSupervisor } from "@opencode/core/plugin/supervisor"
 import { Tool } from "@opencode/core/tool"
 import { Money } from "@opencode/schema/money"
 import { asc, eq } from "drizzle-orm"
-import { Effect, Fiber, Layer, Schema, Stream } from "effect"
+import { Clock, Effect, Fiber, Layer, Schema, Stream } from "effect"
 import { TestClock } from "effect/testing"
 import { testEffect } from "./lib/effect"
 
@@ -440,6 +441,35 @@ it.effect(
       expect(requests[0]?.providerOptions).toEqual({ reasoningEffort: "low" })
     }),
   { timeout: 15_000 },
+)
+
+it.effect("renews the session's cache only with a request that reads it", () =>
+  Effect.gen(function* () {
+    instruction = "Initial context"
+    const { db, bus, instructions, session, instances } = yield* setup
+    yield* InstructionState.prepare(db, bus, instructions, sessionID)
+    const until = yield* PromptCache.Until
+    const left = (input: Omit<SessionGenerate.Input, "session" | "prompt">) =>
+      Effect.gen(function* () {
+        until.delete(sessionID)
+        yield* SessionGenerate.generate({ session, prompt: "Reply with exactly: OK", ...input }).pipe(
+          Effect.provideService(Instance.Service, instances),
+        )
+        const expires = until.get(sessionID)
+        return expires === undefined ? undefined : (expires - (yield* Clock.currentTimeMillis)) / 60_000
+      })
+    expect(yield* left({})).toBe(5)
+    expect(yield* left({ history: false })).toBeUndefined()
+    expect(yield* left({ system: "Answer briefly." })).toBeUndefined()
+
+    const hooks = yield* PluginHooks.Service
+    yield* hooks.register("session", "generate", (event) =>
+      Effect.sync(() => {
+        event.cache = { ttl: "1h" }
+      }),
+    )
+    expect(yield* left({})).toBe(60)
+  }),
 )
 
 it.effect("regenerates a failed partial answer without mutating Session history", () =>

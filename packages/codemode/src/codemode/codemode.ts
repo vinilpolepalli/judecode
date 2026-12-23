@@ -1,4 +1,5 @@
 import { Effect, Schema } from "effect"
+import { keepBackslashes } from "./backslashes.js"
 import { type Extension, isAsync, isConstructible } from "./extension.js"
 import { scanProgram, scanTools } from "./scan.js"
 import { hooked, type Services, type ToolDescription, ToolRuntime } from "./tool-runtime.js"
@@ -17,7 +18,7 @@ import {
 
 export const SuspendError: typeof Language.SuspendError = Language.SuspendError
 export type SuspendError = Language.SuspendError
-export { fromBytes, scanProgram, scanTools, SnapshotError, toBytes }
+export { fromBytes, keepBackslashes, scanProgram, scanTools, SnapshotError, toBytes }
 export type { Snapshot, SnapshotHeader }
 
 /** A tool call admitted during an execution. */
@@ -30,7 +31,7 @@ export type {
   ToolInvocation,
 } from "./tool-runtime.js"
 /** Signature-construction helpers for host-owned catalog instructions. */
-export { searchSignature, toolExpression } from "./tool-runtime.js"
+export { compactSignature, searchSignature, toolExpression } from "./tool-runtime.js"
 
 /** Resource budgets enforced independently during each CodeMode program execution. */
 export type ExecutionLimits = {

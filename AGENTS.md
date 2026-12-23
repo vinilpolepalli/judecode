@@ -1,7 +1,13 @@
+# Notes for coding agents
+
+Jude Code is a fork of OpenCode. Jude's own code is in `packages/jude` (run `bun test` there). The notes below are
+inherited from OpenCode and describe the agent packages; where they name `opencode` commands, use `judecode`, and
+ignore the parts about OpenCode's desktop and web apps, which this repository does not include. The default branch
+here is `main`.
+
 - After changing the public Protocol or Server `HttpApi`, run `bun run generate` from `packages/client`. Do not edit generated client files directly.
 - Keep runtime dependencies directed from Schema to Core and Protocol, then from Core and Protocol to Server. Client runtime code may depend on Schema and Protocol but never Core or Server; `sdk` composes Client, Core, and Server.
 - This repository does not use Changesets. Do not add `.changeset` files; follow the existing release workflow instead.
-- The default branch is `dev`. Base branches and worktrees on `origin/dev`, target PRs at `dev`, and diff against `origin/dev` unless told otherwise.
 
 ## Live TUI Testing
 

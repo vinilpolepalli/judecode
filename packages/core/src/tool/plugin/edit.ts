@@ -12,6 +12,7 @@ import { Effect, Schema } from "effect"
 import { Config } from "../../config.js"
 import { ConfigEntryObserver } from "../../config/plugin/entry-observer.js"
 import { Flag } from "../../flag.js"
+import { Slim } from "../../slim.js"
 import { toolFailure } from "../runtime.js"
 import { FileMutation } from "../../file-mutation.js"
 import { FileWrite } from "../../file-write.js"
@@ -273,8 +274,10 @@ export const Plugin = {
             ? {
                 codemode: {
                   pinned: true,
-                  description:
+                  description: Slim.pick(
+                    "Replace `oldString`, the exact text with its indentation, by `newString`. It must match once, so add context, or set `replaceAll`.",
                     "Edit a file by replacing `oldString` with `newString` (must differ). Preserve exact indentation without line-number prefixes. Use `\\n` for line breaks; existing LF/CRLF endings are preserved unless `oldString` and `newString` differ only in `\\r`. `oldString` must match once unless `replaceAll` is true; add context to disambiguate.",
+                  ),
                 },
                 permission: "edit",
               }
