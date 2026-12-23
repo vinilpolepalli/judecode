@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Starfront — Arcade Shooter</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#070914;color:#c8d2ed;font:700 14px monospace;overflow:hidden}
+canvas{display:block;width:100vw;height:100dvh}main{position:fixed;inset:0;pointer-events:none;display:grid;place-items:center}
+header,footer{position:fixed;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:15px clamp(12px,4vw,48px);background:#0b1022;border-color:#242d48;border-style:solid;border-width:0;letter-spacing:.12em}
+header{top:0;border-bottom-width:1px}footer{bottom:0;border-top-width:1px;font-size:11px;color:#929fbe;gap:12px}
+strong{color:#78fbd5}#lives{color:#ff83ab;letter-spacing:.18em}
+section{text-align:center;padding:26px clamp(15px,5vw,60px);border:1px solid #344363;background:#0a1022f5;box-shadow:0 0 0 5px #090c19,0 0 48px #050713;color:#dfebff;max-width:94vw}
+section[hidden]{display:none}.badge{color:#78fbd5;letter-spacing:.32em;font-size:11px}
+h1{font-size:clamp(34px,8vw,90px);line-height:1;margin:12px 0;text-shadow:4px 4px #354b80;letter-spacing:-.07em}
+p{margin:12px 0 20px;color:#a9b8d8}button{pointer-events:auto;cursor:pointer;font:inherit;letter-spacing:.12em;background:#78fbd5;color:#10192a;border:0;padding:12px 16px;box-shadow:3px 3px #428e8a}button:focus-visible{outline:2px solid white;outline-offset:5px}
+@media(max-width:430px){header{font-size:11px;letter-spacing:.04em}footer{letter-spacing:0}}
+</style>
+<canvas id="field" aria-label="Starfront playfield"></canvas>
+<header><span>SCORE <strong id="score">00000</strong></span><span>WAVE <strong id="wave">01</strong></span><span>LIVES <strong id="lives" aria-label="3 lives">♥♥♥</strong></span></header>
+<main><section id="panel"><div class="badge">ARCADE SHOOTER</div><h1 id="title">STARFRONT</h1><p id="message">Hold the line against the alien fleet.</p><button id="start">ENTER · START</button></section></main>
+<footer><span>← → MOVE &nbsp; / &nbsp; SPACE FIRE</span><span>STARFRONT</span></footer>
+<script>
+'use strict';
+const canvas = document.querySelector('#field');
+const ctx = canvas.getContext('2d');
+const scoreLabel = document.querySelector('#score');
+const waveLabel = document.querySelector('#wave');
+const livesLabel = document.querySelector('#lives');
+const panel = document.querySelector('#panel');
+const title = document.querySelector('#title');
+const message = document.querySelector('#message');
+const start = document.querySelector('#start');
+const sprites = [
+  ['00100','01110','11111','10101','11111','01010'],
+  ['0100010','1010101','1111111','1101011','1111111','0010100'],
+  ['0011100','0111110','1101011','1111111','0101010','1000001']
+];
+const ship = ['0001000','0011100','0011100','1111111','1111111','1101011'];
+const colors = ['#ff83ab', '#bb9cff', '#78fbd5'];
+const keys = new Set();
+const stars = Array.from({length: 190}, () => [Math.random(), Math.random(), Math.random()]);
+const W = 720;
+let H, scale, left, top, width, height;
+let state = 'ready', score = 0, wave = 1, lives = 3;
+let player, aliens, shots, bombs, sparks, direction, fireIn, enemyIn, safeFor, waveIn;
+
+function resize() {
+  width = canvas.clientWidth;
+  height = canvas.clientHeight;
+  const ratio = Math.min(devicePixelRatio || 1, 2);
+  canvas.width = Math.round(width * ratio);
+  canvas.height = Math.round(height * ratio);
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  const previousHeight = H;
+  const available = height - 100;
+  scale = Math.min(width / W, Math.max(1, available) / 420);
+  H = Math.max(420, Math.min(780, available / scale));
+  left = (width - W * scale) / 2;
+  top = (height - H * scale) / 2;
+  if (previousHeight && previousHeight !== H) {
+    const shift = H - previousHeight;
+    for (const shot of shots) shot.y += shift;
+  }
+}
+function fleet() {
+  aliens = [];
+  for (let row = 0; row < 5; row++) {
+    for (let col = 0; col < 10; col++) {
+      aliens.push({x: 126 + col * 52, y: 36 + row * 34, type: Math.min(2, Math.ceil(row / 2)), row, col});
+    }
+  }
+  direction = 1;
+  enemyIn = 0.9;
+}
+function hud() {
+  scoreLabel.textContent = String(score).padStart(5, '0');
+  waveLabel.textContent = String(wave).padStart(2, '0');
+  livesLabel.textContent = '♥'.repeat(lives) + '·'.repeat(3 - lives);
+  livesLabel.setAttribute('aria-label', lives + (lives === 1 ? ' life' : ' lives'));
+}
+function begin() {
+  state = 'playing';
+  score = 0;
+  wave = 1;
+  lives = 3;
+  player = W / 2;
+  shots = [];
+  bombs = [];
+  sparks = [];
+  fireIn = safeFor = waveIn = 0;
+  fleet();
+  hud();
+  panel.hidden = true;
+  start.blur();
+}
+function finish() {
+  state = 'over';
+  title.textContent = 'GAME OVER';
+  message.textContent = 'Final score  ' + String(score).padStart(5, '0');
+  start.textContent = 'ENTER · RESTART';
+  panel.hidden = false;
+}
+function burst(x, y, color, count) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 25 + Math.random() * 130;
+    sparks.push({x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, color, life: .2 + Math.random() * .35});
+  }
+}
+function update(dt) {
+  for (const spark of sparks) {
+    spark.x += spark.vx * dt;
+    spark.y += spark.vy * dt;
+    spark.life -= dt;
+  }
+  sparks = sparks.filter(spark => spark.life > 0);
+  if (state !== 'playing') return;
+  const shipY = H - 25;
+  player += (Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'))) * 340 * dt;
+  player = Math.max(20, Math.min(W - 20, player));
+  fireIn -= dt;
+  safeFor = Math.max(0, safeFor - dt);
+  if (keys.has('Space') && fireIn <= 0) {
+    shots.push({x: player, y: shipY - 15});
+    fireIn = .19;
+  }
+  if (aliens.length === 0) {
+    waveIn -= dt;
+    if (waveIn <= 0) {
+      wave++;
+      fleet();
+      hud();
+    }
+  }
+  const step = direction * Math.min(420, 43 + (wave - 1) * 19 + (50 - aliens.length) * 2.1) * dt;
+  if (aliens.some(a => a.x + step < 24 || a.x + step > W - 24)) {
+    direction *= -1;
+    for (const alien of aliens) alien.y += 17;
+  } else {
+    for (const alien of aliens) alien.x += step;
+  }
+  if (aliens.some(a => a.y + 10 >= shipY - 10)) {
+    burst(player, shipY, '#78fbd5', 30);
+    lives = 0;
+    hud();
+    finish();
+    return;
+  }
+  enemyIn -= dt;
+  if (enemyIn <= 0 && aliens.length) {
+    const lowest = new Map();
+    for (const alien of aliens) lowest.set(alien.col, alien);
+    const shooters = [...lowest.values()];
+    const shooter = shooters[Math.floor(Math.random() * shooters.length)];
+    bombs.push({x: shooter.x, y: shooter.y + 12});
+    enemyIn = Math.max(.23, .86 - (wave - 1) * .07) * (.75 + Math.random() * .5);
+  }
+
+  for (let i = shots.length - 1; i >= 0; i--) {
+    const shot = shots[i];
+    const previous = shot.y;
+    shot.y -= 520 * dt;
+    const hit = aliens.findLastIndex(a => Math.abs(a.x - shot.x) <= sprites[a.type][0].length * 1.5 + 2 && shot.y - 8 <= a.y + 9 && previous >= a.y - 9);
+    if (hit >= 0) {
+      const [alien] = aliens.splice(hit, 1);
+      shots.splice(i, 1);
+      burst(alien.x, alien.y, colors[alien.type], 16);
+      score += [30, 20, 10][alien.type];
+      hud();
+      if (!aliens.length) {
+        waveIn = 1.15;
+        bombs = [];
+      }
+    } else if (shot.y < 0) {
+      shots.splice(i, 1);
+    }
+  }
+  for (let i = bombs.length - 1; i >= 0; i--) {
+    const bomb = bombs[i];
+    const previous = bomb.y;
+    bomb.y += Math.min(390, 175 + (wave - 1) * 20) * dt;
+    if (Math.abs(bomb.x - player) < 15 && bomb.y + 9 >= shipY - 9 && previous <= shipY + 9) {
+      bombs.splice(i, 1);
+      if (safeFor <= 0) {
+        lives--;
+        safeFor = 1.55;
+        burst(player, shipY, '#78fbd5', 27);
+        hud();
+        if (!lives) {
+          finish();
+          break;
+        }
+      }
+    } else if (bomb.y > H) {
+      bombs.splice(i, 1);
+    }
+  }
+}
+function pixelSprite(sprite, x, y, size, color) {
+  ctx.fillStyle = color;
+  const leftEdge = Math.round(x - sprite[0].length * size / 2);
+  const topEdge = Math.round(y - sprite.length * size / 2);
+  for (let row = 0; row < sprite.length; row++) {
+    for (let col = 0; col < sprite[row].length; col++) {
+      if (sprite[row][col] === '1') ctx.fillRect(leftEdge + col * size, topEdge + row * size, size, size);
+    }
+  }
+}
+function draw(time) {
+  ctx.fillStyle = '#070914';
+  ctx.fillRect(0, 0, width, height);
+  for (const [x, y, brightness] of stars) {
+    ctx.globalAlpha = brightness * (.55 + .35 * Math.sin(time * .0015 + x * 28));
+    ctx.fillStyle = brightness > .8 ? '#aacfff' : '#687fae';
+    const size = brightness > .82 ? 2 : 1;
+    ctx.fillRect(Math.floor(x * width), Math.floor(y * height), size, size);
+  }
+  ctx.globalAlpha = 1;
+  ctx.save();
+  ctx.translate(left, top);
+  ctx.scale(scale, scale);
+  ctx.fillStyle = '#182945';
+  ctx.fillRect(10, H - 5, W - 20, 1);
+  for (const alien of aliens) {
+    pixelSprite(sprites[alien.type], alien.x, alien.y, 3, colors[alien.type]);
+  }
+  if (lives && (safeFor <= 0 || Math.floor(time / 85) % 2 === 0)) {
+    pixelSprite(ship, player, H - 25, 4, '#78fbd5');
+    ctx.fillStyle = '#e4fff7';
+    ctx.fillRect(Math.round(player) - 2, H - 29, 4, 4);
+  }
+  ctx.fillStyle = '#e3fff8';
+  for (const shot of shots) ctx.fillRect(shot.x - 2, shot.y - 8, 4, 12);
+  ctx.fillStyle = '#ff83ab';
+  for (const bomb of bombs) ctx.fillRect(bomb.x - 2, bomb.y, 4, 9);
+  for (const spark of sparks) {
+    ctx.fillStyle = spark.color;
+    ctx.globalAlpha = Math.min(1, spark.life * 4);
+    ctx.fillRect(spark.x, spark.y, 4, 4);
+  }
+  ctx.globalAlpha = 1;
+  if (state === 'playing' && !aliens.length) {
+    ctx.fillStyle = '#78fbd5';
+    ctx.font = 'bold 26px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('WAVE CLEARED', W / 2, H / 2);
+  }
+  ctx.restore();
+}
+window.addEventListener('keydown', event => {
+  if (!['ArrowLeft', 'ArrowRight', 'Space', 'Enter'].includes(event.code)) return;
+  event.preventDefault();
+  if (!event.repeat && (event.code === 'Enter' || (event.code === 'Space' && document.activeElement === start)) && state !== 'playing') {
+    begin();
+    return;
+  }
+  keys.add(event.code);
+});
+window.addEventListener('keyup', event => keys.delete(event.code));
+window.addEventListener('blur', () => keys.clear());
+window.addEventListener('resize', resize);
+start.addEventListener('click', begin);
+player = W / 2;
+shots = [];
+bombs = [];
+sparks = [];
+safeFor = 0;
+fleet();
+resize();
+let lastTime = performance.now();
+function frame(time) {
+  update(Math.max(0, Math.min(.033, (time - lastTime) / 1000)));
+  lastTime = time;
+  draw(time);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</html>

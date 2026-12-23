@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wren &amp; Rye Bakery — fresh bread, baked every morning</title>
+<meta name="description" content="Wren & Rye, a small neighborhood bakery. Fresh bread, pastries and custom cakes.">
+<style>
+  :root{
+    --cream:#fbf4e8; --paper:#fffaf1; --crust:#b9692b; --crust-dark:#7a3f14;
+    --ink:#3b2616; --muted:#7b6552; --sage:#6f8460; --line:#ead9bf;
+    --radius:18px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth;scroll-padding-top:72px}
+  body{
+    margin:0;background:var(--cream);color:var(--ink);
+    font-family:Georgia,"Iowan Old Style","Palatino Linotype",serif;
+    line-height:1.6;font-size:1.0625rem;
+  }
+  h1,h2,h3{line-height:1.15;margin:0}
+  a{color:inherit}
+  .sans{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .wrap{width:min(1080px,100% - 2.5rem);margin-inline:auto}
+
+  /* ---------- Nav ---------- */
+  header.nav{
+    position:fixed;inset:0 0 auto 0;z-index:20;
+    background:rgba(251,244,232,.92);backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line);
+  }
+  .nav .wrap{display:flex;align-items:center;justify-content:space-between;height:60px}
+  .logo{font-weight:700;font-size:1.25rem;text-decoration:none;color:var(--crust-dark);letter-spacing:.01em}
+  .logo span{color:var(--crust)}
+  nav ul{display:flex;gap:1.6rem;list-style:none;margin:0;padding:0}
+  nav a{
+    text-decoration:none;font-family:system-ui,sans-serif;font-size:.95rem;font-weight:500;
+    padding:.3rem 0;border-bottom:2px solid transparent;transition:border-color .2s,color .2s;
+  }
+  nav a:hover,nav a:focus-visible{border-color:var(--crust);color:var(--crust-dark)}
+  .menu-btn{display:none;background:none;border:1px solid var(--line);border-radius:10px;
+    padding:.45rem .7rem;font:inherit;font-family:system-ui,sans-serif;color:var(--ink);cursor:pointer}
+
+  /* ---------- Hero ---------- */
+  .hero{
+    min-height:100vh;min-height:100svh;display:grid;align-items:center;
+    padding:6rem 0 3rem;
+    background:
+      radial-gradient(ellipse at 70% 40%,#fde9c6 0,transparent 60%),
+      linear-gradient(#fbf4e8,#f6e6c8);
+    overflow:hidden;
+  }
+  .hero .wrap{display:grid;grid-template-columns:1.1fr 1fr;gap:2rem;align-items:center}
+  .eyebrow{font-family:system-ui,sans-serif;text-transform:uppercase;letter-spacing:.18em;font-size:.8rem;color:var(--sage);font-weight:600}
+  .hero h1{font-size:clamp(2.6rem,7vw,4.8rem);margin:.6rem 0 1rem;color:var(--crust-dark)}
+  .hero h1 em{color:var(--crust);font-style:italic}
+  .hero p{font-size:1.2rem;color:var(--muted);max-width:30ch;margin:0 0 1.8rem}
+  .btn{
+    display:inline-block;background:var(--crust);color:#fff;text-decoration:none;
+    font-family:system-ui,sans-serif;font-weight:600;padding:.85rem 1.6rem;border-radius:999px;
+    border:0;cursor:pointer;font-size:1rem;transition:transform .15s,background .2s,box-shadow .2s;
+    box-shadow:0 6px 16px rgba(185,105,43,.3);
+  }
+  .btn:hover{background:var(--crust-dark);transform:translateY(-2px)}
+  .btn.ghost{background:transparent;color:var(--crust-dark);box-shadow:none;border:2px solid var(--crust);margin-left:.5rem}
+  .btn.ghost:hover{background:var(--crust);color:#fff}
+  .hero-art{width:100%;max-width:520px;justify-self:center}
+  .hero-art svg{width:100%;height:auto;display:block;overflow:visible}
+
+  .steam path{
+    fill:none;stroke:#c9b8a2;stroke-width:7;stroke-linecap:round;opacity:0;
+    animation:rise 4s ease-in-out infinite;
+  }
+  .steam path:nth-child(2){animation-delay:1.3s}
+  .steam path:nth-child(3){animation-delay:2.6s}
+  .steam path:nth-child(4){animation-delay:.7s}
+  .steam path:nth-child(5){animation-delay:2s}
+  @keyframes rise{
+    0%{opacity:0;transform:translateY(24px) scaleY(.9)}
+    25%{opacity:.75}
+    100%{opacity:0;transform:translateY(-44px) scaleY(1.15)}
+  }
+  .loaf{animation:bob 6s ease-in-out infinite;transform-origin:50% 90%}
+  @keyframes bob{50%{transform:translateY(-4px)}}
+
+  /* ---------- Sections ---------- */
+  section.block{padding:5.5rem 0}
+  .head{text-align:center;margin-bottom:2.8rem}
+  .head h2{font-size:clamp(2rem,5vw,3rem);color:var(--crust-dark)}
+  .head p{color:var(--muted);margin:.6rem auto 0;max-width:46ch}
+  .divider{width:70px;height:4px;border-radius:4px;background:var(--crust);margin:1rem auto 0}
+
+  /* Menu */
+  #menu{background:var(--paper)}
+  .menu-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1.2rem}
+  .item{
+    background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:1.3rem 1.4rem;
+    display:flex;gap:1rem;align-items:flex-start;transition:transform .2s,box-shadow .2s;
+  }
+  .item:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(122,63,20,.12)}
+  .item .emoji{font-size:1.9rem;line-height:1}
+  .item h3{font-size:1.15rem}
+  .item p{margin:.25rem 0 0;color:var(--muted);font-size:.95rem;line-height:1.45}
+  .item .price{margin-left:auto;font-family:system-ui,sans-serif;font-weight:700;color:var(--crust);white-space:nowrap}
+
+  /* Story */
+  .story{display:grid;grid-template-columns:1fr 1fr;gap:3rem;align-items:center}
+  .story-art{background:linear-gradient(135deg,#f6dfb8,#efc98d);border-radius:var(--radius);padding:1.5rem;aspect-ratio:1/1;display:grid;place-items:center}
+  .story-art svg{width:80%;height:auto}
+  .story h2{font-size:clamp(2rem,5vw,2.8rem);color:var(--crust-dark);margin-bottom:1rem}
+  .story p{color:var(--muted);margin:0 0 1rem}
+  .sign{font-style:italic;color:var(--crust-dark)}
+
+  /* Hours */
+  #hours{background:var(--crust-dark);color:#fbeed7}
+  #hours .head h2{color:#fff}
+  #hours .head p{color:#e8cfa9}
+  #hours .divider{background:#f0b36d}
+  .hours-card{max-width:560px;margin:0 auto}
+  .status{
+    display:flex;align-items:center;gap:.8rem;justify-content:center;
+    font-family:system-ui,sans-serif;font-weight:600;background:rgba(255,255,255,.1);
+    border:1px solid rgba(255,255,255,.2);border-radius:14px;padding:.9rem 1.2rem;margin-bottom:1.6rem;text-align:left;
+  }
+  .dot{width:14px;height:14px;border-radius:50%;background:#aaa;flex:none}
+  .status.open .dot{background:#6fdc7a;box-shadow:0 0 0 0 rgba(111,220,122,.7);animation:pulse 2s infinite}
+  .status.closed .dot{background:#f08a6c}
+  @keyframes pulse{70%{box-shadow:0 0 0 12px rgba(111,220,122,0)}100%{box-shadow:0 0 0 0 rgba(111,220,122,0)}}
+  table{width:100%;border-collapse:collapse;font-family:system-ui,sans-serif}
+  td{padding:.7rem .4rem;border-bottom:1px dashed rgba(255,255,255,.22)}
+  td:last-child{text-align:right}
+  tr.today td{color:#ffd9a0;font-weight:700}
+
+  /* Order */
+  form{
+    max-width:600px;margin:0 auto;background:#fff;border:1px solid var(--line);
+    border-radius:var(--radius);padding:2rem;box-shadow:0 12px 30px rgba(122,63,20,.08);
+  }
+  label{display:block;font-family:system-ui,sans-serif;font-weight:600;font-size:.92rem;margin-bottom:.35rem}
+  .field{margin-bottom:1.2rem}
+  input,textarea{
+    width:100%;font:inherit;font-size:1rem;padding:.8rem .9rem;border:1.5px solid var(--line);
+    border-radius:12px;background:var(--paper);color:var(--ink);transition:border-color .2s,box-shadow .2s;
+  }
+  input:focus,textarea:focus{outline:none;border-color:var(--crust);box-shadow:0 0 0 4px rgba(185,105,43,.18)}
+  textarea{min-height:120px;resize:vertical}
+  form .btn{width:100%}
+  .thanks{
+    display:none;max-width:600px;margin:0 auto;text-align:center;background:#fff;
+    border:1px solid var(--line);border-radius:var(--radius);padding:2.6rem 1.6rem;
+  }
+  .thanks.show{display:block;animation:pop .5s ease}
+  .thanks .big{font-size:3rem}
+  .thanks h3{font-size:1.8rem;color:var(--crust-dark);margin:.4rem 0}
+  .thanks p{color:var(--muted);margin:.4rem 0 1.2rem}
+  @keyframes pop{from{opacity:0;transform:scale(.95)}}
+
+  footer{text-align:center;padding:2.2rem 1rem;color:var(--muted);font-family:system-ui,sans-serif;font-size:.9rem}
+
+  /* ---------- Fade in ---------- */
+  .js .reveal{opacity:0;transform:translateY(28px);transition:opacity .8s ease,transform .8s ease}
+  .js .reveal.in{opacity:1;transform:none}
+  .js .reveal.d1{transition-delay:.1s}.js .reveal.d2{transition-delay:.2s}.js .reveal.d3{transition-delay:.3s}
+
+  /* ---------- Mobile ---------- */
+  @media (max-width:760px){
+    .menu-btn{display:block}
+    nav ul{
+      position:absolute;top:60px;left:0;right:0;flex-direction:column;gap:0;background:var(--cream);
+      border-bottom:1px solid var(--line);max-height:0;overflow:hidden;transition:max-height .3s ease;
+    }
+    nav ul.open{max-height:320px}
+    nav li a{display:block;padding:1rem 1.25rem;border-bottom:1px solid var(--line)}
+    .hero .wrap{grid-template-columns:1fr;text-align:center}
+    .hero p{margin-inline:auto}
+    .hero-art{order:-1;max-width:340px}
+    .hero{padding-top:5rem}
+    .btn.ghost{margin:.6rem 0 0}
+    .story{grid-template-columns:1fr;gap:1.8rem}
+    .story-art{aspect-ratio:auto;padding:1rem}
+    section.block{padding:4rem 0}
+    form{padding:1.4rem}
+  }
+  @media (prefers-reduced-motion:reduce){
+    html{scroll-behavior:auto}
+    *,*::before,*::after{animation:none!important;transition:none!important}
+    .js .reveal{opacity:1;transform:none}
+    .steam path{opacity:.5}
+  }
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="logo" href="#top">Wren <span>&amp;</span> Rye</a>
+    <button class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="navList">Menu ☰</button>
+    <nav aria-label="Main">
+      <ul id="navList">
+        <li><a href="#menu">Menu</a></li>
+        <li><a href="#story">Our story</a></li>
+        <li><a href="#hours">Hours</a></li>
+        <li><a href="#order">Order a cake</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <!-- HERO -->
+  <section class="hero">
+    <div class="wrap">
+      <div class="reveal">
+        <div class="eyebrow">Neighborhood bakery</div>
+        <h1>Warm bread, <em>baked at dawn.</em></h1>
+        <p>Slow-risen loaves, buttery pastries and cakes made for your table.</p>
+        <a class="btn" href="#menu">See the menu</a>
+        <a class="btn ghost" href="#order">Order a cake</a>
+      </div>
+
+      <div class="hero-art reveal d2">
+        <svg viewBox="0 0 400 340" role="img" aria-label="A freshly baked loaf of bread with steam rising from it">
+          <defs>
+            <linearGradient id="crust" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#e3a05a"/><stop offset="1" stop-color="#b9692b"/>
+            </linearGradient>
+            <linearGradient id="board" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#c99466"/><stop offset="1" stop-color="#a5693d"/>
+            </linearGradient>
+          </defs>
+          <!-- steam -->
+          <g class="steam">
+            <path d="M140 140 C120 115 160 100 140 70 C125 48 150 38 142 20"/>
+            <path d="M185 135 C165 108 205 92 185 60 C170 36 196 24 188 4"/>
+            <path d="M230 135 C210 110 250 95 230 64 C216 42 240 30 232 12"/>
+            <path d="M270 140 C252 118 288 104 270 78 C258 58 278 50 272 34"/>
+            <path d="M105 150 C92 132 120 124 106 104"/>
+          </g>
+          <!-- board -->
+          <ellipse cx="200" cy="300" rx="170" ry="26" fill="#000" opacity=".08"/>
+          <rect x="30" y="268" width="340" height="30" rx="15" fill="url(#board)"/>
+          <rect x="30" y="268" width="340" height="9" rx="4.5" fill="#d9a97d" opacity=".7"/>
+          <!-- loaf -->
+          <g class="loaf">
+            <path d="M52 255 C40 190 90 148 200 148 C310 148 360 190 348 255 C346 266 336 270 322 270 L78 270 C64 270 54 266 52 255Z" fill="url(#crust)"/>
+            <path d="M70 232 C70 190 110 165 200 165 C290 165 330 190 330 232" fill="none" stroke="#f1c68c" stroke-width="5" stroke-linecap="round" opacity=".55"/>
+            <!-- scoring -->
+            <path d="M115 215 C130 180 150 172 165 168 C160 190 145 208 115 215Z" fill="#f4d9a8"/>
+            <path d="M178 212 C192 176 212 168 228 164 C222 186 207 206 178 212Z" fill="#f4d9a8"/>
+            <path d="M242 214 C256 182 274 174 288 172 C284 192 270 208 242 214Z" fill="#f4d9a8"/>
+            <path d="M115 215 C130 180 150 172 165 168 M178 212 C192 176 212 168 228 164 M242 214 C256 182 274 174 288 172"
+                  fill="none" stroke="#8a4a1a" stroke-width="3" stroke-linecap="round" opacity=".55"/>
+            <!-- flour dots -->
+            <g fill="#fff3dc" opacity=".8">
+              <circle cx="100" cy="195" r="3"/><circle cx="310" cy="200" r="3"/><circle cx="200" cy="190" r="2.5"/>
+              <circle cx="150" cy="240" r="2.5"/><circle cx="260" cy="238" r="3"/><circle cx="85" cy="240" r="2"/>
+            </g>
+            <path d="M60 250 C58 262 66 266 80 266 L320 266 C334 266 342 262 340 250 C300 258 100 258 60 250Z" fill="#8a4a1a" opacity=".25"/>
+          </g>
+          <!-- wheat -->
+          <g stroke="#7b8f57" stroke-width="3" fill="#d9b25f" stroke-linecap="round">
+            <path d="M44 300 C40 270 44 250 52 232" fill="none"/>
+            <ellipse cx="46" cy="246" rx="5" ry="9" transform="rotate(-20 46 246)"/>
+            <ellipse cx="58" cy="236" rx="5" ry="9" transform="rotate(20 58 236)"/>
+            <ellipse cx="50" cy="228" rx="5" ry="9"/>
+          </g>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- MENU -->
+  <section class="block" id="menu">
+    <div class="wrap">
+      <div class="head reveal">
+        <h2>Fresh from the oven</h2>
+        <div class="divider"></div>
+        <p>Everything is baked in small batches each morning. When it's gone, it's gone.</p>
+      </div>
+      <div class="menu-grid">
+        <article class="item reveal"><span class="emoji" aria-hidden="true">🍞</span><div><h3>Country Sourdough</h3><p>36-hour ferment, crackly crust, tender crumb.</p></div><span class="price">$8.00</span></article>
+        <article class="item reveal d1"><span class="emoji" aria-hidden="true">🥐</span><div><h3>Butter Croissant</h3><p>Laminated by hand with cultured butter.</p></div><span class="price">$4.25</span></article>
+        <article class="item reveal d2"><span class="emoji" aria-hidden="true">🥖</span><div><h3>Classic Baguette</h3><p>Long, golden and best eaten today.</p></div><span class="price">$4.50</span></article>
+        <article class="item reveal"><span class="emoji" aria-hidden="true">🌀</span><div><h3>Cinnamon Swirl</h3><p>Soft brioche, brown sugar, cream cheese glaze.</p></div><span class="price">$4.75</span></article>
+        <article class="item reveal d1"><span class="emoji" aria-hidden="true">🫐</span><div><h3>Blueberry Muffin</h3><p>Bursting with berries, sparkly sugar top.</p></div><span class="price">$3.75</span></article>
+        <article class="item reveal d2"><span class="emoji" aria-hidden="true">🍪</span><div><h3>Brown Butter Cookie</h3><p>Chewy, dark chocolate, flaky sea salt.</p></div><span class="price">$3.00</span></article>
+        <article class="item reveal"><span class="emoji" aria-hidden="true">🥧</span><div><h3>Seasonal Fruit Tart</h3><p>Almond cream, glazed fruit, crisp shell.</p></div><span class="price">$6.50</span></article>
+        <article class="item reveal d1"><span class="emoji" aria-hidden="true">☕</span><div><h3>Drip Coffee</h3><p>Locally roasted. Refills are free.</p></div><span class="price">$2.75</span></article>
+      </div>
+    </div>
+  </section>
+
+  <!-- STORY -->
+  <section class="block" id="story">
+    <div class="wrap story">
+      <div class="story-art reveal" aria-hidden="true">
+        <svg viewBox="0 0 200 200">
+          <circle cx="100" cy="100" r="88" fill="#fff6e4"/>
+          <circle cx="100" cy="100" r="88" fill="none" stroke="#b9692b" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round"/>
+          <path d="M100 150 C100 110 100 90 100 55" stroke="#7b8f57" stroke-width="4" fill="none" stroke-linecap="round"/>
+          <g fill="#d9a441">
+            <ellipse cx="88" cy="75" rx="7" ry="13" transform="rotate(-28 88 75)"/>
+            <ellipse cx="112" cy="75" rx="7" ry="13" transform="rotate(28 112 75)"/>
+            <ellipse cx="86" cy="98" rx="7" ry="13" transform="rotate(-28 86 98)"/>
+            <ellipse cx="114" cy="98" rx="7" ry="13" transform="rotate(28 114 98)"/>
+            <ellipse cx="88" cy="121" rx="7" ry="13" transform="rotate(-28 88 121)"/>
+            <ellipse cx="112" cy="121" rx="7" ry="13" transform="rotate(28 112 121)"/>
+            <ellipse cx="100" cy="52" rx="7" ry="13"/>
+          </g>
+        </svg>
+      </div>
+      <div class="reveal d1">
+        <div class="eyebrow">Our story</div>
+        <h2>Two neighbors, one very old oven.</h2>
+        <p>Wren &amp; Rye started in 2016 when two neighbors, Wren and Rye, bought a secondhand brick oven and started baking for friends on their street. The line got longer than the street, so we opened a shop.</p>
+        <p>Today we still mix every dough by hand before sunrise, use flour from a mill an hour away, and know most of our customers by name (and by order).</p>
+        <p class="sign">Come say hello. The coffee's on.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOURS -->
+  <section class="block" id="hours">
+    <div class="wrap">
+      <div class="head reveal">
+        <h2>Opening hours</h2>
+        <div class="divider"></div>
+        <p>12 Maple Lane, right next to the old clock tower.</p>
+      </div>
+      <div class="hours-card reveal d1">
+        <div class="status" id="status" role="status" aria-live="polite"><span class="dot"></span><span id="statusText">Checking whether we're open…</span></div>
+        <table>
+          <tbody id="hoursTable">
+            <tr data-day="1"><td>Monday</td><td>Closed</td></tr>
+            <tr data-day="2"><td>Tuesday</td><td>7:00 am – 5:00 pm</td></tr>
+            <tr data-day="3"><td>Wednesday</td><td>7:00 am – 5:00 pm</td></tr>
+            <tr data-day="4"><td>Thursday</td><td>7:00 am – 5:00 pm</td></tr>
+            <tr data-day="5"><td>Friday</td><td>7:00 am – 6:00 pm</td></tr>
+            <tr data-day="6"><td>Saturday</td><td>7:00 am – 3:00 pm</td></tr>
+            <tr data-day="0"><td>Sunday</td><td>8:00 am – 2:00 pm</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ORDER -->
+  <section class="block" id="order">
+    <div class="wrap">
+      <div class="head reveal">
+        <h2>Order a cake</h2>
+        <div class="divider"></div>
+        <p>Birthdays, weddings or just because. Tell us what you need and we'll be in touch to confirm the details.</p>
+      </div>
+
+      <form id="cakeForm" class="reveal d1">
+        <div class="field">
+          <label for="name">Your name</label>
+          <input id="name" name="name" type="text" autocomplete="name" required placeholder="Jane Baker">
+        </div>
+        <div class="field">
+          <label for="date">Date needed</label>
+          <input id="date" name="date" type="date" required>
+        </div>
+        <div class="field">
+          <label for="message">Message / cake details</label>
+          <textarea id="message" name="message" required placeholder="Flavor, size, and what to write on top…"></textarea>
+        </div>
+        <button class="btn" type="submit">Send my order</button>
+      </form>
+
+      <div class="thanks" id="thanks" role="status" tabindex="-1">
+        <div class="big" aria-hidden="true">🎂</div>
+        <h3>Thank you, <span id="thanksName">friend</span>!</h3>
+        <p id="thanksText">We've got your cake request and will be in touch soon.</p>
+        <button class="btn ghost" type="button" id="again" style="margin:0">Order another</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>© <span id="year">2026</span> Wren &amp; Rye Bakery · 12 Maple Lane · Baked with love</footer>
+
+<script>
+(function(){
+  document.documentElement.classList.add('js');
+
+  // Mobile nav
+  var btn = document.getElementById('menuBtn'), list = document.getElementById('navList');
+  btn.addEventListener('click', function(){
+    var open = list.classList.toggle('open');
+    btn.setAttribute('aria-expanded', open);
+  });
+  list.addEventListener('click', function(e){
+    if (e.target.tagName === 'A'){ list.classList.remove('open'); btn.setAttribute('aria-expanded', false); }
+  });
+
+  // Smooth scroll (JS fallback for browsers without CSS scroll-behavior)
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.querySelectorAll('a[href^="#"]').forEach(function(a){
+    a.addEventListener('click', function(e){
+      var t = document.querySelector(a.getAttribute('href'));
+      if (!t) return;
+      e.preventDefault();
+      t.scrollIntoView({behavior: reduce ? 'auto' : 'smooth', block:'start'});
+      history.replaceState(null, '', a.getAttribute('href'));
+    });
+  });
+
+  // Fade in on scroll
+  var els = document.querySelectorAll('.reveal');
+  if ('IntersectionObserver' in window){
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(en){
+        if (en.isIntersecting){ en.target.classList.add('in'); io.unobserve(en.target); }
+      });
+    }, {threshold:.12, rootMargin:'0px 0px -40px 0px'});
+    els.forEach(function(el){ io.observe(el); });
+  } else {
+    els.forEach(function(el){ el.classList.add('in'); });
+  }
+
+  // Open now?  [open, close] in 24h decimal hours, by weekday (0 = Sunday)
+  var hours = {0:[8,14], 1:null, 2:[7,17], 3:[7,17], 4:[7,17], 5:[7,18], 6:[7,15]};
+  var names = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  function fmt(h){
+    var ampm = h >= 12 ? 'pm' : 'am', hh = h % 12 || 12;
+    return hh + ':00 ' + ampm;
+  }
+  function updateStatus(){
+    var now = new Date(), d = now.getDay(), t = now.getHours() + now.getMinutes()/60;
+    var box = document.getElementById('status'), txt = document.getElementById('statusText');
+    document.querySelectorAll('#hoursTable tr').forEach(function(r){
+      r.classList.toggle('today', +r.dataset.day === d);
+    });
+    var today = hours[d], msg, open = false;
+    if (today && t >= today[0] && t < today[1]){
+      open = true; msg = "Yes, we're open right now! Come on in until " + fmt(today[1]) + '.';
+    } else {
+      var next, label;
+      if (today && t < today[0]){ next = today; label = 'today'; }
+      else {
+        for (var i = 1; i <= 7; i++){
+          var nd = (d + i) % 7;
+          if (hours[nd]){ next = hours[nd]; label = i === 1 ? 'tomorrow' : names[nd]; break; }
+        }
+      }
+      msg = "Sorry, we're closed right now. We open " + label + ' at ' + fmt(next[0]) + '.';
+    }
+    box.className = 'status ' + (open ? 'open' : 'closed');
+    txt.textContent = msg;
+  }
+  updateStatus();
+  setInterval(updateStatus, 60000);
+
+  // Order form
+  var dateInput = document.getElementById('date');
+  var today = new Date(); today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
+  dateInput.min = today.toISOString().slice(0,10);
+
+  var form = document.getElementById('cakeForm'), thanks = document.getElementById('thanks');
+  form.addEventListener('submit', function(e){
+    e.preventDefault();
+    if (!form.reportValidity()) return;
+    var name = document.getElementById('name').value.trim().split(' ')[0];
+    document.getElementById('thanksName').textContent = name || 'friend';
+    var parts = dateInput.value.split('-');
+    var nice = new Date(parts[0], parts[1]-1, parts[2]).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
+    document.getElementById('thanksText').textContent =
+      "We've got your cake request for " + nice + ' and will be in touch soon to confirm.';
+    form.style.display = 'none';
+    thanks.classList.add('show');
+    thanks.focus({preventScroll:true});
+    thanks.scrollIntoView({behavior: reduce ? 'auto' : 'smooth', block:'center'});
+  });
+  document.getElementById('again').addEventListener('click', function(){
+    form.reset(); thanks.classList.remove('show'); form.style.display = '';
+  });
+
+  document.getElementById('year').textContent = new Date().getFullYear();
+})();
+</script>
+</body>
+</html>

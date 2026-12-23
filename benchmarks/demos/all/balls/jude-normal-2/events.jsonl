@@ -1,0 +1,79 @@
+{"t": 83.34, "kind": "edit", "text": "Wrote index.html (320 lines)", "usd": 0.1222}
+{"t": 83.34, "kind": "edit", "text": "Wrote /tmp/jude-code/t.js", "usd": 0.1222}
+{"t": 83.34, "kind": "command", "text": "node /tmp/jude-code/t.js", "usd": 0.1222}
+{"t": 85.97, "kind": "command", "text": "read /tmp/jude-code/t.js", "usd": 0.1538}
+{"t": 85.97, "kind": "edit", "text": "Wrote /tmp/jude-code/t.js", "usd": 0.1538}
+{"t": 85.97, "kind": "command", "text": "node /tmp/jude-code/t.js", "usd": 0.1538}
+{"t": 88.88, "kind": "command", "text": "read /tmp/jude-code/t.js", "usd": 0.1596}
+{"t": 88.88, "kind": "edit", "text": "Wrote /tmp/jude-code/t.js", "usd": 0.1596}
+{"t": 88.88, "kind": "command", "text": "node /tmp/jude-code/t.js", "usd": 0.1596}
+{"t": 92.15, "kind": "command", "text": "read ~/demo/index.html", "usd": 0.1668}
+{"t": 92.15, "kind": "edit", "text": "Wrote /tmp/jude-code/t2.js", "usd": 0.1668}
+{"t": 92.15, "kind": "command", "text": "node /tmp/jude-code/t2.js", "usd": 0.1668}
+{"t": 100.87, "kind": "command", "text": "read ~/demo/index.html", "usd": 0.1801}
+{"t": 100.87, "kind": "edit", "text": "Wrote /tmp/jude-code/t3.js", "usd": 0.1801}
+{"t": 100.87, "kind": "command", "text": "node /tmp/jude-code/t3.js", "usd": 0.1801}
+{"t": 100.87, "kind": "edit", "text": "Wrote /tmp/jude-code/t3.js", "usd": 0.1801}
+{"t": 100.87, "kind": "command", "text": "node /tmp/jude-code/t3.js", "usd": 0.1801}
+{"t": 100.87, "kind": "edit", "text": "Wrote /tmp/jude-code/t3.js", "usd": 0.1801}
+{"t": 100.87, "kind": "command", "text": "node /tmp/jude-code/t3.js", "usd": 0.1801}
+{"t": 100.87, "kind": "edit", "text": "Wrote /tmp/jude-code/t3.js", "usd": 0.1801}
+{"t": 100.87, "kind": "command", "text": "node /tmp/jude-code/t3.js", "usd": 0.1801}
+{"t": 100.87, "kind": "edit", "text": "Wrote /tmp/jude-code/t3.js", "usd": 0.1801}
+{"t": 100.87, "kind": "command", "text": "node /tmp/jude-code/t3.js", "usd": 0.1801}
+{"t": 100.87, "kind": "edit", "text": "Wrote /tmp/jude-code/t3.js", "usd": 0.1801}
+{"t": 100.87, "kind": "command", "text": "node /tmp/jude-code/t3.js", "usd": 0.1801}
+{"t": 121.48, "kind": "command", "text": "read ~/demo/index.html", "usd": 0.2168}
+{"t": 121.48, "kind": "edit", "text": "Wrote index.html", "usd": 0.2168}
+{"t": 121.48, "kind": "edit", "text": "Wrote /tmp/jude-code/t3.js", "usd": 0.2168}
+{"t": 121.48, "kind": "command", "text": "node /tmp/jude-code/t3.js", "usd": 0.2168}
+{"t": 121.48, "kind": "edit", "text": "Wrote /tmp/jude-code/t3.js", "usd": 0.2168}
+{"t": 121.48, "kind": "command", "text": "node /tmp/jude-code/t3.js", "usd": 0.2168}
+{"t": 121.48, "kind": "edit", "text": "Wrote /tmp/jude-code/t3.js", "usd": 0.2168}
+{"t": 121.48, "kind": "command", "text": "node /tmp/jude-code/t3.js", "usd": 0.2168}
+{"t": 140.34, "kind": "command", "text": "read ~/demo/index.html", "usd": 0.249}
+{"t": 140.34, "kind": "edit", "text": "Wrote index.html", "usd": 0.249}
+{"t": 155.22, "kind": "command", "text": "read ~/demo/index.html", "usd": 0.2689}
+{"t": 155.22, "kind": "edit", "text": "Wrote /tmp/jude-code/t4.js", "usd": 0.2689}
+{"t": 155.22, "kind": "command", "text": "node /tmp/jude-code/t4.js", "usd": 0.2689}
+{"t": 173.32, "kind": "command", "text": "read ~/demo/index.html", "usd": 0.3008}
+{"t": 173.32, "kind": "edit", "text": "Wrote index.html", "usd": 0.3008}
+{"t": 173.32, "kind": "edit", "text": "Wrote /tmp/jude-code/t5.js", "usd": 0.3008}
+{"t": 173.32, "kind": "command", "text": "node /tmp/jude-code/t5.js", "usd": 0.3008}
+{"t": 182.87, "kind": "command", "text": "read /tmp/jude-code/t5.js", "usd": 0.3167}
+{"t": 182.87, "kind": "edit", "text": "Wrote /tmp/jude-code/t5.js", "usd": 0.3167}
+{"t": 182.87, "kind": "command", "text": "node /tmp/jude-code/t5.js | tail -8; which chromium chromium-browser google-chrome firefox", "usd": 0.3167}
+{"t": 192.22, "kind": "command", "text": "read /tmp/jude-code/t5.js", "usd": 0.3276}
+{"t": 192.22, "kind": "edit", "text": "Wrote /tmp/jude-code/t6.js", "usd": 0.3276}
+{"t": 192.22, "kind": "command", "text": "node /tmp/jude-code/t6.js | tail -6", "usd": 0.3276}
+{"t": 192.22, "kind": "edit", "text": "Wrote /tmp/jude-code/t6.js", "usd": 0.3276}
+{"t": 192.22, "kind": "command", "text": "node /tmp/jude-code/t6.js | tail -6", "usd": 0.3276}
+{"t": 205.8, "kind": "command", "text": "read /tmp/jude-code/t5.js", "usd": 0.3398}
+{"t": 205.8, "kind": "edit", "text": "Wrote /tmp/jude-code/t6.js", "usd": 0.3398}
+{"t": 205.8, "kind": "command", "text": "node /tmp/jude-code/t6.js | grep -E 'big|settled'", "usd": 0.3398}
+{"t": 205.8, "kind": "edit", "text": "Wrote /tmp/jude-code/t6.js", "usd": 0.3398}
+{"t": 205.8, "kind": "command", "text": "node /tmp/jude-code/t6.js | grep -E 'big|settled'", "usd": 0.3398}
+{"t": 205.8, "kind": "edit", "text": "Wrote /tmp/jude-code/t6.js", "usd": 0.3398}
+{"t": 205.8, "kind": "command", "text": "node /tmp/jude-code/t6.js | grep -E 'big|settled'", "usd": 0.3398}
+{"t": 205.8, "kind": "edit", "text": "Wrote /tmp/jude-code/t6.js", "usd": 0.3398}
+{"t": 205.8, "kind": "command", "text": "node /tmp/jude-code/t6.js | grep -E 'big|settled'", "usd": 0.3398}
+{"t": 205.8, "kind": "edit", "text": "Wrote /tmp/jude-code/t6.js", "usd": 0.3398}
+{"t": 205.8, "kind": "command", "text": "node /tmp/jude-code/t6.js | grep -E 'big|settled'", "usd": 0.3398}
+{"t": 205.8, "kind": "edit", "text": "Wrote /tmp/jude-code/t6.js", "usd": 0.3398}
+{"t": 205.8, "kind": "command", "text": "node /tmp/jude-code/t6.js | grep -E 'big|settled'", "usd": 0.3398}
+{"t": 221.91, "kind": "command", "text": "read /tmp/jude-code/t5.js", "usd": 0.3508}
+{"t": 221.91, "kind": "edit", "text": "Wrote /tmp/jude-code/t6.js", "usd": 0.3508}
+{"t": 221.91, "kind": "command", "text": "node /tmp/jude-code/t6.js | grep -E 'big|settled'", "usd": 0.3508}
+{"t": 221.91, "kind": "edit", "text": "Wrote /tmp/jude-code/t6.js", "usd": 0.3508}
+{"t": 221.91, "kind": "command", "text": "node /tmp/jude-code/t6.js | grep -E 'big|settled'", "usd": 0.3508}
+{"t": 221.91, "kind": "edit", "text": "Wrote /tmp/jude-code/t6.js", "usd": 0.3508}
+{"t": 221.91, "kind": "command", "text": "node /tmp/jude-code/t6.js | grep -E 'big|settled'", "usd": 0.3508}
+{"t": 230.66, "kind": "command", "text": "read ~/demo/index.html", "usd": 0.363}
+{"t": 230.66, "kind": "edit", "text": "Wrote index.html", "usd": 0.363}
+{"t": 230.66, "kind": "edit", "text": "Wrote /tmp/jude-code/check.js", "usd": 0.363}
+{"t": 230.66, "kind": "command", "text": "node --check /tmp/jude-code/check.js && echo syntax ok; grep -n 'http' ~/demo/index.html | head", "usd": 0.363}
+{"t": 230.66, "kind": "command", "text": "read /tmp/jude-code/t5.js", "usd": 0.363}
+{"t": 230.66, "kind": "edit", "text": "Wrote /tmp/jude-code/t7.js", "usd": 0.363}
+{"t": 230.66, "kind": "command", "text": "node /tmp/jude-code/t7.js | grep -vE 'side|up '", "usd": 0.363}
+{"t": 236.23, "kind": "say", "text": "I made the toy as a single file, `~/demo/index.html`. It uses no libraries or network requests. I haven't opened it in a browser, because none is installed here. I did run the physics in Node and syntax-checked the script.\n\n**Controls**\n- **Click** drops one ball at the cursor. Each ball gets a random size and color.\n- **Hold and drag** pours a stream from the pointer. It keeps pouring if you hold still, and touch works too.\n- **Arrow keys** set the gravity direction. Hold two at once for a diagonal. The direction stays until you press another, and a small arrow in the top-right shows it.\n- **Space** kicks every ball in a random direction, with a push against gravity.\n- **C** clears everything.\n- The ball count is in the top-left, and a hint line is at the bottom-left.\n\n**Physics**\n- Balls bounce off the walls and each other, and heavier balls push lighter ones around.\n- They spin from friction, so they roll along surfaces and down each other. A dark dot on each ball shows the spin.\n- Small impacts don't bounce, so balls settle into a pile.\n- Once a ball has rested for a moment it is held still, and any kick, gravity change or loss of support wakes it.\n\n**Ball limit:** the number of balls is capped by window size, about 500 on a 1920×1080 window. When you go over, the oldest balls are removed. I added the cap because deeper piles never stopped jittering in my tests. With 500 balls the pile came to rest within about 20 seconds. Raising `0.45` in the `sim.maxBalls` line of `resize()` allows more balls, but big piles may then keep creeping.\n\nSide gravity is slower to settle than normal gravity. A 150-ball pile was still slowly slumping after about 9 seconds in my test.", "usd": 0.3749}
+{"t": 236.34, "kind": "done", "text": "Finished", "usd": 0.3749}

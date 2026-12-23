@@ -1,0 +1,131 @@
+{"t": 31.06, "kind": "command", "text": "ls -la ~/demo; which node", "usd": 0.0393}
+{"t": 73.6, "kind": "edit", "text": "Wrote index.html (341 lines)", "usd": 0.1184}
+{"t": 73.6, "kind": "edit", "text": "Wrote /tmp/jude-code/t.js (31 lines)", "usd": 0.1184}
+{"t": 73.6, "kind": "command", "text": "node /tmp/jude-code/t.js", "usd": 0.1184}
+{"t": 78.3, "kind": "command", "text": "read /tmp/jude-code/t.js", "usd": 0.1409}
+{"t": 78.3, "kind": "edit", "text": "Wrote /tmp/jude-code/t.js (31 lines)", "usd": 0.1409}
+{"t": 78.3, "kind": "command", "text": "node /tmp/jude-code/t.js", "usd": 0.1409}
+{"t": 92.42, "kind": "command", "text": "read /tmp/jude-code/t.js", "usd": 0.1599}
+{"t": 92.42, "kind": "edit", "text": "Wrote /tmp/jude-code/t2.js (36 lines)", "usd": 0.1599}
+{"t": 92.42, "kind": "command", "text": "node /tmp/jude-code/t2.js 2>&1 | head -30", "usd": 0.1599}
+{"t": 102.63, "kind": "command", "text": "read /tmp/jude-code/t.js", "usd": 0.1779}
+{"t": 102.63, "kind": "edit", "text": "Wrote /tmp/jude-code/t3.js (27 lines)", "usd": 0.1779}
+{"t": 102.63, "kind": "command", "text": "node /tmp/jude-code/t3.js 2>&1 | tr -d '\\n '", "usd": 0.1779}
+{"t": 102.63, "kind": "command", "text": "read /tmp/jude-code/t.js", "usd": 0.1779}
+{"t": 102.63, "kind": "edit", "text": "Wrote /tmp/jude-code/t3.js (27 lines)", "usd": 0.1779}
+{"t": 102.63, "kind": "command", "text": "node /tmp/jude-code/t3.js 2>&1 | tr -d '\\n '", "usd": 0.1779}
+{"t": 102.63, "kind": "command", "text": "read /tmp/jude-code/t.js", "usd": 0.1779}
+{"t": 102.63, "kind": "edit", "text": "Wrote /tmp/jude-code/t3.js (27 lines)", "usd": 0.1779}
+{"t": 102.63, "kind": "command", "text": "node /tmp/jude-code/t3.js 2>&1 | tr -d '\\n '", "usd": 0.1779}
+{"t": 102.63, "kind": "command", "text": "read /tmp/jude-code/t.js", "usd": 0.1779}
+{"t": 102.63, "kind": "edit", "text": "Wrote /tmp/jude-code/t3.js (27 lines)", "usd": 0.1779}
+{"t": 102.63, "kind": "command", "text": "node /tmp/jude-code/t3.js 2>&1 | tr -d '\\n '", "usd": 0.1779}
+{"t": 113.4, "kind": "command", "text": "read /tmp/jude-code/t.js", "usd": 0.1912}
+{"t": 113.4, "kind": "edit", "text": "Wrote /tmp/jude-code/t3.js (27 lines)", "usd": 0.1912}
+{"t": 113.4, "kind": "command", "text": "node /tmp/jude-code/t3.js 2>&1 | tr -d '\\n '", "usd": 0.1912}
+{"t": 113.4, "kind": "command", "text": "read /tmp/jude-code/t.js", "usd": 0.1912}
+{"t": 113.4, "kind": "edit", "text": "Wrote /tmp/jude-code/t3.js (27 lines)", "usd": 0.1912}
+{"t": 113.4, "kind": "command", "text": "node /tmp/jude-code/t3.js 2>&1 | tr -d '\\n '", "usd": 0.1912}
+{"t": 113.4, "kind": "command", "text": "read /tmp/jude-code/t.js", "usd": 0.1912}
+{"t": 113.4, "kind": "edit", "text": "Wrote /tmp/jude-code/t3.js (27 lines)", "usd": 0.1912}
+{"t": 113.4, "kind": "command", "text": "node /tmp/jude-code/t3.js 2>&1 | tr -d '\\n '", "usd": 0.1912}
+{"t": 113.4, "kind": "command", "text": "read /tmp/jude-code/t.js", "usd": 0.1912}
+{"t": 113.4, "kind": "edit", "text": "Wrote /tmp/jude-code/t3.js (27 lines)", "usd": 0.1912}
+{"t": 113.4, "kind": "command", "text": "node /tmp/jude-code/t3.js 2>&1 | tr -d '\\n '", "usd": 0.1912}
+{"t": 113.4, "kind": "command", "text": "read /tmp/jude-code/t.js", "usd": 0.1912}
+{"t": 113.4, "kind": "edit", "text": "Wrote /tmp/jude-code/t3.js (27 lines)", "usd": 0.1912}
+{"t": 113.4, "kind": "command", "text": "node /tmp/jude-code/t3.js 2>&1 | tr -d '\\n '", "usd": 0.1912}
+{"t": 121.19, "kind": "edit", "text": "Wrote /tmp/jude-code/t4.js (14 lines)", "usd": 0.2068}
+{"t": 121.19, "kind": "command", "text": "node /tmp/jude-code/t4.js 1", "usd": 0.2068}
+{"t": 121.19, "kind": "command", "text": "node /tmp/jude-code/t4.js 2", "usd": 0.2068}
+{"t": 125.22, "kind": "command", "text": "read /tmp/jude-code/t4.js", "usd": 0.2174}
+{"t": 125.22, "kind": "edit", "text": "Wrote /tmp/jude-code/t5.js (14 lines)", "usd": 0.2174}
+{"t": 125.22, "kind": "command", "text": "node /tmp/jude-code/t5.js 250", "usd": 0.2174}
+{"t": 132.5, "kind": "command", "text": "node /tmp/jude-code/t5.js 10 | sed -n '3p;10p'", "usd": 0.2289}
+{"t": 132.5, "kind": "command", "text": "node /tmp/jude-code/t5.js 30 | sed -n '3p;10p'", "usd": 0.2289}
+{"t": 132.5, "kind": "command", "text": "node /tmp/jude-code/t5.js 60 | sed -n '3p;10p'", "usd": 0.2289}
+{"t": 132.5, "kind": "command", "text": "node /tmp/jude-code/t5.js 120 | sed -n '3p;10p'", "usd": 0.2289}
+{"t": 142.13, "kind": "command", "text": "read /tmp/jude-code/t5.js", "usd": 0.2452}
+{"t": 142.13, "kind": "edit", "text": "Wrote /tmp/jude-code/t6.js (14 lines)", "usd": 0.2452}
+{"t": 142.13, "kind": "command", "text": "node /tmp/jude-code/t6.js 120 | sed -n '10p'", "usd": 0.2452}
+{"t": 142.13, "kind": "command", "text": "read /tmp/jude-code/t5.js", "usd": 0.2452}
+{"t": 142.13, "kind": "edit", "text": "Wrote /tmp/jude-code/t6.js (14 lines)", "usd": 0.2452}
+{"t": 142.13, "kind": "command", "text": "node /tmp/jude-code/t6.js 120 | sed -n '10p'", "usd": 0.2452}
+{"t": 142.13, "kind": "command", "text": "read /tmp/jude-code/t5.js", "usd": 0.2452}
+{"t": 142.13, "kind": "edit", "text": "Wrote /tmp/jude-code/t6.js (14 lines)", "usd": 0.2452}
+{"t": 142.13, "kind": "command", "text": "node /tmp/jude-code/t6.js 120 | sed -n '10p'", "usd": 0.2452}
+{"t": 142.13, "kind": "command", "text": "read /tmp/jude-code/t5.js", "usd": 0.2452}
+{"t": 142.13, "kind": "edit", "text": "Wrote /tmp/jude-code/t6.js (14 lines)", "usd": 0.2452}
+{"t": 142.13, "kind": "command", "text": "node /tmp/jude-code/t6.js 120 | sed -n '10p'", "usd": 0.2452}
+{"t": 142.13, "kind": "command", "text": "read /tmp/jude-code/t5.js", "usd": 0.2452}
+{"t": 142.13, "kind": "edit", "text": "Wrote /tmp/jude-code/t6.js (14 lines)", "usd": 0.2452}
+{"t": 142.13, "kind": "command", "text": "node /tmp/jude-code/t6.js 120 | sed -n '10p'", "usd": 0.2452}
+{"t": 142.13, "kind": "command", "text": "read /tmp/jude-code/t5.js", "usd": 0.2452}
+{"t": 142.13, "kind": "edit", "text": "Wrote /tmp/jude-code/t6.js (14 lines)", "usd": 0.2452}
+{"t": 142.13, "kind": "command", "text": "node /tmp/jude-code/t6.js 120 | sed -n '10p'", "usd": 0.2452}
+{"t": 160.31, "kind": "command", "text": "read ~/demo/index.html", "usd": 0.2728}
+{"t": 160.31, "kind": "edit", "text": "Wrote index.html", "usd": 0.2728}
+{"t": 160.31, "kind": "command", "text": "read /tmp/jude-code/t5.js", "usd": 0.2728}
+{"t": 160.31, "kind": "edit", "text": "Wrote /tmp/jude-code/t6.js (14 lines)", "usd": 0.2728}
+{"t": 160.31, "kind": "command", "text": "node /tmp/jude-code/t6.js 120 | sed -n '10p'", "usd": 0.2728}
+{"t": 160.31, "kind": "command", "text": "read /tmp/jude-code/t5.js", "usd": 0.2728}
+{"t": 160.31, "kind": "edit", "text": "Wrote /tmp/jude-code/t6.js (14 lines)", "usd": 0.2728}
+{"t": 160.31, "kind": "command", "text": "node /tmp/jude-code/t6.js 120 | sed -n '10p'", "usd": 0.2728}
+{"t": 160.31, "kind": "command", "text": "read /tmp/jude-code/t5.js", "usd": 0.2728}
+{"t": 160.31, "kind": "edit", "text": "Wrote /tmp/jude-code/t6.js (14 lines)", "usd": 0.2728}
+{"t": 160.31, "kind": "command", "text": "node /tmp/jude-code/t6.js 120 | sed -n '10p'", "usd": 0.2728}
+{"t": 160.31, "kind": "command", "text": "read /tmp/jude-code/t5.js", "usd": 0.2728}
+{"t": 160.31, "kind": "edit", "text": "Wrote /tmp/jude-code/t6.js (14 lines)", "usd": 0.2728}
+{"t": 160.31, "kind": "command", "text": "node /tmp/jude-code/t6.js 120 | sed -n '10p'", "usd": 0.2728}
+{"t": 171.38, "kind": "command", "text": "read /tmp/jude-code/t5.js", "usd": 0.2922}
+{"t": 171.38, "kind": "edit", "text": "Wrote /tmp/jude-code/t6.js (14 lines)", "usd": 0.2922}
+{"t": 171.38, "kind": "command", "text": "node /tmp/jude-code/t6.js 120 | sed -n '10p'", "usd": 0.2922}
+{"t": 171.38, "kind": "command", "text": "read /tmp/jude-code/t5.js", "usd": 0.2922}
+{"t": 171.38, "kind": "edit", "text": "Wrote /tmp/jude-code/t6.js (14 lines)", "usd": 0.2922}
+{"t": 171.38, "kind": "command", "text": "node /tmp/jude-code/t6.js 120 | sed -n '10p'", "usd": 0.2922}
+{"t": 171.38, "kind": "command", "text": "read /tmp/jude-code/t5.js", "usd": 0.2922}
+{"t": 171.38, "kind": "edit", "text": "Wrote /tmp/jude-code/t6.js (14 lines)", "usd": 0.2922}
+{"t": 171.38, "kind": "command", "text": "node /tmp/jude-code/t6.js 120 | sed -n '10p'", "usd": 0.2922}
+{"t": 171.38, "kind": "command", "text": "read /tmp/jude-code/t5.js", "usd": 0.2922}
+{"t": 171.38, "kind": "edit", "text": "Wrote /tmp/jude-code/t6.js (14 lines)", "usd": 0.2922}
+{"t": 171.38, "kind": "command", "text": "node /tmp/jude-code/t6.js 300 | sed -n '10p'", "usd": 0.2922}
+{"t": 171.38, "kind": "command", "text": "read /tmp/jude-code/t5.js", "usd": 0.2922}
+{"t": 171.38, "kind": "edit", "text": "Wrote /tmp/jude-code/t6.js (14 lines)", "usd": 0.2922}
+{"t": 171.38, "kind": "command", "text": "node /tmp/jude-code/t6.js 300 | sed -n '10p'", "usd": 0.2922}
+{"t": 171.38, "kind": "command", "text": "read /tmp/jude-code/t5.js", "usd": 0.2922}
+{"t": 171.38, "kind": "edit", "text": "Wrote /tmp/jude-code/t6.js (14 lines)", "usd": 0.2922}
+{"t": 171.38, "kind": "command", "text": "node /tmp/jude-code/t6.js 300 | sed -n '10p'", "usd": 0.2922}
+{"t": 185.44, "kind": "edit", "text": "Wrote /tmp/jude-code/t7.js (22 lines)", "usd": 0.3153}
+{"t": 185.44, "kind": "command", "text": "node /tmp/jude-code/t7.js 300", "usd": 0.3153}
+{"t": 185.44, "kind": "command", "text": "node /tmp/jude-code/t7.js 120", "usd": 0.3153}
+{"t": 194.43, "kind": "command", "text": "node /tmp/jude-code/t7.js 300 '[[\"const air = 1 - 0.05 * h;\",\"const air = 1 - 0.5 * h;\"],[\"k *= 1 - 6 * h;\",\"k *= 1 - 6 * h;\"],[\"b.w *= k * (1 - 0.3 * h)\",\"b.w *= k * (1 - 0.5 * h)\"]]'", "usd": 0.3296}
+{"t": 194.43, "kind": "command", "text": "node /tmp/jude-code/t7.js 300 '[[\"const air = 1 - 0.05 * h;\",\"const air = 1 - 1 * h;\"],[\"k *= 1 - 6 * h;\",\"k *= 1 - 10 * h;\"],[\"b.w *= k * (1 - 0.3 * h)\",\"b.w *= k * (1 - 1 * h)\"]]'", "usd": 0.3296}
+{"t": 194.43, "kind": "command", "text": "node /tmp/jude-code/t7.js 300 '[[\"const air = 1 - 0.05 * h;\",\"const air = 1 - 0.3 * h;\"],[\"k *= 1 - 6 * h;\",\"k *= 1 - 20 * h;\"],[\"b.w *= k * (1 - 0.3 * h)\",\"b.w *= k * (1 - 2 * h)\"]]'", "usd": 0.3296}
+{"t": 202.22, "kind": "command", "text": "read /tmp/jude-code/t7.js", "usd": 0.3432}
+{"t": 202.22, "kind": "edit", "text": "Wrote /tmp/jude-code/t8.js (30 lines)", "usd": 0.3432}
+{"t": 202.22, "kind": "command", "text": "node /tmp/jude-code/t8.js 300", "usd": 0.3432}
+{"t": 228.93, "kind": "command", "text": "read ~/demo/index.html", "usd": 0.3773}
+{"t": 228.93, "kind": "edit", "text": "Wrote index.html", "usd": 0.3773}
+{"t": 228.93, "kind": "command", "text": "node /tmp/jude-code/t7.js 120", "usd": 0.3773}
+{"t": 228.93, "kind": "command", "text": "node /tmp/jude-code/t7.js 300", "usd": 0.3773}
+{"t": 233.03, "kind": "command", "text": "node /tmp/jude-code/t8.js 300", "usd": 0.3907}
+{"t": 240.97, "kind": "command", "text": "read /tmp/jude-code/t7.js", "usd": 0.3999}
+{"t": 240.97, "kind": "edit", "text": "Wrote /tmp/jude-code/t9.js (24 lines)", "usd": 0.3999}
+{"t": 240.97, "kind": "command", "text": "node /tmp/jude-code/t9.js 300", "usd": 0.3999}
+{"t": 260.63, "kind": "command", "text": "read /tmp/jude-code/t9.js", "usd": 0.4106}
+{"t": 260.63, "kind": "edit", "text": "Wrote /tmp/jude-code/t9.js (24 lines)", "usd": 0.4106}
+{"t": 260.63, "kind": "command", "text": "node /tmp/jude-code/t9.js 300 '[[\"const m = r * r;\",\"const m = Math.pow(r, 1.2);\"]]' | sed -n '1,4p'", "usd": 0.4106}
+{"t": 260.63, "kind": "command", "text": "node /tmp/jude-code/t9.js 300 '[[\"ITERATIONS = 4\",\"ITERATIONS = 6\"]]' | sed -n '1,4p'", "usd": 0.4106}
+{"t": 260.63, "kind": "command", "text": "node /tmp/jude-code/t9.js 300 '[[\"ITERATIONS = 4\",\"ITERATIONS = 8\"],[\"SUBSTEPS = 4\",\"SUBSTEPS = 3\"]]' | sed -n '1,4p'", "usd": 0.4106}
+{"t": 281.57, "kind": "command", "text": "read ~/demo/index.html", "usd": 0.425}
+{"t": 281.57, "kind": "edit", "text": "Wrote index.html", "usd": 0.425}
+{"t": 281.57, "kind": "command", "text": "node /tmp/jude-code/t9.js 300 | head -4; node /tmp/jude-code/t7.js 700 | tail -4", "usd": 0.425}
+{"t": 281.57, "kind": "command", "text": "read /tmp/jude-code/t7.js", "usd": 0.425}
+{"t": 281.57, "kind": "edit", "text": "Wrote /tmp/jude-code/t10.js (28 lines)", "usd": 0.425}
+{"t": 281.57, "kind": "command", "text": "node /tmp/jude-code/t10.js 200", "usd": 0.425}
+{"t": 285.89, "kind": "command", "text": "read ~/demo/index.html", "usd": 0.4374}
+{"t": 285.89, "kind": "edit", "text": "Wrote index.html", "usd": 0.4374}
+{"t": 285.89, "kind": "edit", "text": "Wrote /tmp/jude-code/final.js", "usd": 0.4374}
+{"t": 285.89, "kind": "command", "text": "node --check /tmp/jude-code/final.js && echo ok; grep -c '__pit' ~/demo/index.html; grep -nE 'http|src=' ~/demo/index.html | head", "usd": 0.4374}
+{"t": 292.35, "kind": "say", "text": "I've written `~/demo/index.html`, a single file with no libraries and no network requests. It should work offline when you open it in a browser. I haven't opened it in a real browser. I ran the physics in headless Node and the file passes a syntax check, but I haven't seen the drawing or the mouse and keyboard handling.\n\n**Controls**\n- **Click** drops one ball at that spot. Sizes are random, and small balls are more common than big ones.\n- **Hold and drag** pours a stream of balls (about 33 a second) at the pointer, and it keeps pouring if you hold still. Touch works too.\n- **Arrow keys** set the direction gravity pulls. Holding two at once gives a diagonal, and the last direction stays when you let go.\n- **Space** kicks every ball, mostly against gravity, with some random scatter and spin.\n- **C** clears everything.\n- A ball counter sits in the top-left. A gravity arrow sits in the top-right, and a hint line runs along the bottom.\n\n**Physics**\n- Balls bounce off the walls and each other, and they spin from friction, so they roll. Each has a spot that turns with it so you can see the roll.\n- Impacts bounce, but slow ones don't, so piles settle and stop. In my tests a pile of 120–200 balls went still within a few seconds.\n- Gravity sideways, up, and after a kick all settled again, and no ball escaped the window.\n- It's capped at 1500 balls, and the oldest is removed when you go over.\n\n**Performance and an open issue**\n- The physics took about 1 ms per frame with 300 balls in my headless test. A very full window (700 balls in a 1000×700 window) took about 3.5 ms per frame, but the balls overlapped badly there because they don't fit.\n- Deep piles settle more slowly. A pile that fills most of the window height still creeps a little after 10–20 seconds.\n\nWindow resizing is handled, and balls get pushed back inside if the window shrinks.", "usd": 0.4491}
+{"t": 292.46, "kind": "done", "text": "Finished", "usd": 0.4491}

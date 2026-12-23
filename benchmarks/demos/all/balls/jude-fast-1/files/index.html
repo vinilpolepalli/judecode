@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ball Pit</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#12141c;font-family:system-ui,sans-serif}
+  canvas{display:block;width:100vw;height:100vh;touch-action:none;cursor:crosshair}
+  #hud{position:fixed;top:12px;left:14px;color:#dfe5ff;font-size:14px;line-height:1.5;pointer-events:none;
+    text-shadow:0 1px 3px #000;user-select:none}
+  #hud b{font-size:22px}
+  #help{opacity:.6;font-size:12px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><b id="count">0</b> balls &nbsp; <span id="grav">gravity ↓</span>
+<div id="help">click / hold &amp; drag: add balls · arrows: gravity · space: kick · C: clear</div></div>
+<script>
+(() => {
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const countEl = document.getElementById('count'), gravEl = document.getElementById('grav');
+const MAX = 1500, RMIN = 8, RMAX = 32, G = 1500, REST = 0.45, MU = 0.35;
+let W = 0, H = 0, dpr = 1;
+const balls = [];
+let gx = 0, gy = 1;
+const keys = new Set();
+let pointer = null, spawnAcc = 0;
+
+// spatial grid
+const CELL = RMAX * 2;
+let cols = 1, rows = 1, head = new Int32Array(1);
+const next = new Int32Array(MAX + 200);
+
+function resize() {
+  dpr = window.devicePixelRatio || 1;
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  cols = Math.ceil(W / CELL) + 1; rows = Math.ceil(H / CELL) + 1;
+  head = new Int32Array(cols * rows);
+  for (const b of balls) {
+    b.x = Math.min(Math.max(b.x, b.r), W - b.r);
+    b.y = Math.min(Math.max(b.y, b.r), H - b.r);
+  }
+}
+window.addEventListener('resize', resize);
+resize();
+
+function addBall(x, y, vx = 0, vy = 0) {
+  const r = RMIN + Math.random() * (RMAX - RMIN);
+  x = Math.min(Math.max(x, r), W - r); y = Math.min(Math.max(y, r), H - r);
+  balls.push({ x, y, vx, vy, r, m: r * r, a: Math.random() * 6.28, w: 0,
+    hue: Math.random() * 360, sat: 65 + Math.random() * 30, lit: 50 + Math.random() * 12 });
+  if (balls.length > MAX) balls.shift();
+}
+
+function wall(b, nx, ny, pen) {
+  // nx,ny: inward wall normal; pen: penetration depth
+  if (pen <= 0) return;
+  b.x += nx * pen; b.y += ny * pen;
+  const vn = b.vx * nx + b.vy * ny;
+  if (vn < 0) {
+    const e = -vn > 60 ? REST : 0;
+    const j = -(1 + e) * vn * b.m;
+    b.vx += nx * j / b.m; b.vy += ny * j / b.m;
+    const tx = -ny, ty = nx;
+    const vt = b.vx * tx + b.vy * ty - b.w * b.r;
+    let jt = -vt * b.m / 3;
+    const lim = MU * j;
+    jt = Math.max(-lim, Math.min(lim, jt));
+    b.vx += tx * jt / b.m; b.vy += ty * jt / b.m;
+    b.w += -b.r * jt / (0.5 * b.m * b.r * b.r);
+  }
+}
+
+function collide(a, b) {
+  let dx = b.x - a.x, dy = b.y - a.y;
+  const rs = a.r + b.r, d2 = dx * dx + dy * dy;
+  if (d2 >= rs * rs) return;
+  let d = Math.sqrt(d2);
+  if (d < 1e-6) { dx = 1; dy = 0; d = 1e-6; }
+  const nx = dx / d, ny = dy / d, pen = rs - d;
+  const ima = 1 / a.m, imb = 1 / b.m, isum = ima + imb;
+  const ca = pen * ima / isum, cb = pen * imb / isum;
+  a.x -= nx * ca; a.y -= ny * ca; b.x += nx * cb; b.y += ny * cb;
+  const rvx = b.vx - a.vx, rvy = b.vy - a.vy;
+  const vn = rvx * nx + rvy * ny;
+  if (vn >= 0) return;
+  const e = -vn > 60 ? REST : 0;
+  const j = -(1 + e) * vn / isum;
+  a.vx -= nx * j * ima; a.vy -= ny * j * ima;
+  b.vx += nx * j * imb; b.vy += ny * j * imb;
+  const tx = -ny, ty = nx;
+  const vt = (a.vx - b.vx) * tx + (a.vy - b.vy) * ty + a.w * a.r + b.w * b.r;
+  let jt = -vt / (3 * isum);
+  const lim = MU * j;
+  jt = Math.max(-lim, Math.min(lim, jt));
+  a.vx += tx * jt * ima; a.vy += ty * jt * ima;
+  b.vx -= tx * jt * imb; b.vy -= ty * jt * imb;
+  a.w += a.r * jt / (0.5 * a.m * a.r * a.r);
+  b.w += b.r * jt / (0.5 * b.m * b.r * b.r);
+}
+
+function step(dt) {
+  const n = balls.length;
+  for (const b of balls) {
+    b.vx += gx * G * dt; b.vy += gy * G * dt;
+    b.vx *= 0.9995; b.vy *= 0.9995; b.w *= 0.998;
+    b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.w * dt;
+  }
+  for (let it = 0; it < 4; it++) {
+    head.fill(-1);
+    for (let i = 0; i < n; i++) {
+      const b = balls[i];
+      const cx = Math.min(cols - 1, Math.max(0, (b.x / CELL) | 0));
+      const cy = Math.min(rows - 1, Math.max(0, (b.y / CELL) | 0));
+      const c = cy * cols + cx;
+      next[i] = head[c]; head[c] = i;
+    }
+    for (let i = 0; i < n; i++) {
+      const a = balls[i];
+      const cx = Math.min(cols - 1, Math.max(0, (a.x / CELL) | 0));
+      const cy = Math.min(rows - 1, Math.max(0, (a.y / CELL) | 0));
+      for (let oy = -1; oy <= 1; oy++) {
+        const yy = cy + oy; if (yy < 0 || yy >= rows) continue;
+        for (let ox = -1; ox <= 1; ox++) {
+          const xx = cx + ox; if (xx < 0 || xx >= cols) continue;
+          for (let j = head[yy * cols + xx]; j !== -1; j = next[j]) if (j > i) collide(a, balls[j]);
+        }
+      }
+    }
+    for (const b of balls) {
+      wall(b, 1, 0, b.r - b.x); wall(b, -1, 0, b.x + b.r - W);
+      wall(b, 0, 1, b.r - b.y); wall(b, 0, -1, b.y + b.r - H);
+    }
+  }
+}
+
+function kick() {
+  for (const b of balls) {
+    const s = 500 + Math.random() * 700;
+    b.vx += (Math.random() - 0.5) * s * 1.2 - gx * s;
+    b.vy += (Math.random() - 0.5) * s * 1.2 - gy * s;
+    b.w += (Math.random() - 0.5) * 20;
+  }
+}
+
+function updateGravity() {
+  let x = 0, y = 0;
+  if (keys.has('ArrowLeft')) x -= 1;
+  if (keys.has('ArrowRight')) x += 1;
+  if (keys.has('ArrowUp')) y -= 1;
+  if (keys.has('ArrowDown')) y += 1;
+  if (!x && !y) return;
+  const l = Math.hypot(x, y); gx = x / l; gy = y / l;
+  const dirs = ['→','↘','↓','↙','←','↖','↑','↗'];
+  const ang = Math.atan2(gy, gx);
+  gravEl.textContent = 'gravity ' + dirs[(Math.round(ang / (Math.PI / 4)) + 8) % 8];
+}
+
+window.addEventListener('keydown', e => {
+  if (e.key.startsWith('Arrow')) { e.preventDefault(); keys.add(e.key); updateGravity(); }
+  else if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) kick(); }
+  else if (e.key === 'c' || e.key === 'C') balls.length = 0;
+});
+window.addEventListener('keyup', e => keys.delete(e.key));
+window.addEventListener('blur', () => keys.clear());
+
+cv.addEventListener('pointerdown', e => {
+  cv.setPointerCapture(e.pointerId);
+  pointer = { x: e.clientX, y: e.clientY };
+  addBall(pointer.x, pointer.y);
+  spawnAcc = 0;
+});
+cv.addEventListener('pointermove', e => { if (pointer) { pointer.x = e.clientX; pointer.y = e.clientY; } });
+const up = () => { pointer = null; };
+cv.addEventListener('pointerup', up);
+cv.addEventListener('pointercancel', up);
+
+function draw() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#12141c'; ctx.fillRect(0, 0, W, H);
+  for (const b of balls) {
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 6.2832);
+    const g = ctx.createRadialGradient(b.x - b.r * .35, b.y - b.r * .35, b.r * .1, b.x, b.y, b.r);
+    g.addColorStop(0, 'hsl(' + b.hue + ',' + b.sat + '%,' + Math.min(85, b.lit + 22) + '%)');
+    g.addColorStop(1, 'hsl(' + b.hue + ',' + b.sat + '%,' + (b.lit - 14) + '%)');
+    ctx.fillStyle = g; ctx.fill();
+    ctx.beginPath();
+    ctx.arc(b.x + Math.cos(b.a) * b.r * .6, b.y + Math.sin(b.a) * b.r * .6, b.r * .14, 0, 6.2832);
+    ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fill();
+  }
+  countEl.textContent = balls.length;
+}
+
+let last = performance.now(), acc = 0;
+const DT = 1 / 120;
+function frame(t) {
+  const el = Math.min(0.05, (t - last) / 1000); last = t;
+  if (pointer) {
+    spawnAcc += el * 45;
+    while (spawnAcc >= 1) {
+      spawnAcc--;
+      addBall(pointer.x + (Math.random() - .5) * 20, pointer.y + (Math.random() - .5) * 20,
+        (Math.random() - .5) * 60, (Math.random() - .5) * 60);
+    }
+  }
+  acc += el;
+  while (acc >= DT) { step(DT); acc -= DT; }
+  draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

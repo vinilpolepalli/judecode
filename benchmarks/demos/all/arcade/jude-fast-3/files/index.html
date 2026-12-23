@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Space Invaders</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+canvas{display:block;width:100vw;height:100vh;image-rendering:pixelated}
+</style></head><body><canvas id="c"></canvas>
+<script>
+(function(){
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const W=320,H=240; // low-res logical size, scaled up for chunky pixels
+let VW,VH,scale,ox,oy;
+function resize(){
+  // fill whole window: canvas buffer matches the window at chunky pixel scale
+  scale=Math.max(2,Math.round(Math.min(innerWidth/W,innerHeight/H)));
+  VW=Math.ceil(innerWidth/scale);VH=Math.ceil(innerHeight/scale);
+  cv.width=VW;cv.height=VH;
+  ox=Math.floor((VW-W)/2);oy=Math.floor((VH-H)/2);
+  makeStars();
+}
+const FONT={};
+const glyphs={
+A:"01110100011000110001111111000110001",B:"11110100011000111110100011000111110",C:"01111100001000010000100001000001111",D:"11110100011000110001100011000111110",E:"11111100001000011110100001000011111",F:"11111100001000011110100001000010000",G:"01111100001000010111100011000101110",H:"10001100011000111111100011000110001",I:"11111001000010000100001000010011111",J:"00111000100001000010000110001001110",K:"10001100101010011000101001001010001",L:"10000100001000010000100001000011111",M:"10001110111010110101100011000110001",N:"10001110011010110011100011000110001",O:"01110100011000110001100011000101110",P:"11110100011000111110100001000010000",Q:"01110100011000110001101011001001101",R:"11110100011000111110101001001010001",S:"01111100000100000110000010000111110",T:"11111001000010000100001000010000100",U:"10001100011000110001100011000101110",V:"10001100011000110001100010101000100",W:"10001100011000110101101011101110001",X:"10001010100010000100010101000110001",Y:"10001010100010000100001000010000100",Z:"11111000010001000100010001000011111",
+0:"01110100111010110101110010100101110",1:"00100011000010000100001000010001110",2:"01110100010000100010001000100011111",3:"11110000010000101110000010000111110",4:"00010001100101010010111110001000010",5:"11111100001111000001000010000111110",6:"00110010001000011110100011000101110",7:"11111000010001000100010000100001000",8:"01110100011000101110100011000101110",9:"01110100011000101111000010001001100",
+" ":"00000000000000000000000000000000000","-":"00000000000000011111000000000000000",":":"00000001000000000000000100000000000","!":"00100001000010000100001000000000100"};
+function text(s,x,y,col,sz){sz=sz||1;ctx.fillStyle=col;s=String(s).toUpperCase();
+  for(let i=0;i<s.length;i++){const g=glyphs[s[i]]||glyphs[" "];
+    for(let k=0;k<35;k++)if(g[k]==="1")ctx.fillRect(x+i*6*sz+(k%5)*sz,y+Math.floor(k/5)*sz,sz,sz);}}
+function textC(s,y,col,sz){sz=sz||1;text(s,Math.round(ox+W/2-s.length*6*sz/2+sz/2),y,col,sz)}
+
+const ALIEN=[
+["00100000100","00010001000","00111111100","01101110110","11111111111","10111111101","10100000101","00011011000"],
+["00100000100","10010001001","10111111101","11101110111","11111111111","01111111110","00100000100","01000000010"],
+["00011110000","01111111110","11111111111","11100100111","11111111111","00111011100","01100100110","11000000011"]];
+const SHIP=["0000010000","0000111000","0000111000","0111111110","1111111111","1111111111"];
+function spr(a,x,y,col){ctx.fillStyle=col;for(let r=0;r<a.length;r++)for(let c=0;c<a[r].length;c++)if(a[r][c]==="1")ctx.fillRect(x+c,y+r,1,1)}
+
+let stars=[];
+function makeStars(){stars=[];for(let i=0;i<90;i++)stars.push({x:Math.random()*VW,y:Math.random()*VH,s:.1+Math.random()*.5,c:Math.random()<.2?"#8cf":"#fff",b:Math.random()*6})}
+
+let state="title",keys={},score=0,hi=+(localStorage.getItem&&0)||0,lives=3,wave=1;
+let ship,bullets,ebullets,aliens,dir,parts,stepT,frame,cool,inv,msgT,shake;
+const ROWCOL=["#f44","#fa3","#fa3","#4f6","#4f6"];
+function startWave(){
+  aliens=[];for(let r=0;r<5;r++)for(let c=0;c<10;c++)aliens.push({x:30+c*20,y:34+r*15,r,alive:true});
+  dir=1;stepT=0;bullets=[];ebullets=[];
+  // drops start lower on later waves, capped
+  const off=Math.min(wave-1,5)*4;aliens.forEach(a=>a.y+=off);
+}
+function newGame(){score=0;lives=3;wave=1;parts=[];ship={x:W/2-5,y:H-22};frame=0;cool=0;inv=0;msgT=90;shake=0;startWave();state="play"}
+function boom(x,y,col,n){for(let i=0;i<(n||12);i++){const a=Math.random()*6.28,s=.3+Math.random()*1.4;parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:20+Math.random()*15,c:col})}}
+
+addEventListener("keydown",e=>{
+  if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"," "].includes(e.key)||e.code==="Space")e.preventDefault();
+  keys[e.code]=true;
+  if(e.code==="Enter"&&state!=="play")newGame();
+});
+addEventListener("keyup",e=>{keys[e.code]=false});
+addEventListener("blur",()=>{keys={}});
+
+function update(){
+  frame++;
+  for(const s of stars){s.y+=s.s;if(s.y>VH){s.y=0;s.x=Math.random()*VW}}
+  for(let i=parts?parts.length-1:-1;i>=0;i--){const p=parts[i];p.x+=p.vx;p.y+=p.vy;if(--p.l<=0)parts.splice(i,1)}
+  if(state!=="play")return;
+  if(shake>0)shake--;if(msgT>0)msgT--;
+  if(keys.ArrowLeft)ship.x-=2;if(keys.ArrowRight)ship.x+=2;
+  ship.x=Math.max(0,Math.min(W-10,ship.x));
+  if(cool>0)cool--;
+  if(keys.Space&&cool<=0&&bullets.length<3){bullets.push({x:ship.x+4.5,y:ship.y-3});cool=14}
+  if(inv>0)inv--;
+  for(let i=bullets.length-1;i>=0;i--){const b=bullets[i];b.y-=4;if(b.y<-4)bullets.splice(i,1)}
+  const alive=aliens.filter(a=>a.alive);
+  // march: step interval shrinks with fewer aliens and higher waves
+  const interval=Math.max(2,Math.floor((4+alive.length*0.7)/(1+(wave-1)*0.35)));
+  if(++stepT>=interval){stepT=0;
+    let minX=1e9,maxX=-1e9;for(const a of alive){minX=Math.min(minX,a.x);maxX=Math.max(maxX,a.x+11)}
+    if((dir>0&&maxX+3>W)||(dir<0&&minX-3<0)){dir=-dir;for(const a of alive)a.y+=6}
+    else for(const a of alive)a.x+=dir*3;
+  }
+  // alien fire
+  if(alive.length&&Math.random()<0.012+wave*0.004){
+    const cols={};for(const a of alive)if(!cols[a.x]||a.y>cols[a.x].y)cols[a.x]=a;
+    const l=Object.values(cols),a=l[Math.floor(Math.random()*l.length)];
+    if(ebullets.length<4+wave)ebullets.push({x:a.x+5,y:a.y+8})}
+  for(let i=ebullets.length-1;i>=0;i--){const b=ebullets[i];b.y+=1.4+wave*0.12;if(b.y>H)ebullets.splice(i,1)}
+  // bullet vs alien
+  for(let i=bullets.length-1;i>=0;i--){const b=bullets[i];
+    for(const a of alive){if(a.alive&&b.x>=a.x&&b.x<=a.x+11&&b.y>=a.y&&b.y<=a.y+8){
+      a.alive=false;bullets.splice(i,1);score+=(5-a.r)*10;if(score>hi)hi=score;boom(a.x+5,a.y+4,ROWCOL[a.r]);break}}}
+  // enemy bullet vs ship
+  if(inv<=0)for(let i=ebullets.length-1;i>=0;i--){const b=ebullets[i];
+    if(b.x>=ship.x&&b.x<=ship.x+10&&b.y>=ship.y&&b.y<=ship.y+6)hit(i)}
+  // aliens reach ship / bottom
+  for(const a of alive)if(a.alive&&a.y+8>=ship.y){lives=0;boom(ship.x+5,ship.y+3,"#0f8",40);end();return}
+  if(!aliens.some(a=>a.alive)){wave++;msgT=90;startWave()}
+}
+function hit(i){ebullets.splice(i,1);lives--;boom(ship.x+5,ship.y+3,"#0f8",30);shake=12;inv=90;
+  if(lives<=0)end()}
+function end(){state="over"}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle="#000010";ctx.fillRect(0,0,VW,VH);
+  for(const s of stars){ctx.fillStyle=(s.s>.4||((frame/20+s.b)|0)%3)?s.c:"#445";ctx.fillRect(s.x|0,s.y|0,1,1)}
+  ctx.save();
+  if(shake>0)ctx.translate((Math.random()*4-2)|0,(Math.random()*4-2)|0);
+  ctx.translate(ox,oy);ctx.translate(-ox,-oy);
+  // playfield border
+  ctx.fillStyle="#133";ctx.fillRect(ox,oy+H-10,W,1);
+  text("SCORE "+score,ox+4,oy+4,"#fff");
+  text("HI "+hi,ox+W/2-30,oy+4,"#fe4");
+  text("WAVE "+wave,ox+W-50,oy+4,"#4cf");
+  if(state!=="title"){
+    for(let i=0;i<lives;i++)spr(SHIP,ox+4+i*13,oy+H-8,"#0f8");
+    // translate for sprites
+    for(const a of aliens)if(a.alive){const f=ALIEN[a.r===0?2:a.r<3?1:0];
+      const fr=ALIEN[a.r===0?2:a.r<3?0:1];
+      spr(((stepCount())%2)?f:fr,ox+(a.x|0),oy+(a.y|0),ROWCOL[a.r])}
+    if(state==="play"&&(inv<=0||(frame>>2)&1))spr(SHIP,ox+(ship.x|0),oy+(ship.y|0),"#0f8");
+    ctx.fillStyle="#fff";for(const b of bullets)ctx.fillRect(ox+(b.x|0),oy+(b.y|0),1,4);
+    ctx.fillStyle="#f6f";for(const b of ebullets){const z=(frame>>2)&1;ctx.fillRect(ox+(b.x|0)-z,oy+(b.y|0),1+z*2,2);ctx.fillRect(ox+(b.x|0),oy+(b.y|0)+2,1,3)}
+  }
+  for(const p of parts){ctx.fillStyle=p.c;ctx.fillRect(ox+(p.x|0),oy+(p.y|0),p.l>10?2:1,p.l>10?2:1)}
+  ctx.restore();
+  if(state==="title"){
+    textC("SPACE INVADERS",oy+70,"#4f6",2);
+    textC("ARROWS MOVE   SPACE FIRE",oy+115,"#fff");
+    if((frame>>5)&1||true)if(((Date.now()/500)|0)%2)textC("PRESS ENTER TO START",oy+145,"#fe4",1);
+    spr(ALIEN[0],ox+W/2-5,oy+95,"#f44");
+  }else if(state==="over"){
+    textC("GAME OVER",oy+80,"#f44",3);
+    textC("SCORE "+score,oy+115,"#fff",2);
+    textC("HI "+hi,oy+137,"#fe4");
+    if(((Date.now()/500)|0)%2)textC("PRESS ENTER TO PLAY AGAIN",oy+160,"#4f6");
+  }else if(msgT>0)textC("WAVE "+wave,oy+H/2,"#4cf",2);
+}
+function stepCount(){return (frame/ Math.max(6,12))|0}
+function loop(){
+  if(state==="title"){frame++;for(const s of stars){s.y+=s.s;if(s.y>VH){s.y=0;s.x=Math.random()*VW}}}
+  else update();
+  draw();requestAnimationFrame(loop)}
+addEventListener("resize",resize);resize();parts=[];aliens=[];bullets=[];ebullets=[];ship={x:0,y:0};
+loop();
+})();
+</script></body></html>

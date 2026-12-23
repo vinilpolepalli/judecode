@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kaleidoscope</title>
+<style>
+  html,body{margin:0;height:100%;background:#05050a;overflow:hidden}
+  canvas{display:block;width:100vw;height:100vh;cursor:crosshair;touch-action:none}
+  #hud{position:fixed;top:12px;left:16px;font:14px/1.4 system-ui,sans-serif;color:#9ab;pointer-events:none;text-shadow:0 0 6px #000}
+  #hud b{font-size:28px;color:#fff}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">Slices <b id="n">12</b><br>↑/↓ slices · Z undo · C clear · S save</div>
+<script>
+(function(){
+  var cv=document.getElementById('c'),ctx=cv.getContext('2d');
+  var nEl=document.getElementById('n');
+  var slices=12,strokes=[],cur=null,hue=0,drawing=false,dpr=1,W=0,H=0;
+
+  function resize(){
+    dpr=window.devicePixelRatio||1;
+    W=window.innerWidth;H=window.innerHeight;
+    cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+    render();
+  }
+
+  // Draw one segment mirrored/rotated around the center.
+  function seg(g,a,b,color,cx,cy){
+    g.strokeStyle=color;
+    var step=Math.PI*2/slices;
+    for(var i=0;i<slices;i++){
+      for(var m=0;m<2;m++){
+        g.save();
+        g.translate(cx,cy);
+        g.rotate(step*i);
+        if(m)g.scale(1,-1);
+        g.beginPath();
+        g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);
+        g.stroke();
+        g.restore();
+      }
+    }
+  }
+
+  function setup(g){
+    g.lineCap='round';g.lineJoin='round';
+    g.lineWidth=3;g.shadowBlur=18;
+  }
+
+  function drawStroke(g,s,cx,cy){
+    var p=s.pts;
+    if(p.length===1){seg(g,p[0],{x:p[0].x+0.01,y:p[0].y},s.cols[0],cx,cy);return}
+    for(var i=1;i<p.length;i++){
+      g.shadowColor=s.cols[i];
+      seg(g,p[i-1],p[i],s.cols[i],cx,cy);
+    }
+  }
+
+  function render(){
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.fillStyle='#05050a';ctx.fillRect(0,0,W,H);
+    setup(ctx);
+    ctx.globalCompositeOperation='lighter';
+    for(var i=0;i<strokes.length;i++)drawStroke(ctx,strokes[i],W/2,H/2);
+    ctx.globalCompositeOperation='source-over';
+  }
+
+  function color(){return 'hsl('+(hue%360)+',100%,60%)'}
+
+  function pos(e){return {x:e.clientX-W/2,y:e.clientY-H/2}}
+
+  cv.addEventListener('pointerdown',function(e){
+    drawing=true;cv.setPointerCapture(e.pointerId);
+    var p=pos(e);
+    cur={pts:[p],cols:[color()]};
+    strokes.push(cur);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    setup(ctx);ctx.globalCompositeOperation='lighter';
+    ctx.shadowColor=cur.cols[0];
+    seg(ctx,p,{x:p.x+0.01,y:p.y},cur.cols[0],W/2,H/2);
+    ctx.globalCompositeOperation='source-over';
+  });
+  cv.addEventListener('pointermove',function(e){
+    if(!drawing)return;
+    var evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];
+    if(!evs.length)evs=[e];
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    setup(ctx);ctx.globalCompositeOperation='lighter';
+    evs.forEach(function(ev){
+      hue+=0.8;
+      var a=cur.pts[cur.pts.length-1],b=pos(ev),c=color();
+      cur.pts.push(b);cur.cols.push(c);
+      ctx.shadowColor=c;
+      seg(ctx,a,b,c,W/2,H/2);
+    });
+    ctx.globalCompositeOperation='source-over';
+  });
+  function end(){drawing=false;cur=null}
+  cv.addEventListener('pointerup',end);
+  cv.addEventListener('pointercancel',end);
+
+  function setSlices(n){
+    slices=Math.max(1,Math.min(64,n));
+    nEl.textContent=slices;
+    render();
+  }
+
+  window.addEventListener('keydown',function(e){
+    var k=e.key.toLowerCase();
+    if(e.key==='ArrowUp'){e.preventDefault();setSlices(slices+1)}
+    else if(e.key==='ArrowDown'){e.preventDefault();setSlices(slices-1)}
+    else if(e.ctrlKey||e.metaKey||e.altKey)return;
+    else if(k==='z'){strokes.pop();render()}
+    else if(k==='c'){strokes=[];render()}
+    else if(k==='s'){
+      var a=document.createElement('a');
+      a.download='kaleidoscope.png';
+      a.href=cv.toDataURL('image/png');
+      document.body.appendChild(a);a.click();a.remove();
+    }
+  });
+
+  window.addEventListener('resize',resize);
+  resize();
+})();
+</script>
+</body>
+</html>

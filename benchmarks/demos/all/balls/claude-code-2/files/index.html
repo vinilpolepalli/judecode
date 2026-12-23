@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ball Pit</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#12141c;}
+  canvas{display:block;width:100vw;height:100vh;cursor:crosshair;touch-action:none;}
+  #hud{position:fixed;top:10px;left:12px;color:#dfe6ff;font:600 15px/1.4 system-ui,sans-serif;
+       background:rgba(10,12,20,.55);padding:6px 10px;border-radius:8px;pointer-events:none;user-select:none;}
+  #hud small{display:block;font-weight:400;opacity:.65;font-size:12px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><span id="count">Balls: 0</span>
+<small>Click / drag: balls · Arrows: gravity · Space: kick · C: clear</small></div>
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const countEl = document.getElementById('count');
+  let W = 0, H = 0, dpr = 1;
+
+  function resize() {
+    dpr = window.devicePixelRatio || 1;
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (const b of balls) { // keep balls inside after shrinking
+      b.x = Math.min(Math.max(b.x, b.r), W - b.r);
+      b.y = Math.min(Math.max(b.y, b.r), H - b.r);
+    }
+  }
+
+  const MAX_BALLS = 1500;
+  const balls = [];
+  const G = 1500;                 // gravity strength px/s^2
+  let gx = 0, gy = 1;             // gravity direction
+  const REST = 0.55;              // bounciness
+  const WALL_REST = 0.5;
+  const FRICTION = 0.25;          // tangential friction on contact
+  const rand = (a, b) => a + Math.random() * (b - a);
+
+  function addBall(x, y, vx = 0, vy = 0) {
+    if (balls.length >= MAX_BALLS) balls.shift();
+    const r = rand(8, 34);
+    const hue = Math.floor(rand(0, 360));
+    balls.push({
+      x: Math.min(Math.max(x, r), W - r), y: Math.min(Math.max(y, r), H - r),
+      vx, vy, r, m: r * r, a: rand(0, Math.PI * 2), w: 0,
+      color: `hsl(${hue} 80% 58%)`, dark: `hsl(${hue} 80% 36%)`, light: `hsl(${hue} 90% 80%)`
+    });
+  }
+
+  // ---- input ----
+  let down = false, px = 0, py = 0, spawnAcc = 0;
+  canvas.addEventListener('pointerdown', e => {
+    down = true; px = e.clientX; py = e.clientY; spawnAcc = 0;
+    canvas.setPointerCapture(e.pointerId);
+    addBall(px, py, rand(-40, 40), rand(-40, 40));
+  });
+  canvas.addEventListener('pointermove', e => { px = e.clientX; py = e.clientY; });
+  const up = () => { down = false; };
+  canvas.addEventListener('pointerup', up);
+  canvas.addEventListener('pointercancel', up);
+
+  window.addEventListener('keydown', e => {
+    switch (e.key) {
+      case 'ArrowDown':  gx = 0; gy = 1;  break;
+      case 'ArrowUp':    gx = 0; gy = -1; break;
+      case 'ArrowLeft':  gx = -1; gy = 0; break;
+      case 'ArrowRight': gx = 1; gy = 0;  break;
+      case ' ':
+        for (const b of balls) {
+          const ang = rand(0, Math.PI * 2), s = rand(500, 1400);
+          b.vx += Math.cos(ang) * s; b.vy += Math.sin(ang) * s;
+          b.w += rand(-15, 15);
+        }
+        break;
+      case 'c': case 'C': balls.length = 0; break;
+      default: return;
+    }
+    e.preventDefault();
+  });
+
+  // ---- physics ----
+  const CELL = 70;
+  function step(dt) {
+    for (const b of balls) {
+      b.vx += gx * G * dt; b.vy += gy * G * dt;
+      b.vx *= 0.9995; b.vy *= 0.9995;
+      b.x += b.vx * dt; b.y += b.vy * dt;
+      b.a += b.w * dt;
+    }
+
+    // walls
+    for (const b of balls) {
+      if (b.x < b.r)     { const v = -b.vx; b.x = b.r;     if (b.vx < 0) b.vx = -b.vx * WALL_REST; wallFric(b, -1, 0, v, dt); }
+      if (b.x > W - b.r) { const v = b.vx;  b.x = W - b.r; if (b.vx > 0) b.vx = -b.vx * WALL_REST; wallFric(b, 1, 0, v, dt); }
+      if (b.y < b.r)     { const v = -b.vy; b.y = b.r;     if (b.vy < 0) b.vy = -b.vy * WALL_REST; wallFric(b, 0, -1, v, dt); }
+      if (b.y > H - b.r) { const v = b.vy;  b.y = H - b.r; if (b.vy > 0) b.vy = -b.vy * WALL_REST; wallFric(b, 0, 1, v, dt); }
+    }
+
+    // spatial hash broad phase
+    const grid = new Map();
+    const cols = Math.ceil(W / CELL) + 2;
+    for (let i = 0; i < balls.length; i++) {
+      const b = balls[i];
+      const k = (Math.floor(b.y / CELL) + 1) * cols + Math.floor(b.x / CELL) + 1;
+      let c = grid.get(k); if (!c) grid.set(k, c = []);
+      c.push(i);
+    }
+    for (let i = 0; i < balls.length; i++) {
+      const a = balls[i];
+      const cx = Math.floor(a.x / CELL), cy = Math.floor(a.y / CELL);
+      const span = Math.ceil((a.r + 34) / CELL);
+      for (let yy = cy - span; yy <= cy + span; yy++) {
+        for (let xx = cx - span; xx <= cx + span; xx++) {
+          const c = grid.get((yy + 1) * cols + xx + 1);
+          if (!c) continue;
+          for (const j of c) if (j > i) collide(a, balls[j]);
+        }
+      }
+    }
+  }
+
+  // Coulomb friction at a wall contact (n = outward normal toward wall); makes balls roll
+  function wallFric(b, nx, ny, vn, dt) {
+    const tx = -ny, ty = nx;
+    const s = b.vx * tx + b.vy * ty + b.w * b.r;       // contact-point slip speed
+    const jn = b.m * (1 + WALL_REST) * Math.max(vn, G * dt);
+    let jt = -s * b.m / 3;                              // solid disc: 1/m + r^2/I = 3/m
+    const mx = FRICTION * jn;
+    jt = Math.max(-mx, Math.min(mx, jt));
+    b.vx += jt * tx / b.m; b.vy += jt * ty / b.m;
+    b.w += jt * b.r / (0.5 * b.m * b.r * b.r);
+  }
+
+  function collide(a, b) {
+    let dx = b.x - a.x, dy = b.y - a.y;
+    const rs = a.r + b.r;
+    const d2 = dx * dx + dy * dy;
+    if (d2 >= rs * rs) return;
+    let d = Math.sqrt(d2);
+    if (d < 1e-6) { dx = rand(-1, 1); dy = rand(-1, 1); d = Math.hypot(dx, dy) || 1; }
+    const nx = dx / d, ny = dy / d;
+    const overlap = rs - d;
+    const im1 = 1 / a.m, im2 = 1 / b.m, ims = im1 + im2;
+
+    // positional correction (mass weighted)
+    const corr = overlap * 0.8 / ims;
+    a.x -= nx * corr * im1; a.y -= ny * corr * im1;
+    b.x += nx * corr * im2; b.y += ny * corr * im2;
+
+    // relative velocity
+    const rvx = b.vx - a.vx, rvy = b.vy - a.vy;
+    const vn = rvx * nx + rvy * ny;
+    if (vn > 0) return;
+    const e = -vn > 120 ? REST : 0; // no micro-bounce -> balls settle
+    const jn = -(1 + e) * vn / ims;
+    a.vx -= jn * nx * im1; a.vy -= jn * ny * im1;
+    b.vx += jn * nx * im2; b.vy += jn * ny * im2;
+
+    // friction (includes spin at contact points) -> rolling
+    const tx = -ny, ty = nx;
+    const vt = rvx * tx + rvy * ty - (a.w * a.r + b.w * b.r);
+    const I1 = 0.5 * a.m * a.r * a.r, I2 = 0.5 * b.m * b.r * b.r;
+    const denom = ims + a.r * a.r / I1 + b.r * b.r / I2;
+    let jt = -vt / denom;
+    const maxF = FRICTION * jn;
+    jt = Math.max(-maxF, Math.min(maxF, jt));
+    a.vx -= jt * tx * im1; a.vy -= jt * ty * im1;
+    b.vx += jt * tx * im2; b.vy += jt * ty * im2;
+    a.w -= jt * a.r / I1; b.w -= jt * b.r / I2;
+  }
+
+  // ---- render ----
+  function draw() {
+    ctx.fillStyle = '#12141c';
+    ctx.fillRect(0, 0, W, H);
+    for (const b of balls) {
+      const g = ctx.createRadialGradient(b.x - b.r * .35, b.y - b.r * .35, b.r * .1, b.x, b.y, b.r);
+      g.addColorStop(0, b.light); g.addColorStop(.45, b.color); g.addColorStop(1, b.dark);
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+      // rotation marker so rolling is visible
+      ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = Math.max(1.5, b.r * .09);
+      ctx.beginPath();
+      ctx.moveTo(b.x + Math.cos(b.a) * b.r * .35, b.y + Math.sin(b.a) * b.r * .35);
+      ctx.lineTo(b.x + Math.cos(b.a) * b.r * .8, b.y + Math.sin(b.a) * b.r * .8);
+      ctx.stroke();
+    }
+    countEl.textContent = 'Balls: ' + balls.length;
+  }
+
+  // ---- loop (fixed substeps) ----
+  let last = performance.now(), acc = 0;
+  const SUB = 1 / 240;
+  function frame(now) {
+    let dt = Math.min((now - last) / 1000, 0.05);
+    last = now;
+    if (down) { // stream while held
+      spawnAcc += dt;
+      while (spawnAcc > 0.045) {
+        spawnAcc -= 0.045;
+        addBall(px + rand(-6, 6), py + rand(-6, 6), rand(-60, 60), rand(-60, 60));
+      }
+    }
+    acc += dt;
+    while (acc >= SUB) { step(SUB); acc -= SUB; }
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  window.addEventListener('resize', resize);
+  resize();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

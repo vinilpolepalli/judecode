@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crumb &amp; Ember Bakery</title>
+<style>
+:root{--cream:#fff7ea;--crust:#b8692b;--dark:#4a2c17;--gold:#e9b44c;--rose:#f4d9c0}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:64px}
+body{margin:0;font-family:Georgia,"Times New Roman",serif;background:var(--cream);color:var(--dark);line-height:1.6}
+h1,h2,h3{font-weight:normal;margin:0}
+nav{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;justify-content:space-between;align-items:center;padding:.8rem 1.2rem;background:rgba(255,247,234,.93);backdrop-filter:blur(6px);box-shadow:0 1px 8px rgba(0,0,0,.08)}
+nav strong{font-size:1.2rem;color:var(--crust)}
+nav div{display:flex;gap:1rem;flex-wrap:wrap;justify-content:flex-end}
+nav a{color:var(--dark);text-decoration:none;font-size:.95rem}
+nav a:hover{color:var(--crust)}
+.hero{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:6rem 1.2rem 3rem;background:linear-gradient(#ffe9c7,var(--cream))}
+.hero h1{font-size:clamp(2.4rem,9vw,5rem);color:var(--dark)}
+.hero p{font-size:1.2rem;max-width:30rem;margin:.5rem auto 1.5rem}
+.hero svg{width:min(380px,85vw);height:auto}
+.steam{fill:none;stroke:#c9b8a4;stroke-width:6;stroke-linecap:round;opacity:0;animation:rise 3s ease-in infinite}
+.s2{animation-delay:1s}.s3{animation-delay:2s}
+@keyframes rise{0%{opacity:0;transform:translateY(25px)}30%{opacity:.8}100%{opacity:0;transform:translateY(-30px)}}
+.btn{display:inline-block;background:var(--crust);color:#fff;padding:.8rem 1.6rem;border-radius:2rem;text-decoration:none;border:0;font:inherit;cursor:pointer}
+.btn:hover{background:var(--dark)}
+section{padding:4.5rem 1.2rem;max-width:960px;margin:auto}
+h2{font-size:2.2rem;text-align:center;margin-bottom:2rem;color:var(--crust)}
+.menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem}
+.item{background:#fff;border-radius:14px;padding:1.1rem 1.3rem;box-shadow:0 2px 10px rgba(74,44,23,.08);display:flex;justify-content:space-between;gap:1rem}
+.item small{display:block;opacity:.75}
+.price{color:var(--crust);font-weight:bold;white-space:nowrap}
+.story{text-align:center;max-width:680px;font-size:1.1rem}
+.hours-wrap{background:var(--rose);max-width:none}
+.hours-wrap>div{max-width:520px;margin:auto}
+table{width:100%;border-collapse:collapse}
+td{padding:.5rem 0;border-bottom:1px dashed rgba(74,44,23,.3)}
+td:last-child{text-align:right}
+tr.today{font-weight:bold;color:var(--crust)}
+#status{text-align:center;margin-top:1.2rem;padding:.8rem;border-radius:10px;font-weight:bold}
+#status.open{background:#d9f2d0;color:#245a1a}
+#status.closed{background:#f7d4d0;color:#7a231b}
+form{display:grid;gap:1rem;max-width:520px;margin:auto}
+label{display:grid;gap:.3rem}
+input,textarea{font:inherit;padding:.7rem;border:1px solid #d9bd9c;border-radius:8px;background:#fff;width:100%}
+input:focus,textarea:focus{outline:2px solid var(--gold)}
+#thanks{display:none;text-align:center;font-size:1.3rem;background:#fff;padding:2rem;border-radius:14px;max-width:520px;margin:auto}
+footer{text-align:center;padding:2rem;background:var(--dark);color:var(--cream)}
+.fade{opacity:0;transform:translateY(30px);transition:opacity .8s,transform .8s}
+.fade.show{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.fade{opacity:1;transform:none;transition:none}.steam{animation:none;opacity:.6}}
+@media(max-width:520px){nav{flex-direction:column;gap:.3rem}nav div{justify-content:center;gap:.8rem}.hero{padding-top:8rem}section{padding:3.5rem 1rem}html{scroll-padding-top:90px}}
+</style>
+</head>
+<body>
+<nav><strong>Crumb &amp; Ember</strong><div><a href="#menu">Menu</a><a href="#story">Our Story</a><a href="#hours">Hours</a><a href="#order">Order a Cake</a></div></nav>
+
+<header class="hero">
+<h1>Crumb &amp; Ember</h1>
+<p>Neighborhood bakery. Stone-baked bread, pulled warm from the oven every morning.</p>
+<svg viewBox="0 0 300 220" role="img" aria-label="Drawing of a fresh loaf of bread with steam rising">
+<path class="steam" d="M105 85c-15-15 15-25 0-40s15-25 0-35"/>
+<path class="steam s2" d="M150 80c-15-15 15-25 0-40s15-25 0-35"/>
+<path class="steam s3" d="M195 85c-15-15 15-25 0-40s15-25 0-35"/>
+<ellipse cx="150" cy="200" rx="115" ry="12" fill="#000" opacity=".1"/>
+<path d="M30 160c-10-50 25-75 120-75s130 25 120 75c0 25-20 38-45 38H75c-25 0-45-13-45-38z" fill="#c9792f" stroke="#7a4217" stroke-width="5"/>
+<path d="M50 130c20-30 60-38 100-38s85 8 100 38c-30-12-60-16-100-16s-70 4-100 16z" fill="#e2a050" opacity=".7"/>
+<g fill="none" stroke="#f4cf8c" stroke-width="7" stroke-linecap="round"><path d="M85 115l25 42"/><path d="M130 108l25 48"/><path d="M178 110l25 46"/><path d="M220 120l20 36"/></g>
+<g fill="#7a4217" opacity=".5"><circle cx="70" cy="170" r="2.5"/><circle cx="120" cy="180" r="2.5"/><circle cx="190" cy="178" r="2.5"/><circle cx="235" cy="168" r="2.5"/></g>
+</svg>
+<a class="btn" href="#order" style="margin-top:1.5rem">Order a cake</a>
+</header>
+
+<section id="menu">
+<h2 class="fade">Today's Menu</h2>
+<div class="menu">
+<div class="item fade"><div>Country Sourdough<small>Slow-fermented, crackly crust</small></div><span class="price">$7.50</span></div>
+<div class="item fade"><div>Butter Croissant<small>Flaky, golden, 27 layers</small></div><span class="price">$3.75</span></div>
+<div class="item fade"><div>Cinnamon Swirl<small>Brown sugar and cream cheese glaze</small></div><span class="price">$4.25</span></div>
+<div class="item fade"><div>Seeded Baguette<small>Baked fresh every hour</small></div><span class="price">$4.00</span></div>
+<div class="item fade"><div>Blueberry Muffin<small>Wild berries, crumbly top</small></div><span class="price">$3.50</span></div>
+<div class="item fade"><div>Chocolate Chip Cookie<small>Sea salt, still gooey</small></div><span class="price">$2.50</span></div>
+<div class="item fade"><div>Apple Hand Pie<small>Spiced apples, flaky pastry</small></div><span class="price">$4.75</span></div>
+<div class="item fade"><div>Whole Lemon Cake<small>Serves 8, with lemon curd</small></div><span class="price">$28.00</span></div>
+</div>
+</section>
+
+<section id="story" class="story">
+<h2 class="fade">Our Story</h2>
+<p class="fade">Crumb &amp; Ember began in 2012 with one secondhand oven and a jar of sourdough starter named Gus. Every morning before sunrise we shape loaves by hand, using local flour and plenty of patience.</p>
+<p class="fade">We're a small shop on a friendly street, and we love knowing our neighbors by name — and by their favorite pastry.</p>
+</section>
+
+<section id="hours" class="hours-wrap">
+<div>
+<h2 class="fade">Opening Hours</h2>
+<table class="fade" id="hoursTable">
+<tr><td>Monday</td><td>Closed</td></tr>
+<tr><td>Tuesday – Friday</td><td>7:00 – 18:00</td></tr>
+<tr><td>Saturday</td><td>7:00 – 16:00</td></tr>
+<tr><td>Sunday</td><td>8:00 – 14:00</td></tr>
+</table>
+<div id="status" class="fade"></div>
+</div>
+</section>
+
+<section id="order">
+<h2 class="fade">Order a Cake</h2>
+<form id="cakeForm" class="fade">
+<label>Your name<input name="name" required autocomplete="name"></label>
+<label>Date needed<input type="date" name="date" id="date" required></label>
+<label>Message<textarea name="message" rows="4" placeholder="Flavor, size, or writing on the cake" required></textarea></label>
+<button class="btn" type="submit">Send order</button>
+</form>
+<div id="thanks" role="status"></div>
+</section>
+
+<footer>© Crumb &amp; Ember Bakery · 12 Maple Lane · Baked with love</footer>
+
+<script>
+(function(){
+var els=document.querySelectorAll('.fade');
+if('IntersectionObserver' in window){
+var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('show');io.unobserve(e.target)}})},{threshold:.15});
+els.forEach(function(el){io.observe(el)});
+}else els.forEach(function(el){el.classList.add('show')});
+
+// hours: index = getDay() (0 Sunday)
+var H={0:[8,14],1:null,2:[7,18],3:[7,18],4:[7,18],5:[7,18],6:[7,16]};
+var names=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+function fmt(h){return (h<10?'0':'')+h+':00'}
+function update(){
+var n=new Date(),d=n.getDay(),t=n.getHours()+n.getMinutes()/60,h=H[d],s=document.getElementById('status'),m;
+if(h&&t>=h[0]&&t<h[1]){s.className='fade show open';m="We're open right now! Open until "+fmt(h[1])+" today."}
+else{
+s.className='fade show closed';
+var k,day=d,start=null;
+if(h&&t<h[0]){m="We're closed right now. We open today at "+fmt(h[0])+".";}
+else{for(k=1;k<=7;k++){var nd=(d+k)%7;if(H[nd]){m="We're closed right now. We open "+(k===1?"tomorrow":names[nd])+" at "+fmt(H[nd][0])+".";break}}}
+}
+s.textContent=m;
+}
+update();setInterval(update,60000);
+
+var dt=document.getElementById('date');
+var n=new Date();dt.min=n.getFullYear()+'-'+('0'+(n.getMonth()+1)).slice(-2)+'-'+('0'+n.getDate()).slice(-2);
+
+document.getElementById('cakeForm').addEventListener('submit',function(e){
+e.preventDefault();
+var f=e.target,t=document.getElementById('thanks');
+t.textContent='Thank you, '+f.name.value+'! We got your cake order for '+f.date.value+' and will be in touch soon. 🎂';
+f.style.display='none';t.style.display='block';
+});
+})();
+</script>
+</body>
+</html>

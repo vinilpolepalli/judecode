@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kaleidoscope</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+  body { background: #090911; color: #e7e3f5; font: 13px system-ui, sans-serif; }
+  canvas { display: block; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
+  header, footer { position: fixed; pointer-events: none; }
+  header {
+    top: 24px; left: 24px; right: 24px; display: flex;
+    justify-content: space-between; align-items: center; gap: 12px;
+  }
+  h1, p { margin: 0; }
+  h1 { font-size: 15px; font-weight: 600; letter-spacing: .13em; text-transform: uppercase; }
+  #slices, footer {
+    background: #13121de8; border: 1px solid #302b42; border-radius: 10px;
+    padding: 9px 12px; color: #bdb6d0;
+  }
+  #slices { white-space: nowrap; }
+  #count { color: #e7d7ff; font-variant-numeric: tabular-nums; }
+  footer {
+    bottom: 24px; left: 50%; transform: translateX(-50%);
+    display: flex; justify-content: center; gap: 8px 18px; flex-wrap: wrap;
+    width: max-content; max-width: calc(100% - 32px);
+  }
+  footer span { white-space: nowrap; }
+  kbd { color: #dfc5ff; font: inherit; margin-right: 4px; }
+  #hint {
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    color: #a49bb9; pointer-events: none; white-space: nowrap;
+  }
+  @media (max-width: 480px) {
+    header { top: 16px; left: 16px; right: 16px; }
+    footer { bottom: 16px; }
+  }
+</style>
+</head>
+<body>
+<canvas aria-label="Kaleidoscope drawing canvas"></canvas>
+<header>
+  <h1>Kaleidoscope</h1>
+  <p id="slices" aria-live="polite"><strong id="count">8</strong> slices</p>
+</header>
+<p id="hint">Draw anywhere to begin</p>
+<footer aria-label="Keyboard shortcuts">
+  <span><kbd>↑ ↓</kbd> Slices</span>
+  <span><kbd>Z</kbd> Undo</span>
+  <span><kbd>C</kbd> Clear</span>
+  <span><kbd>S</kbd> Save PNG</span>
+</footer>
+<script>
+  const canvas = document.querySelector('canvas');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const count = document.querySelector('#count');
+  const hint = document.querySelector('#hint');
+  const strokes = [];
+  let slices = 8;
+  let active = null;
+  let hue = 275;
+  let width, height, scale, backdrop;
+
+  function resize() {
+    width = canvas.clientWidth;
+    height = canvas.clientHeight;
+    scale = window.devicePixelRatio || 1;
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    backdrop = ctx.createRadialGradient(width / 2, height / 2, 0,
+      width / 2, height / 2, Math.max(1, Math.hypot(width, height) / 2));
+    backdrop.addColorStop(0, '#171128');
+    backdrop.addColorStop(1, '#08080f');
+    redraw();
+  }
+
+  function redraw() {
+    ctx.fillStyle = backdrop;
+    ctx.fillRect(0, 0, canvas.width / scale, canvas.height / scale);
+    for (const stroke of strokes) {
+      stroke.points.forEach((point, i) => {
+        const previous = i ? stroke.points[i - 1] : { x: point.x - 0.01, y: point.y };
+        paint(previous, point, stroke.axes);
+      });
+    }
+    hint.hidden = strokes.length > 0;
+  }
+
+  function paint(from, to, axes) {
+    ctx.beginPath();
+    for (const [cos, sin] of axes) {
+      for (const mirror of [1, -1]) {
+        const x = width / 2 + from.x * cos - mirror * from.y * sin;
+        const y = height / 2 + from.x * sin + mirror * from.y * cos;
+        ctx.moveTo(x, y);
+        ctx.lineTo(width / 2 + to.x * cos - mirror * to.y * sin,
+          height / 2 + to.x * sin + mirror * to.y * cos);
+      }
+    }
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = `hsl(${to.hue} 100% 59% / 0.15)`;
+    ctx.lineWidth = 10;
+    ctx.stroke();
+    ctx.strokeStyle = `hsl(${to.hue} 100% 66% / 0.34)`;
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    ctx.strokeStyle = `hsl(${to.hue} 100% 81%)`;
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+  }
+
+  function addPoint(event) {
+    const points = active.stroke.points;
+    const last = points[points.length - 1];
+    const x = event.clientX - width / 2;
+    const y = event.clientY - height / 2;
+    if (!last) {
+      hue = (hue + 11) % 360;
+      const point = { x, y, hue };
+      points.push(point);
+      paint({ x: x - 0.01, y }, point, active.stroke.axes);
+      return;
+    }
+    const distance = Math.hypot(x - last.x, y - last.y);
+    const steps = Math.ceil(distance / 5);
+    let previous = last;
+    for (let i = 1; i <= steps; i++) {
+      hue = (hue + 0.23 * distance / steps) % 360;
+      const point = { x: last.x + (x - last.x) * i / steps,
+        y: last.y + (y - last.y) * i / steps, hue };
+      points.push(point);
+      paint(previous, point, active.stroke.axes);
+      previous = point;
+    }
+  }
+
+  canvas.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || active) return;
+    const axes = Array.from({ length: slices / 2 }, (_, i) => {
+      const angle = i * 4 * Math.PI / slices;
+      return [Math.cos(angle), Math.sin(angle)];
+    });
+    const stroke = { axes, points: [] };
+    strokes.push(stroke);
+    active = { id: event.pointerId, stroke };
+    canvas.setPointerCapture(event.pointerId);
+    hint.hidden = true;
+    addPoint(event);
+  });
+
+  canvas.addEventListener('pointermove', event => {
+    if (active?.id !== event.pointerId) return;
+    const samples = event.getCoalescedEvents?.();
+    for (const sample of samples?.length ? samples : [event]) addPoint(sample);
+  });
+
+  canvas.addEventListener('pointerup', event => {
+    if (active?.id !== event.pointerId) return;
+    addPoint(event);
+    active = null;
+  });
+
+  for (const name of ['pointercancel', 'lostpointercapture']) {
+    canvas.addEventListener(name, event => {
+      if (active?.id === event.pointerId) active = null;
+    });
+  }
+
+  window.addEventListener('keydown', event => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    switch (event.key.toLowerCase()) {
+      case 'arrowup':
+      case 'arrowdown':
+        event.preventDefault();
+        slices = Math.min(48, Math.max(2, slices + (event.key === 'ArrowUp' ? 2 : -2)));
+        count.textContent = slices;
+        break;
+      case 'z':
+      case 'c':
+        if (event.repeat) return;
+        active = null;
+        if (event.key.toLowerCase() === 'z') strokes.pop();
+        else strokes.length = 0;
+        redraw();
+        break;
+      case 's':
+        if (event.repeat) return;
+        canvas.toBlob(blob => {
+          if (!blob) return;
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = 'kaleidoscope.png';
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }, 'image/png');
+        break;
+    }
+  });
+
+  window.addEventListener('resize', resize);
+  resize();
+</script>
+</body>
+</html>

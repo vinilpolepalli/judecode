@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solar System</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: grab; touch-action: none; }
+  canvas.dragging { cursor: grabbing; }
+  #hud {
+    position: fixed; left: 14px; bottom: 12px; color: rgba(255,255,255,.6);
+    font: 12px/1.5 system-ui, sans-serif; pointer-events: none; user-select: none;
+    text-shadow: 0 0 4px #000;
+  }
+  #hud b { color: rgba(255,255,255,.9); font-weight: 600; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  Drag: look around &nbsp;·&nbsp; Scroll: zoom &nbsp;·&nbsp; <b>L</b>: names <span id="sl">on</span> &nbsp;·&nbsp; <b>Space</b>: <span id="sp">pause</span>
+</div>
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const slEl = document.getElementById('sl');
+  const spEl = document.getElementById('sp');
+  let W = 0, H = 0, F = 1;
+
+  function resize() {
+    const dpr = window.devicePixelRatio || 1;
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    F = 0.95 * Math.min(W, H);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // ---------- data ----------
+  const SUN_R = 6;
+  // r: display radius, a: orbit radius, w: angular speed (rad/s), col: base colour
+  const planets = [
+    { name: 'Mercury', r: 0.9, a: 12,  w: 0.40, col: [165,155,145], ph: 0.5 },
+    { name: 'Venus',   r: 1.7, a: 18,  w: 0.29, col: [228,192,122], ph: 2.1 },
+    { name: 'Earth',   r: 1.8, a: 25,  w: 0.25, col: [60,115,205],  ph: 4.0 },
+    { name: 'Mars',    r: 1.2, a: 33,  w: 0.20, col: [205,92,55],   ph: 1.0 },
+    { name: 'Jupiter', r: 4.6, a: 52,  w: 0.108, col: [208,168,126], ph: 3.3 },
+    { name: 'Saturn',  r: 3.9, a: 74,  w: 0.080, col: [230,210,156], ph: 5.6, rings: true },
+    { name: 'Uranus',  r: 2.6, a: 94,  w: 0.055, col: [140,216,226], ph: 2.7 },
+    { name: 'Neptune', r: 2.5, a: 112, w: 0.043, col: [62,92,224],   ph: 0.2 },
+  ];
+  planets.forEach(p => { p.angle = p.ph; p.pos = [0, 0, 0]; });
+
+  // ---------- stars ----------
+  const STAR_N = 3000;
+  const stars = [];
+  const starCols = ['#ffffff', '#cfe0ff', '#fff2d0', '#ffd9c0'];
+  for (let i = 0; i < STAR_N; i++) {
+    const u = Math.random() * 2 - 1, t = Math.random() * Math.PI * 2;
+    const s = Math.sqrt(1 - u * u);
+    stars.push({
+      d: [s * Math.cos(t), u, s * Math.sin(t)],
+      b: 0.25 + Math.random() * 0.75,
+      sz: Math.random() < 0.06 ? 2 : 1,
+      c: starCols[(Math.random() * starCols.length) | 0],
+      ph: Math.random() * 6.28, sp: 0.5 + Math.random() * 2,
+    });
+  }
+  stars.sort((a, b) => (a.c < b.c ? -1 : a.c > b.c ? 1 : 0));
+
+  // ---------- camera ----------
+  let yaw = 0.6, pitch = 0.45, dist = 270, distT = 270;
+  let right, up, fwd, cam;
+  function updateCam() {
+    const cp = Math.cos(pitch), sp = Math.sin(pitch), cy = Math.cos(yaw), sy = Math.sin(yaw);
+    cam = [dist * cp * sy, dist * sp, dist * cp * cy];
+    fwd = [-cp * sy, -sp, -cp * cy];
+    right = [cy, 0, -sy];
+    up = [-sp * sy, cp, -sp * cy];
+  }
+  const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+  // world -> camera space [x right, y up, z forward]
+  function toCam(P) {
+    const d = [P[0]-cam[0], P[1]-cam[1], P[2]-cam[2]];
+    return [dot(d, right), dot(d, up), dot(d, fwd)];
+  }
+  const NEAR = 0.5;
+
+  // ---------- input ----------
+  const pointers = new Map();
+  let pinchD = 0, velY = 0, velP = 0;
+  canvas.addEventListener('pointerdown', e => {
+    canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    canvas.classList.add('dragging');
+    velY = velP = 0;
+    if (pointers.size === 2) pinchD = pinchDist();
+  });
+  function pinchDist() {
+    const [a, b] = [...pointers.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  }
+  canvas.addEventListener('pointermove', e => {
+    const p = pointers.get(e.pointerId);
+    if (!p) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    p.x = e.clientX; p.y = e.clientY;
+    if (pointers.size === 1) {
+      velY = -dx * 0.005; velP = dy * 0.005;
+      yaw += velY; pitch += velP;
+    } else if (pointers.size === 2) {
+      const d = pinchDist();
+      if (pinchD > 0 && d > 0) distT = clampDist(distT * pinchD / d);
+      pinchD = d;
+    }
+  });
+  const endPtr = e => {
+    pointers.delete(e.pointerId);
+    if (!pointers.size) canvas.classList.remove('dragging');
+  };
+  canvas.addEventListener('pointerup', endPtr);
+  canvas.addEventListener('pointercancel', endPtr);
+  const clampDist = d => Math.min(900, Math.max(14, d));
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    let dy = e.deltaY;
+    if (e.deltaMode === 1) dy *= 33;
+    distT = clampDist(distT * Math.exp(dy * 0.0012));
+  }, { passive: false });
+
+  let showLabels = true, paused = false;
+  window.addEventListener('keydown', e => {
+    if (e.repeat) return;
+    if (e.key === 'l' || e.key === 'L') {
+      showLabels = !showLabels; slEl.textContent = showLabels ? 'on' : 'off';
+    } else if (e.code === 'Space' || e.key === ' ') {
+      e.preventDefault();
+      paused = !paused; spEl.textContent = paused ? 'continue' : 'pause';
+    }
+  });
+
+  // ---------- helpers ----------
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const rgb = (c, k) => `rgb(${clamp(c[0]*k|0,0,255)},${clamp(c[1]*k|0,0,255)},${clamp(c[2]*k|0,0,255)})`;
+  const lighten = (c, t) => c.map(v => v + (255 - v) * t);
+
+  function drawSphere(sx, sy, r, base, L) {
+    // L: unit vector from planet to the sun in camera space
+    const lit = clamp(0.5 - 0.5 * L[2], 0, 1);
+    const k = 0.12 + 0.88 * lit;
+    const ox = L[0] * r * 0.55, oy = -L[1] * r * 0.55;
+    const g = ctx.createRadialGradient(sx + ox, sy + oy, 0, sx + ox, sy + oy, r * 1.75);
+    g.addColorStop(0, rgb(lighten(base, 0.35), k * 1.05));
+    g.addColorStop(0.4, rgb(base, k));
+    g.addColorStop(1, rgb(base, k * 0.12));
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill();
+  }
+
+  function project(c) { return [W / 2 + F * c[0] / c[2], H / 2 - F * c[1] / c[2]]; }
+
+  // Saturn rings: bands as [inner, outer, alpha, colour] in planet radii
+  const BANDS = [
+    [1.25, 1.52, 0.30, [170,150,120]],
+    [1.56, 1.95, 0.80, [220,200,160]],
+    [2.02, 2.35, 0.55, [190,172,136]],
+  ];
+  const TILT = 0.47; // radians
+  function ringHalf(p, pc, sunL, front) {
+    // ring basis in world space: tilt about the x axis
+    const ct = Math.cos(TILT), st = Math.sin(TILT);
+    const e1 = [1, 0, 0], e2 = [0, ct, st];
+    const c1 = [dot(e1, right), dot(e1, up), dot(e1, fwd)];
+    const c2 = [dot(e2, right), dot(e2, up), dot(e2, fwd)];
+    // camera-space depth offset of ring point at angle t: c1.z cos t + c2.z sin t
+    const phi = Math.atan2(c2[2], c1[2]);
+    const start = front ? phi + Math.PI / 2 : phi - Math.PI / 2;
+    const N = 48;
+    for (const [i0, i1, al, col] of BANDS) {
+      const pts = (rad) => {
+        const out = [];
+        for (let i = 0; i <= N; i++) {
+          const t = start + Math.PI * i / N;
+          const R = rad * p.r, ca = Math.cos(t), sa = Math.sin(t);
+          const z = pc[2] + (c1[2] * ca + c2[2] * sa) * R;
+          if (z < NEAR) return null;
+          out.push(project([pc[0] + (c1[0]*ca + c2[0]*sa) * R,
+                            pc[1] + (c1[1]*ca + c2[1]*sa) * R, z]));
+        }
+        return out;
+      };
+      const o = pts(i1), n = pts(i0);
+      if (!o || !n) continue;
+      ctx.beginPath();
+      ctx.moveTo(o[0][0], o[0][1]);
+      for (let i = 1; i <= N; i++) ctx.lineTo(o[i][0], o[i][1]);
+      for (let i = N; i >= 0; i--) ctx.lineTo(n[i][0], n[i][1]);
+      ctx.closePath();
+      const lit = clamp(0.5 - 0.5 * sunL[2], 0, 1);
+      ctx.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${al * (0.35 + 0.65 * Math.max(lit, 0.4))})`;
+      ctx.fill();
+    }
+  }
+
+  function drawSun(sx, sy, r) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    let g = ctx.createRadialGradient(sx, sy, r * 0.5, sx, sy, r * 14);
+    g.addColorStop(0, 'rgba(255,190,80,0.45)');
+    g.addColorStop(0.15, 'rgba(255,140,40,0.18)');
+    g.addColorStop(0.5, 'rgba(255,90,20,0.05)');
+    g.addColorStop(1, 'rgba(255,60,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(sx, sy, r * 14, 0, Math.PI * 2); ctx.fill();
+    g = ctx.createRadialGradient(sx, sy, r * 0.8, sx, sy, r * 3.2);
+    g.addColorStop(0, 'rgba(255,220,130,0.8)');
+    g.addColorStop(1, 'rgba(255,170,60,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(sx, sy, r * 3.2, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    g = ctx.createRadialGradient(sx, sy, 0, sx, sy, r);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.55, '#fff0b0');
+    g.addColorStop(1, '#ffb43c');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // ---------- main loop ----------
+  let last = performance.now(), T = 0;
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (!paused) {
+      T += dt;
+      for (const p of planets) p.angle += p.w * dt;
+    }
+    // camera smoothing and inertia
+    if (!pointers.size) {
+      yaw += velY; pitch += velP;
+      velY *= 0.93; velP *= 0.93;
+      if (Math.abs(velY) < 1e-5) velY = 0;
+      if (Math.abs(velP) < 1e-5) velP = 0;
+    }
+    pitch = clamp(pitch, -1.55, 1.55);
+    dist += (distT - dist) * Math.min(1, dt * 10);
+    updateCam();
+
+    ctx.fillStyle = '#02030a';
+    ctx.fillRect(0, 0, W, H);
+
+    // stars (direction-only projection so they stay infinitely far)
+    const tw = now / 1000;
+    let lastC = null;
+    for (const s of stars) {
+      const x = dot(s.d, right), y = dot(s.d, up), z = dot(s.d, fwd);
+      if (z < 0.05) continue;
+      const sx = W / 2 + F * x / z, sy = H / 2 - F * y / z;
+      if (sx < -2 || sx > W + 2 || sy < -2 || sy > H + 2) continue;
+      if (s.c !== lastC) { ctx.fillStyle = s.c; lastC = s.c; }
+      ctx.globalAlpha = clamp(s.b * (0.8 + 0.2 * Math.sin(tw * s.sp + s.ph)), 0, 1);
+      ctx.fillRect(sx, sy, s.sz, s.sz);
+    }
+    ctx.globalAlpha = 1;
+
+    // orbits
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(150,175,255,0.17)';
+    for (const p of planets) {
+      ctx.beginPath();
+      let pen = false;
+      for (let i = 0; i <= 160; i++) {
+        const t = i / 160 * Math.PI * 2;
+        const c = toCam([Math.cos(t) * p.a, 0, Math.sin(t) * p.a]);
+        if (c[2] < NEAR) { pen = false; continue; }
+        const q = project(c);
+        if (pen) ctx.lineTo(q[0], q[1]); else { ctx.moveTo(q[0], q[1]); pen = true; }
+      }
+      ctx.stroke();
+    }
+
+    // gather bodies
+    const sunC = toCam([0, 0, 0]);
+    const bodies = [{ sun: true, c: sunC }];
+    for (const p of planets) {
+      p.pos = [Math.cos(p.angle) * p.a, 0, Math.sin(p.angle) * p.a];
+      bodies.push({ p, c: toCam(p.pos) });
+    }
+    bodies.sort((a, b) => b.c[2] - a.c[2]);
+
+    const labels = [];
+    for (const b of bodies) {
+      const c = b.c;
+      if (c[2] < NEAR) continue;
+      const [sx, sy] = project(c);
+      if (b.sun) {
+        const r = Math.max(2, F * SUN_R / c[2]);
+        drawSun(sx, sy, r);
+        labels.push({ n: 'Sun', sx, sy, r });
+        continue;
+      }
+      const p = b.p;
+      const r = Math.max(1.4, F * p.r / c[2]);
+      let L = [sunC[0] - c[0], sunC[1] - c[1], sunC[2] - c[2]];
+      const m = Math.hypot(L[0], L[1], L[2]) || 1;
+      L = [L[0] / m, L[1] / m, L[2] / m];
+      if (p.rings) ringHalf(p, c, L, false);
+      drawSphere(sx, sy, r, p.col, L);
+      if (p.rings) ringHalf(p, c, L, true);
+      let lr = r;
+      if (p.rings) lr = r * 2.35;
+      labels.push({ n: p.name, sx, sy, r: lr });
+    }
+
+    if (showLabels) {
+      ctx.font = '13px system-ui, -apple-system, "Segoe UI", sans-serif';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = 'rgba(0,0,0,0.9)';
+      ctx.shadowBlur = 4;
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      for (const l of labels) {
+        const off = l.n === 'Sun' ? Math.min(l.r * 1.2, l.r + 14) : l.r;
+        ctx.fillText(l.n, l.sx + off + 7, l.sy);
+      }
+      ctx.shadowBlur = 0;
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

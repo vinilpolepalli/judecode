@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pixel Invaders</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas {
+    position: fixed; left: 0; top: 0; display: block;
+    image-rendering: crisp-edges;
+    image-rendering: pixelated;
+  }
+  #crt {
+    position: fixed; inset: 0; pointer-events: none;
+    background:
+      radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,.55) 100%),
+      repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0, rgba(0,0,0,0) 2px, rgba(0,0,0,.16) 3px, rgba(0,0,0,.16) 4px);
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="crt"></div>
+<script>
+(() => {
+'use strict';
+
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const TICK = 1000 / 60;
+
+// ---------- pixel font (3x5) ----------
+const FONT_SRC = {
+  A:'010 101 111 101 101', B:'110 101 110 101 110', C:'011 100 100 100 011', D:'110 101 101 101 110',
+  E:'111 100 110 100 111', F:'111 100 110 100 100', G:'011 100 101 101 011', H:'101 101 111 101 101',
+  I:'111 010 010 010 111', J:'001 001 001 101 010', K:'101 101 110 101 101', L:'100 100 100 100 111',
+  M:'101 111 111 101 101', N:'110 101 101 101 101', O:'010 101 101 101 010', P:'110 101 110 100 100',
+  Q:'010 101 101 110 011', R:'110 101 110 101 101', S:'011 100 010 001 110', T:'111 010 010 010 010',
+  U:'101 101 101 101 111', V:'101 101 101 101 010', W:'101 101 111 111 101', X:'101 101 010 101 101',
+  Y:'101 101 010 010 010', Z:'111 001 010 100 111',
+  0:'111 101 101 101 111', 1:'010 110 010 010 111', 2:'110 001 010 100 111', 3:'110 001 010 001 110',
+  4:'101 101 111 001 001', 5:'111 100 110 001 110', 6:'011 100 111 101 111', 7:'111 001 010 010 010',
+  8:'111 101 111 101 111', 9:'111 101 111 001 110',
+  '-':'000 000 111 000 000', ':':'000 010 000 010 000', '!':'010 010 010 000 010', '.':'000 000 000 000 010',
+  '=':'000 111 000 111 000'
+};
+const FONT = {};
+for (const k in FONT_SRC) FONT[k] = FONT_SRC[k].replace(/ /g, '');
+
+function textW(s, sz) { return s.length * 4 * sz - sz; }
+function fit(s, sz) { while (sz > 1 && textW(s, sz) > W - 8) sz--; return sz; }
+function text(s, x, y, sz, col, align) {
+  s = String(s);
+  const w = textW(s, sz);
+  if (align === 'c') x = Math.round(x - w / 2); else if (align === 'r') x = x - w;
+  ctx.fillStyle = col;
+  for (let n = 0; n < s.length; n++, x += 4 * sz) {
+    const g = FONT[s[n]];
+    if (!g) continue;
+    for (let i = 0; i < 15; i++) if (g[i] === '1') ctx.fillRect(x + (i % 3) * sz, y + ((i / 3) | 0) * sz, sz, sz);
+  }
+}
+function textS(s, x, y, sz, col, shadow, align) {
+  text(s, x + sz, y + sz, sz, shadow, align);
+  text(s, x, y, sz, col, align);
+}
+
+// ---------- sprites ----------
+function mk(rows, color) {
+  const c = document.createElement('canvas');
+  c.width = rows[0].length; c.height = rows.length;
+  const g = c.getContext('2d');
+  g.fillStyle = color;
+  rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (r[x] === 'X') g.fillRect(x, y, 1, 1); });
+  return c;
+}
+const SPR = [
+  [ mk(['...XX...','..XXXX..','.XXXXXX.','XX.XX.XX','XXXXXXXX','..X..X..','.X.XX.X.','X.X..X.X'], '#ff55dd'),
+    mk(['...XX...','..XXXX..','.XXXXXX.','XX.XX.XX','XXXXXXXX','.X.XX.X.','X......X','.X....X.'], '#ff55dd') ],
+  [ mk(['..X.....X..','...X...X...','..XXXXXXX..','.XX.XXX.XX.','XXXXXXXXXXX','X.XXXXXXX.X','X.X.....X.X','...XX.XX...'], '#4ff0ff'),
+    mk(['..X.....X..','X..X...X..X','X.XXXXXXX.X','XXX.XXX.XXX','XXXXXXXXXXX','.XXXXXXXXX.','..X.....X..','.X.......X.'], '#4ff0ff') ],
+  [ mk(['....XXXX....','.XXXXXXXXXX.','XXXXXXXXXXXX','XXX..XX..XXX','XXXXXXXXXXXX','...XX..XX...','..XX.XX.XX..','XX........XX'], '#ffe14f'),
+    mk(['....XXXX....','.XXXXXXXXXX.','XXXXXXXXXXXX','XXX..XX..XXX','XXXXXXXXXXXX','..XXX..XXX..','.XX..XX..XX.','..XX....XX..'], '#ffe14f') ]
+];
+const SHIP = mk(['......X......','.....XXX.....','.....XXX.....','.XXXXXXXXXXX.','XXXXXXXXXXXXX','XXXXXXXXXXXXX','XXXXXXXXXXXXX','XXXXXXXXXXXXX'], '#55ff70');
+const ROW_TYPE = [0, 1, 1, 2, 2];
+const ROW_PTS = [30, 20, 20, 10, 10];
+const ROW_COL = ['#ff55dd', '#4ff0ff', '#4ff0ff', '#ffe14f', '#ffe14f'];
+
+// ---------- audio ----------
+let ac = null, noiseBuf = null, muted = false;
+function audioInit() {
+  if (!ac) {
+    try {
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      noiseBuf = ac.createBuffer(1, ac.sampleRate >> 1, ac.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    } catch (e) { ac = null; }
+  }
+  if (ac && ac.state === 'suspended') ac.resume();
+}
+function beep(f1, f2, dur, type, vol) {
+  if (!ac || muted) return;
+  const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(f1, t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(f2, 1), t + dur);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(ac.destination);
+  o.start(t); o.stop(t + dur);
+}
+function boom(dur, vol) {
+  if (!ac || muted) return;
+  const t = ac.currentTime, s = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter();
+  s.buffer = noiseBuf;
+  f.type = 'lowpass';
+  f.frequency.setValueAtTime(2400, t);
+  f.frequency.exponentialRampToValueAtTime(120, t + dur);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f); f.connect(g); g.connect(ac.destination);
+  s.start(t); s.stop(t + dur);
+}
+const MARCH = [98, 87, 78, 73];
+
+// ---------- screen ----------
+let W = 320, H = 240, S = 3;
+let stars = [];
+let ax = 0, ay = 0;
+
+function makeStars() {
+  stars = [];
+  const n = Math.round(W * H / 90);
+  for (let i = 0; i < n; i++) {
+    const layer = i % 3;
+    stars.push({
+      x: Math.random() * W, y: Math.random() * H,
+      v: [0.08, 0.2, 0.45][layer], l: layer, o: (Math.random() * 90) | 0,
+      c: ['#5a5a9a', '#9aa0e0', '#ffffff'][layer]
+    });
+  }
+}
+function resize() {
+  S = Math.max(1, Math.min(Math.max(2, Math.round(innerHeight / 240)), Math.floor(innerWidth / 220)));
+  W = Math.ceil(innerWidth / S);
+  H = Math.ceil(innerHeight / S);
+  cv.width = W; cv.height = H;
+  cv.style.width = W * S + 'px';
+  cv.style.height = H * S + 'px';
+  ctx.imageSmoothingEnabled = false;
+  makeStars();
+  player.y = H - 22;
+  player.x = Math.max(0, Math.min(W - 13, player.x));
+  if (aliens.length) ax = Math.min(ax, W - 4 - GRID_W);
+}
+
+// ---------- game state ----------
+const COLS = 11, ROWS = 5, SX = 16, SY = 12, AW = 12, AH = 8;
+const GRID_W = (COLS - 1) * SX + AW;
+let state = 'title', paused = false;
+let score = 0, lives = 3, wave = 1, hi = 0;
+try { hi = parseInt(localStorage.getItem('pixelInvadersHi'), 10) || 0; } catch (e) {}
+let newHi = false;
+let aliens = [], alive = 0, dir = 1, frame = 0, marchTimer = 0;
+let pBullet = null, eBullets = [], particles = [];
+let fireCd = 0, intro = 0, clearT = 0, endT = 0, shake = 0, tick = 0, marchNote = 0;
+const player = { x: 0, y: 0, dead: 0, inv: 0 };
+
+function initWave() {
+  aliens = [];
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) aliens.push({ c, r, alive: true });
+  alive = aliens.length;
+  ax = (W - GRID_W) >> 1;
+  ay = 24 + Math.min(wave - 1, 4) * 6;
+  dir = 1; frame = 0; marchTimer = 0;
+  eBullets = []; pBullet = null;
+  intro = 100; clearT = 0;
+  fireCd = 70;
+}
+function startGame() {
+  score = 0; lives = 3; wave = 1; newHi = false; endT = 0; paused = false;
+  particles = [];
+  player.x = (W - 13) >> 1; player.y = H - 22; player.dead = 0; player.inv = 0;
+  initWave();
+  state = 'play';
+}
+
+function burst(x, y, col, n, spd) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, v = (0.3 + Math.random()) * spd;
+    particles.push({
+      x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 0.2,
+      life: 18 + ((Math.random() * 20) | 0), max: 38,
+      c: Math.random() < 0.25 ? '#ffffff' : col, s: Math.random() < 0.4 ? 2 : 1
+    });
+  }
+}
+
+function alienPos(a) { return [ax + a.c * SX, ay + a.r * SY]; }
+
+function killAlien(a) {
+  const [x, y] = alienPos(a);
+  a.alive = false; alive--;
+  score += ROW_PTS[a.r];
+  burst(x + AW / 2, y + AH / 2, ROW_COL[a.r], 16, 1.3);
+  boom(0.25, 0.18);
+  if (score > hi) { hi = score; newHi = true; }
+}
+
+function hitPlayer() {
+  burst(player.x + 6, player.y + 4, '#55ff70', 30, 1.8);
+  boom(0.7, 0.35);
+  shake = 14;
+  lives--;
+  eBullets = [];
+  if (lives <= 0) {
+    player.dead = 1e9;
+    endGame();
+  } else {
+    player.dead = 90;
+  }
+}
+function endGame() {
+  if (hi > 0) try { localStorage.setItem('pixelInvadersHi', String(hi)); } catch (e) {}
+  endT = 80;
+}
+
+function marchInterval() {
+  const base = 2 + alive * 0.45;
+  return Math.max(1, Math.round(base * Math.pow(0.86, wave - 1)));
+}
+
+function stepAliens() {
+  let minX = 1e9, maxX = -1e9;
+  for (const a of aliens) if (a.alive) {
+    const x = ax + a.c * SX;
+    if (x < minX) minX = x;
+    if (x + AW > maxX) maxX = x + AW;
+  }
+  if ((dir > 0 && maxX + 4 > W - 4) || (dir < 0 && minX - 4 < 4)) {
+    ay += 8; dir = -dir;
+  } else {
+    ax += dir * 4;
+  }
+  frame ^= 1;
+  beep(MARCH[marchNote & 3], MARCH[marchNote & 3] * 0.9, 0.08, 'square', 0.05);
+  marchNote++;
+  let bottom = 0;
+  for (const a of aliens) if (a.alive) bottom = Math.max(bottom, ay + a.r * SY + AH);
+  if (bottom >= player.y) {
+    lives = 0;
+    player.dead = 1e9;
+    burst(player.x + 6, player.y + 4, '#55ff70', 40, 2);
+    boom(0.8, 0.4);
+    shake = 16;
+    endGame();
+  }
+}
+
+function alienShoot() {
+  const cols = [];
+  for (let c = 0; c < COLS; c++) {
+    let low = null;
+    for (let r = ROWS - 1; r >= 0 && !low; r--) { const a = aliens[r * COLS + c]; if (a.alive) low = a; }
+    if (low) cols.push(low);
+  }
+  if (!cols.length) return;
+  let pick = cols[(Math.random() * cols.length) | 0];
+  if (!player.dead && Math.random() < 0.4) {
+    let best = 1e9;
+    for (const a of cols) {
+      const d = Math.abs(ax + a.c * SX + AW / 2 - (player.x + 6));
+      if (d < best) { best = d; pick = a; }
+    }
+  }
+  const [x, y] = alienPos(pick);
+  eBullets.push({ x: x + 5, y: y + AH, v: Math.min(1.1 + wave * 0.15, 2.6) });
+  beep(300, 120, 0.12, 'sawtooth', 0.04);
+}
+
+const keys = {};
+
+function playUpdate() {
+  if (endT > 0) { if (--endT === 0) state = 'over'; return; }
+
+  // player
+  if (player.dead > 0) {
+    if (--player.dead === 0) { player.x = (W - 13) >> 1; player.inv = 120; }
+  } else {
+    if (keys.ArrowLeft) player.x -= 2;
+    if (keys.ArrowRight) player.x += 2;
+    player.x = Math.max(2, Math.min(W - 15, player.x));
+    if (player.inv > 0) player.inv--;
+    if (keys.Space && !pBullet) {
+      pBullet = { x: player.x + 6, y: player.y - 5 };
+      beep(900, 200, 0.14, 'square', 0.06);
+    }
+  }
+
+  // aliens
+  if (intro > 0) intro--;
+  else if (clearT > 0) {
+    if (--clearT === 0) { wave++; initWave(); return; }
+  } else {
+    if (++marchTimer >= marchInterval()) { marchTimer = 0; stepAliens(); if (endT > 0) return; }
+    if (--fireCd <= 0) {
+      if (eBullets.length < Math.min(2 + (wave >> 1), 5)) alienShoot();
+      fireCd = Math.max(14, 50 - wave * 4) + ((Math.random() * 40) | 0);
+    }
+  }
+
+  // player bullet
+  if (pBullet) {
+    pBullet.y -= 5;
+    if (pBullet.y < -5) pBullet = null;
+    else {
+      for (const a of aliens) {
+        if (!a.alive) continue;
+        const [x, y] = alienPos(a);
+        if (pBullet.x + 1 > x && pBullet.x < x + AW && pBullet.y + 5 > y && pBullet.y < y + AH) {
+          killAlien(a); pBullet = null; break;
+        }
+      }
+    }
+  }
+
+  // alien bullets
+  for (let i = eBullets.length - 1; i >= 0; i--) {
+    const b = eBullets[i];
+    b.y += b.v;
+    if (pBullet && pBullet.x + 1 > b.x && pBullet.x < b.x + 3 && pBullet.y + 5 > b.y && pBullet.y < b.y + 6) {
+      burst(b.x + 1, b.y + 3, '#ffffff', 6, 0.8);
+      eBullets.splice(i, 1); pBullet = null;
+      continue;
+    }
+    if (!player.dead && !player.inv &&
+        b.x + 3 > player.x && b.x < player.x + 13 && b.y + 6 > player.y && b.y < player.y + 8) {
+      hitPlayer();
+      if (endT > 0 || player.dead) break;
+    }
+    if (b.y > H - 12) { burst(b.x + 1, H - 13, '#55ff70', 5, 0.7); eBullets.splice(i, 1); }
+  }
+
+  if (alive === 0 && clearT === 0 && intro === 0 && endT === 0) {
+    clearT = 110; eBullets = [];
+    beep(500, 1200, 0.4, 'square', 0.07);
+  }
+}
+
+function update() {
+  tick++;
+  for (const s of stars) { s.y += s.v; if (s.y >= H) { s.y = 0; s.x = Math.random() * W; } }
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.03; p.vx *= 0.98;
+    if (--p.life <= 0) particles.splice(i, 1);
+  }
+  if (shake > 0) shake--;
+  if (state === 'play' && !paused) playUpdate();
+}
+
+// ---------- drawing ----------
+const pad6 = n => String(n).padStart(6, '0');
+
+function drawStars() {
+  for (const s of stars) {
+    const dim = ((tick + s.o) % 70) < 6;
+    ctx.fillStyle = dim ? '#3a3a60' : s.c;
+    const x = s.x | 0, y = s.y | 0;
+    ctx.fillRect(x, y, 1, 1);
+    if (s.l === 2 && !dim) {
+      ctx.fillStyle = '#7a80c0';
+      ctx.fillRect(x - 1, y, 1, 1); ctx.fillRect(x + 1, y, 1, 1);
+      ctx.fillRect(x, y - 1, 1, 1); ctx.fillRect(x, y + 1, 1, 1);
+    }
+  }
+}
+
+function drawWorld() {
+  // aliens
+  for (const a of aliens) {
+    if (!a.alive) continue;
+    const spr = SPR[ROW_TYPE[a.r]][frame];
+    ctx.drawImage(spr, ax + a.c * SX + ((AW - spr.width) >> 1), ay + a.r * SY);
+  }
+  // player
+  if (!player.dead && !(player.inv > 0 && (tick >> 2) & 1)) ctx.drawImage(SHIP, player.x, player.y);
+  // bullets
+  if (pBullet) { ctx.fillStyle = '#ffffff'; ctx.fillRect(pBullet.x, pBullet.y, 1, 5); }
+  ctx.fillStyle = '#ff6a4f';
+  for (const b of eBullets) {
+    const y = b.y | 0;
+    for (let i = 0; i < 6; i++) ctx.fillRect(b.x + [1, 0, 1, 2, 1, 0][(i + (y >> 1)) % 6], y + i, 1, 1);
+  }
+  // ground
+  ctx.fillStyle = '#55ff70';
+  ctx.fillRect(0, H - 13, W, 1);
+}
+
+function drawParticles() {
+  for (const p of particles) {
+    if (p.life < 6 && (p.life & 1)) continue;
+    ctx.fillStyle = p.c;
+    ctx.fillRect(p.x | 0, p.y | 0, p.s, p.s);
+  }
+}
+
+function drawHud() {
+  text('SCORE', 6, 4, 1, '#9aa0e0');
+  text(pad6(score), 26, 4, 1, '#ffffff');
+  text('HI-SCORE', W >> 1, 4, 1, '#ff6a8a', 'c');
+  text(pad6(hi), W >> 1, 11, 1, '#ffffff', 'c');
+  text('WAVE ' + wave, W - 6, 4, 1, '#4ff0ff', 'r');
+  for (let i = 0; i < lives; i++) ctx.drawImage(SHIP, 6 + i * 16, H - 10);
+}
+
+function overlayText(s, y, sz, col, shadow) { textS(s, W >> 1, y, fit(s, sz), col, shadow, 'c'); }
+
+function drawTitle() {
+  const big = H >= 190;
+  let y = Math.max(8, (H * 0.1) | 0);
+  if (big) {
+    overlayText('PIXEL', y, 4, '#4ff0ff', '#2a3a8a');
+    overlayText('INVADERS', y + 26, 4, '#55ff70', '#1a6a2a');
+    y += 64;
+    const cx = W >> 1;
+    for (let r = 0; r < 3; r++) {
+      const spr = SPR[r][(tick >> 5) & 1];
+      ctx.drawImage(spr, cx - 44 + ((12 - spr.width) >> 1), y + r * 14);
+      text('= ' + [30, 20, 10][r] + ' PTS', cx - 24, y + r * 14 + 2, 1, '#ffffff');
+    }
+    y += 52;
+  } else {
+    overlayText('PIXEL INVADERS', y, 3, '#55ff70', '#1a6a2a');
+    y += 28;
+  }
+  if ((tick >> 4) & 1) overlayText('PRESS ENTER', y, 2, '#ffe14f', '#6a4a10');
+  y += 18;
+  overlayText('ARROWS MOVE  SPACE FIRE', y, 1, '#9aa0e0', '#1a1a40');
+  y += 10;
+  overlayText('HI-SCORE ' + pad6(hi), y, 1, '#ff6a8a', '#40101a');
+}
+
+function drawOver() {
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  ctx.fillRect(0, 0, W, H);
+  let y = Math.max(10, ((H - 110) / 2) | 0);
+  overlayText('GAME OVER', y, 4, '#ff4f4f', '#5a1010');
+  y += 34;
+  overlayText('SCORE', y, 2, '#9aa0e0', '#1a1a40');
+  overlayText(pad6(score), y + 14, 3, '#ffffff', '#303060');
+  y += 40;
+  if (newHi && score > 0) { if ((tick >> 3) & 1) overlayText('NEW HI-SCORE!', y, 2, '#ffe14f', '#6a4a10'); }
+  else overlayText('HI-SCORE ' + pad6(hi), y, 1, '#ff6a8a', '#40101a');
+  y += 18;
+  if ((tick >> 4) & 1) overlayText('PRESS ENTER TO PLAY AGAIN', y, 2, '#55ff70', '#1a6a2a');
+}
+
+function draw() {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#0b0526'); g.addColorStop(1, '#020109');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  drawStars();
+
+  ctx.save();
+  if (shake > 0) ctx.translate(((Math.random() * 5) | 0) - 2, ((Math.random() * 5) | 0) - 2);
+  if (state === 'title') {
+    drawTitle();
+  } else {
+    drawWorld();
+    drawParticles();
+  }
+  ctx.restore();
+
+  if (state !== 'title') {
+    drawHud();
+    if (state === 'play') {
+      const by = Math.min(H - 50, Math.max(ay + 80, (H * 0.55) | 0));
+      if (paused) overlayText('PAUSED', by, 3, '#ffffff', '#303060');
+      else if (clearT > 0) overlayText('WAVE CLEARED!', by, 3, '#55ff70', '#1a6a2a');
+      else if (intro > 0) {
+        overlayText(wave === 1 ? 'GET READY' : 'WAVE ' + wave, by, 3, '#ffe14f', '#6a4a10');
+        if (wave > 1) overlayText('FASTER!', by + 20, 2, '#ff6a8a', '#40101a');
+      }
+    }
+    if (state === 'over') drawOver();
+  }
+}
+
+// ---------- input ----------
+const BLOCK = { ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, Space: 1, Enter: 1, NumpadEnter: 1 };
+addEventListener('keydown', e => {
+  if (BLOCK[e.code]) e.preventDefault();
+  audioInit();
+  if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !e.repeat && state !== 'play') startGame();
+  else if (e.code === 'KeyP' && !e.repeat && state === 'play') paused = !paused;
+  else if (e.code === 'KeyM' && !e.repeat) muted = !muted;
+  keys[e.code] = true;
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; if (state === 'play') paused = true; });
+addEventListener('resize', resize);
+
+// ---------- main loop ----------
+let last = performance.now(), acc = 0;
+function loop(now) {
+  acc += Math.min(now - last, 100);
+  last = now;
+  while (acc >= TICK) { update(); acc -= TICK; }
+  draw();
+  requestAnimationFrame(loop);
+}
+resize();
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

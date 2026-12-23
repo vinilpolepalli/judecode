@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Ball Pit</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #12141c; }
+  body { background: radial-gradient(ellipse at 50% 30%, #232838 0%, #12141c 75%); }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+  .hud { position: fixed; font: 600 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #dfe6ff;
+         background: rgba(20, 24, 36, 0.6); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px;
+         padding: 8px 12px; pointer-events: none; user-select: none; -webkit-user-select: none; }
+  #count { top: 12px; left: 12px; font-size: 16px; }
+  #count b { font-variant-numeric: tabular-nums; }
+  #grav { top: 12px; right: 12px; display: flex; align-items: center; gap: 8px; }
+  #arrow { display: inline-block; font-size: 20px; transition: transform 0.25s; }
+  #help { bottom: 12px; left: 12px; font-weight: 500; font-size: 13px; opacity: 0.85; transition: opacity 1s; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud" id="count">Balls: <b id="n">0</b><span id="max"></span></div>
+<div class="hud" id="grav">Gravity <span id="arrow">&#8595;</span></div>
+<div class="hud" id="help">Click: drop a ball &middot; Hold &amp; drag: pour &middot; Arrows: gravity &middot; Space: kick &middot; C: clear</div>
+<script>
+(function () {
+  "use strict";
+
+  var canvas = document.getElementById("c");
+  var ctx = canvas.getContext("2d");
+  var elN = document.getElementById("n");
+  var elMax = document.getElementById("max");
+  var elArrow = document.getElementById("arrow");
+  var elHelp = document.getElementById("help");
+
+  var maxBalls = 600;
+  var G = 1900;               // gravity, px/s^2
+  var SUBSTEPS = 4;
+  var ITERATIONS = 10;
+  var RESTITUTION = 0.5;
+  var MU_BALL = 0.35;
+  var MU_WALL = 0.5;
+  var BOUNCE_MIN = 70;        // impact speed below which nothing bounces
+  var MAX_SPEED = 2600;
+  var CELL = 100;             // grid cell size, must exceed the largest diameter
+  var R_MIN = 9, R_MAX = 46;
+
+  var W = 0, H = 0, dpr = 1, rScale = 1;
+  var balls = [], nextId = 0;
+  var gx = 0, gy = 1;         // gravity direction (unit vector)
+  var hue = Math.random() * 360;
+
+  // ---------- sizing ----------
+  function resize() {
+    dpr = Math.max(1, window.devicePixelRatio || 1);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    rScale = Math.min(1, Math.max(0.6, Math.min(W, H) / 800));
+    cols = Math.ceil(W / CELL) + 1;
+    rows = Math.ceil(H / CELL) + 1;
+    head = new Int32Array(cols * rows);
+    maxBalls = Math.max(150, Math.min(1200, Math.floor(W * H / 3200)));
+  }
+  var cols = 0, rows = 0, head = null;
+  window.addEventListener("resize", resize);
+  resize();
+
+  // ---------- balls ----------
+  function addBall(x, y, vx, vy) {
+    var r = (R_MIN + Math.pow(Math.random(), 1.6) * (R_MAX - R_MIN)) * rScale;
+    r = Math.max(R_MIN * 0.6, r);
+    x = Math.min(W - r, Math.max(r, x));
+    y = Math.min(H - r, Math.max(r, y));
+    hue = (hue + 137.5 + Math.random() * 20) % 360;
+    var sat = 70 + Math.random() * 25, lit = 50 + Math.random() * 12;
+    var b = {
+      x: x, y: y, vx: vx || 0, vy: vy || 0, r: r,
+      im: 1 / (r * r), ii: 2 / (r * r * r * r),   // inverse mass, inverse inertia (disk)
+      id: ++nextId, a: Math.random() * 6.283, w: 0,
+      color: "hsl(" + hue.toFixed(0) + "," + sat.toFixed(0) + "%," + lit.toFixed(0) + "%)",
+      contact: false,
+      wBounce: [0, 0, 0, 0], wOn: [false, false, false, false],
+      wN: [0, 0, 0, 0], wT: [0, 0, 0, 0]
+    };
+    balls.push(b);
+    while (balls.length > maxBalls) balls.shift();
+    updateHud();
+  }
+
+  function updateHud() {
+    elN.textContent = balls.length;
+    elMax.textContent = balls.length >= maxBalls ? " (max, oldest are removed)" : "";
+  }
+
+  // ---------- physics ----------
+  var pairs = [], pairCount = 0;
+  var cache = new Map();
+  var next = new Int32Array(0);
+  // wall normals pointing into the play area: left, right, top, bottom
+  var WNX = [1, -1, 0, 0], WNY = [0, 0, 1, -1];
+
+  function getPair() {
+    var p = pairs[pairCount++];
+    if (!p) { p = pairs[pairs.length] = { a: null, b: null, nx: 0, ny: 0, bounce: 0, accN: 0, accT: 0 }; }
+    return p;
+  }
+
+  function testPair(a, b) {
+    var dx = b.x - a.x, dy = b.y - a.y, rr = a.r + b.r;
+    var d2 = dx * dx + dy * dy;
+    if (d2 >= rr * rr) return;
+    var d = Math.sqrt(d2), nx, ny;
+    if (d < 1e-6) { nx = 0; ny = 1; } else { nx = dx / d; ny = dy / d; }
+    var p = getPair();
+    p.a = a; p.b = b; p.nx = nx; p.ny = ny; p.accN = 0; p.accT = 0;
+    var old = cache.get(a.id < b.id ? a.id * 4194304 + b.id : b.id * 4194304 + a.id);
+    if (old !== undefined) {
+      // warm start: reapply last step's impulse so piles carry their weight
+      var jn = old.n * 0.9, jt = old.t * 0.9, tx = -ny, ty = nx;
+      p.accN = jn; p.accT = jt;
+      var fx = jn * nx + jt * tx, fy = jn * ny + jt * ty;
+      a.vx -= fx * a.im; a.vy -= fy * a.im; b.vx += fx * b.im; b.vy += fy * b.im;
+      a.w -= 2 * jt * a.im / a.r; b.w -= 2 * jt * b.im / b.r;
+    }
+    var vn = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+    p.bounce = vn < -BOUNCE_MIN ? -RESTITUTION * vn : 0;
+    a.contact = true; b.contact = true;
+  }
+
+  function findPairs() {
+    var n = balls.length, i, c;
+    pairCount = 0;
+    if (next.length < n) next = new Int32Array(n * 2);
+    head.fill(-1);
+    for (i = 0; i < n; i++) {
+      var b = balls[i];
+      var cx = Math.min(cols - 1, Math.max(0, (b.x / CELL) | 0));
+      var cy = Math.min(rows - 1, Math.max(0, (b.y / CELL) | 0));
+      c = cy * cols + cx;
+      next[i] = head[c];
+      head[c] = i;
+    }
+    for (var cy2 = 0; cy2 < rows; cy2++) {
+      for (var cx2 = 0; cx2 < cols; cx2++) {
+        c = cy2 * cols + cx2;
+        for (i = head[c]; i !== -1; i = next[i]) {
+          var a = balls[i], j;
+          for (j = next[i]; j !== -1; j = next[j]) testPair(a, balls[j]);
+          if (cx2 + 1 < cols)
+            for (j = head[c + 1]; j !== -1; j = next[j]) testPair(a, balls[j]);
+          if (cy2 + 1 < rows) {
+            var d = c + cols;
+            for (j = head[d]; j !== -1; j = next[j]) testPair(a, balls[j]);
+            if (cx2 > 0) for (j = head[d - 1]; j !== -1; j = next[j]) testPair(a, balls[j]);
+            if (cx2 + 1 < cols) for (j = head[d + 1]; j !== -1; j = next[j]) testPair(a, balls[j]);
+          }
+        }
+      }
+    }
+  }
+
+  function wallDist(b, k) {
+    switch (k) {
+      case 0: return b.x - b.r;
+      case 1: return W - b.x - b.r;
+      case 2: return b.y - b.r;
+      default: return H - b.y - b.r;
+    }
+  }
+
+  function prepareWalls(b) {
+    for (var k = 0; k < 4; k++) {
+      if (wallDist(b, k) <= 0) {
+        var vn = b.vx * WNX[k] + b.vy * WNY[k];
+        b.wOn[k] = true;
+        b.wBounce[k] = vn < -BOUNCE_MIN ? -RESTITUTION * vn : 0;
+        b.wN[k] = 0; b.wT[k] = 0;
+        b.contact = true;
+      } else {
+        b.wOn[k] = false;
+      }
+    }
+  }
+
+  function clampToWalls(b) {
+    if (b.x < b.r) b.x = b.r;
+    else if (b.x > W - b.r) b.x = W - b.r;
+    if (b.y < b.r) b.y = b.r;
+    else if (b.y > H - b.r) b.y = H - b.r;
+  }
+
+  function solvePairs() {
+    for (var i = 0; i < pairCount; i++) {
+      var p = pairs[i], a = p.a, b = p.b, nx = p.nx, ny = p.ny, tx = -ny, ty = nx;
+      var im = a.im + b.im;
+      var vn = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+      var j = (p.bounce - vn) / im;
+      var acc = Math.max(0, p.accN + j);
+      j = acc - p.accN; p.accN = acc;
+      a.vx -= j * a.im * nx; a.vy -= j * a.im * ny;
+      b.vx += j * b.im * nx; b.vy += j * b.im * ny;
+
+      var vt = (b.vx - a.vx) * tx + (b.vy - a.vy) * ty - (b.w * b.r + a.w * a.r);
+      var jt = -vt / (3 * im);
+      var lim = MU_BALL * p.accN;
+      var accT = Math.min(lim, Math.max(-lim, p.accT + jt));
+      jt = accT - p.accT; p.accT = accT;
+      a.vx -= jt * a.im * tx; a.vy -= jt * a.im * ty;
+      b.vx += jt * b.im * tx; b.vy += jt * b.im * ty;
+      a.w -= 2 * jt * a.im / a.r;
+      b.w -= 2 * jt * b.im / b.r;
+    }
+  }
+
+  function solveWalls(b) {
+    for (var k = 0; k < 4; k++) {
+      if (!b.wOn[k]) continue;
+      var nx = WNX[k], ny = WNY[k], tx = -ny, ty = nx;
+      var vn = b.vx * nx + b.vy * ny;
+      var j = (b.wBounce[k] - vn) / b.im;
+      var acc = Math.max(0, b.wN[k] + j);
+      j = acc - b.wN[k]; b.wN[k] = acc;
+      b.vx += j * b.im * nx; b.vy += j * b.im * ny;
+
+      var vt = b.vx * tx + b.vy * ty - b.w * b.r;
+      var jt = -vt / (3 * b.im);
+      var lim = MU_WALL * b.wN[k];
+      var accT = Math.min(lim, Math.max(-lim, b.wT[k] + jt));
+      jt = accT - b.wT[k]; b.wT[k] = accT;
+      b.vx += jt * b.im * tx; b.vy += jt * b.im * ty;
+      b.w -= 2 * jt * b.im / b.r;
+    }
+  }
+
+  function correctPositions() {
+    for (var i = 0; i < pairCount; i++) {
+      var p = pairs[i], a = p.a, b = p.b;
+      var dx = b.x - a.x, dy = b.y - a.y, rr = a.r + b.r;
+      var d2 = dx * dx + dy * dy;
+      if (d2 >= rr * rr) continue;
+      var d = Math.sqrt(d2), nx = p.nx, ny = p.ny;
+      if (d > 1e-6) { nx = dx / d; ny = dy / d; }
+      var pen = rr - d - 0.2;
+      if (pen <= 0) continue;
+      var corr = Math.min(pen * 0.8, 6) / (a.im + b.im);
+      a.x -= corr * a.im * nx; a.y -= corr * a.im * ny;
+      b.x += corr * b.im * nx; b.y += corr * b.im * ny;
+    }
+  }
+
+  function step(dt) {
+    var n = balls.length, i, it, b;
+    var ax = gx * G * dt, ay = gy * G * dt;
+    var damp = Math.exp(-0.15 * dt);
+    for (i = 0; i < n; i++) {
+      b = balls[i];
+      b.vx = (b.vx + ax) * damp;
+      b.vy = (b.vy + ay) * damp;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.a += b.w * dt;
+      b.contact = false;
+    }
+    findPairs();
+    for (i = 0; i < n; i++) { prepareWalls(balls[i]); }
+    for (it = 0; it < ITERATIONS; it++) {
+      solvePairs();
+      for (i = 0; i < n; i++) solveWalls(balls[i]);
+    }
+    correctPositions(); correctPositions();
+    cache.clear();
+    for (i = 0; i < pairCount; i++) {
+      var q = pairs[i];
+      cache.set(q.a.id < q.b.id ? q.a.id * 4194304 + q.b.id : q.b.id * 4194304 + q.a.id, { n: q.accN, t: q.accT });
+    }
+    var roll = Math.exp(-0.8 * dt), slow = Math.exp(-12 * dt);
+    for (i = 0; i < n; i++) {
+      b = balls[i];
+      clampToWalls(b);
+      if (b.contact) {
+        var sp = b.vx * b.vx + b.vy * b.vy, f = sp < 900 ? slow : roll;
+        b.vx *= f; b.vy *= f; b.w *= f;
+      }
+      var s = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
+      if (s > MAX_SPEED) { b.vx *= MAX_SPEED / s; b.vy *= MAX_SPEED / s; }
+      if (b.w > 200) b.w = 200; else if (b.w < -200) b.w = -200;
+    }
+  }
+
+  function kick() {
+    for (var i = 0; i < balls.length; i++) {
+      var b = balls[i];
+      var ang = Math.random() * 6.283, sp = 300 + Math.random() * 700;
+      b.vx += Math.cos(ang) * sp - gx * 900;
+      b.vy += Math.sin(ang) * sp - gy * 900;
+      b.w += (Math.random() - 0.5) * 30;
+    }
+  }
+
+  // ---------- input ----------
+  var pointer = { x: 0, y: 0, vx: 0, vy: 0, down: false, streaming: false, sx: 0, sy: 0, t: 0, acc: 0, lastT: 0 };
+
+  function hideHelpSoon() { elHelp.style.opacity = "0.35"; }
+
+  canvas.addEventListener("pointerdown", function (e) {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    pointer.down = true; pointer.streaming = false;
+    pointer.x = pointer.sx = e.clientX; pointer.y = pointer.sy = e.clientY;
+    pointer.vx = pointer.vy = 0; pointer.t = 0; pointer.acc = 0;
+    pointer.lastT = performance.now();
+    addBall(e.clientX, e.clientY, 0, 0);
+    hideHelpSoon();
+    e.preventDefault();
+  });
+  canvas.addEventListener("pointermove", function (e) {
+    if (!pointer.down) return;
+    var now = performance.now(), dt = Math.max(0.001, (now - pointer.lastT) / 1000);
+    pointer.lastT = now;
+    var vx = (e.clientX - pointer.x) / dt, vy = (e.clientY - pointer.y) / dt;
+    pointer.vx = pointer.vx * 0.6 + vx * 0.4;
+    pointer.vy = pointer.vy * 0.6 + vy * 0.4;
+    pointer.x = e.clientX; pointer.y = e.clientY;
+    if (Math.abs(pointer.x - pointer.sx) + Math.abs(pointer.y - pointer.sy) > 8) pointer.streaming = true;
+  });
+  function release() { pointer.down = false; pointer.streaming = false; }
+  canvas.addEventListener("pointerup", release);
+  canvas.addEventListener("pointercancel", release);
+  window.addEventListener("blur", function () { release(); held = {}; });
+  canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+  var held = {};
+  var ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  var ARROW_GLYPH_ROT = 0;
+
+  function setGravity() {
+    var x = 0, y = 0;
+    for (var k in held) { x += ARROWS[k][0]; y += ARROWS[k][1]; }
+    if (x === 0 && y === 0) return;
+    var l = Math.sqrt(x * x + y * y);
+    gx = x / l; gy = y / l;
+    // glyph points down at rotation 0
+    var deg = Math.atan2(gx, gy) * -180 / Math.PI;
+    ARROW_GLYPH_ROT += ((((deg - ARROW_GLYPH_ROT) % 360) + 540) % 360) - 180;
+    elArrow.style.transform = "rotate(" + ARROW_GLYPH_ROT + "deg)";
+  }
+
+  window.addEventListener("keydown", function (e) {
+    if (ARROWS[e.key]) {
+      held[e.key] = true; setGravity(); hideHelpSoon(); e.preventDefault();
+    } else if (e.key === " " || e.code === "Space") {
+      if (!e.repeat) kick();
+      hideHelpSoon();
+      e.preventDefault();
+    } else if ((e.key === "c" || e.key === "C") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      balls.length = 0; updateHud();
+    }
+  });
+  window.addEventListener("keyup", function (e) {
+    if (ARROWS[e.key]) { delete held[e.key]; }
+  });
+
+  // ---------- rendering ----------
+  function draw() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(0,0,0,0.3)";
+    for (var i = 0; i < balls.length; i++) {
+      var b = balls[i], r = b.r;
+      ctx.fillStyle = b.color;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, r, 0, 6.2832);
+      ctx.fill();
+      ctx.stroke();
+      // spinning marking so rolling is visible
+      ctx.fillStyle = "rgba(255,255,255,0.2)";
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, r - 0.5, b.a, b.a + Math.PI);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "rgba(0,0,0,0.28)";
+      ctx.beginPath();
+      ctx.arc(b.x + Math.cos(b.a - 1.2) * r * 0.55, b.y + Math.sin(b.a - 1.2) * r * 0.55, r * 0.14, 0, 6.2832);
+      ctx.fill();
+      // fixed highlight
+      ctx.fillStyle = "rgba(255,255,255,0.4)";
+      ctx.beginPath();
+      ctx.arc(b.x - r * 0.35, b.y - r * 0.38, r * 0.2, 0, 6.2832);
+      ctx.fill();
+    }
+  }
+
+  // ---------- main loop ----------
+  var last = performance.now(), accum = 0, FIXED = 1 / 60;
+  function frame(now) {
+    var dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+
+    if (pointer.down) {
+      pointer.t += dt;
+      if (pointer.t > 0.2) pointer.streaming = true;
+      if (pointer.streaming) {
+        pointer.acc += dt;
+        while (pointer.acc >= 0.03) {
+          pointer.acc -= 0.03;
+          var jx = (Math.random() - 0.5) * 16, jy = (Math.random() - 0.5) * 16;
+          var pv = 0.5;
+          addBall(pointer.x + jx, pointer.y + jy,
+                  pointer.vx * pv + (Math.random() - 0.5) * 60,
+                  pointer.vy * pv + (Math.random() - 0.5) * 60);
+        }
+      }
+      // fade the drag velocity when the pointer stops moving
+      pointer.vx *= 0.9; pointer.vy *= 0.9;
+    }
+
+    accum += dt;
+    while (accum >= FIXED) {
+      for (var s = 0; s < SUBSTEPS; s++) step(FIXED / SUBSTEPS);
+      accum -= FIXED;
+    }
+    draw();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // test hook
+  window.__toy = { balls: balls, step: step, addBall: addBall, kick: kick, size: function () { return [W, H]; } };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kaleidoscope</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #05050a; }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; touch-action: none; }
+  .hud {
+    position: fixed; font: 14px/1.4 system-ui, sans-serif; color: #cfd6ff;
+    pointer-events: none; user-select: none; text-shadow: 0 0 8px rgba(120, 140, 255, .8);
+  }
+  #count { top: 14px; right: 18px; font-size: 22px; letter-spacing: .05em; }
+  #count b { font-size: 34px; font-weight: 600; }
+  #help { left: 18px; bottom: 14px; opacity: .55; transition: opacity 1s; }
+  #help kbd {
+    font: inherit; border: 1px solid rgba(207, 214, 255, .5); border-radius: 4px; padding: 0 5px;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud" id="count">slices <b id="n">12</b></div>
+<div class="hud" id="help">
+  draw with the mouse &nbsp;·&nbsp; <kbd>↑</kbd><kbd>↓</kbd> slices &nbsp;·&nbsp;
+  <kbd>Z</kbd> undo &nbsp;·&nbsp; <kbd>C</kbd> clear &nbsp;·&nbsp; <kbd>S</kbd> save
+</div>
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const nLabel = document.getElementById('n');
+  const MIN_SLICES = 1, MAX_SLICES = 32;
+
+  let dpr = 1, w = 0, h = 0;
+  let slices = 12;
+  let hue = Math.random() * 360;
+  const strokes = [];   // { slices, pts: [{x, y, h}] } with x, y relative to the center
+  let current = null;
+
+  function resize() {
+    dpr = window.devicePixelRatio || 1;
+    w = window.innerWidth;
+    h = window.innerHeight;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    redraw();
+  }
+
+  function paintBackground() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#05050a';
+    ctx.fillRect(0, 0, w, h);
+    const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.hypot(w, h) / 2);
+    g.addColorStop(0, '#0d0d1c');
+    g.addColorStop(1, '#030306');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  function drawSegment(a, b, n) {
+    const col = 'hsl(' + b.h + ', 100%, 65%)';
+    ctx.setTransform(dpr, 0, 0, dpr, w / 2 * dpr, h / 2 * dpr);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = col;
+    ctx.shadowColor = 'hsl(' + b.h + ', 100%, 55%)';
+    ctx.shadowBlur = 16 * dpr;
+    const step = Math.PI * 2 / n;
+    for (let i = 0; i < n; i++) {
+      for (let m = 0; m < 2; m++) {
+        ctx.save();
+        ctx.rotate(i * step);
+        if (m) ctx.scale(1, -1);
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
+
+  function drawStroke(s) {
+    for (let i = 0; i < s.pts.length; i++) {
+      drawSegment(s.pts[Math.max(0, i - 1)], s.pts[i], s.slices);
+    }
+  }
+
+  function redraw() {
+    paintBackground();
+    for (const s of strokes) drawStroke(s);
+  }
+
+  function addPoint(e) {
+    const p = { x: e.clientX - w / 2, y: e.clientY - h / 2, h: hue };
+    const last = current.pts[current.pts.length - 1];
+    if (last) {
+      const d = Math.hypot(p.x - last.x, p.y - last.y);
+      if (d < 1.5) return;
+      hue = (hue + d * 0.25) % 360;
+      p.h = Math.round(hue * 10) / 10;
+    }
+    current.pts.push(p);
+    drawSegment(last || p, p, current.slices);
+  }
+
+  canvas.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    canvas.setPointerCapture(e.pointerId);
+    current = { slices, pts: [] };
+    strokes.push(current);
+    addPoint(e);
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (!current) return;
+    const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    for (const ev of events.length ? events : [e]) addPoint(ev);
+  });
+  const end = () => { current = null; };
+  canvas.addEventListener('pointerup', end);
+  canvas.addEventListener('pointercancel', end);
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+  function setSlices(n) {
+    slices = Math.max(MIN_SLICES, Math.min(MAX_SLICES, n));
+    nLabel.textContent = slices;
+  }
+
+  function save() {
+    canvas.toBlob(blob => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'kaleidoscope-' + Date.now() + '.png';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }, 'image/png');
+  }
+
+  window.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    switch (e.key) {
+      case 'ArrowUp': e.preventDefault(); setSlices(slices + 1); break;
+      case 'ArrowDown': e.preventDefault(); setSlices(slices - 1); break;
+      case 'z': case 'Z':
+        if (current) current = null;
+        if (strokes.pop()) redraw();
+        break;
+      case 'c': case 'C':
+        current = null;
+        strokes.length = 0;
+        redraw();
+        break;
+      case 's': case 'S': save(); break;
+    }
+  });
+
+  window.addEventListener('resize', resize);
+  setTimeout(() => { document.getElementById('help').style.opacity = 0.25; }, 6000);
+  resize();
+})();
+</script>
+</body>
+</html>

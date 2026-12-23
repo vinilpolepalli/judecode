@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harbor · Station · Park — Sales Dashboard</title>
+<style>
+:root{--bg:#0b0f17;--card:#131a26;--card2:#172030;--line:#243046;--text:#e7ecf4;--mute:#8996ab;--harbor:#4cc9f0;--station:#f5a623;--park:#7bd88f}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1200px 600px at 10% -10%,#16223a 0%,transparent 60%),var(--bg);color:var(--text);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
+.wrap{max-width:1240px;margin:0 auto;padding:28px 24px 48px}
+header{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;margin-bottom:22px}
+h1{margin:0;font-size:22px;font-weight:650;letter-spacing:.2px}
+h1 span{color:var(--mute);font-weight:400;font-size:14px;margin-left:10px}
+.btns{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px}
+.btns button{background:none;border:0;color:var(--mute);font:inherit;font-weight:600;padding:8px 18px;border-radius:9px;cursor:pointer;transition:.2s}
+.btns button:hover{color:var(--text)}
+.btns button.on{background:linear-gradient(135deg,#2b6df6,#7a4df0);color:#fff;box-shadow:0 4px 14px #3b5bf655}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:16px}
+.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:16px;padding:18px 20px;box-shadow:0 10px 30px #0006}
+.kpi .l{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:1.2px}
+.kpi .v{font-size:38px;font-weight:700;margin:6px 0 2px;letter-spacing:-1px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.kpi .s{color:var(--mute);font-size:12.5px}
+.kpi:nth-child(1) .v{color:#8fb4ff}.kpi:nth-child(2) .v{color:#c7a6ff}.kpi:nth-child(3) .v{color:#6fe0c5}.kpi:nth-child(4) .v{color:#ffc66b}
+.card h2{margin:0 0 12px;font-size:15px;font-weight:600;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+.legend{display:flex;gap:16px;font-size:12.5px;color:var(--mute);font-weight:400}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.grid2{display:grid;grid-template-columns:1fr 1.4fr;gap:16px;margin-top:16px}
+.rel{position:relative}
+svg{display:block;width:100%;height:auto;overflow:visible}
+svg text{fill:var(--mute);font-size:11.5px;font-family:inherit}
+.tip{position:absolute;pointer-events:none;background:#0b111c;border:1px solid #33425e;border-radius:10px;padding:10px 12px;font-size:12.5px;box-shadow:0 8px 24px #000a;opacity:0;transition:opacity .12s;white-space:nowrap;z-index:5}
+.tip b{display:block;margin-bottom:5px}
+.tip div{display:flex;justify-content:space-between;gap:18px}
+.tip i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.tip .t{border-top:1px solid #2a3750;margin-top:5px;padding-top:5px;font-weight:600}
+.scale{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:12px;font-weight:400}
+.scale div{width:110px;height:8px;border-radius:4px;background:linear-gradient(90deg,#161d2b,#1e4a7a,#2bb3a3,#f5c451,#ff7a59)}
+@media(max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr}.kpi .v{font-size:30px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>Coffee Sales<span>Harbor · Station · Park</span></h1>
+<div class="btns" id="btns"><button data-n="7">7 days</button><button data-n="30">30 days</button><button data-n="90" class="on">90 days</button></div>
+</header>
+<section class="kpis">
+<div class="card kpi"><div class="l">Total sales</div><div class="v" id="k0">$0</div><div class="s" id="s0"></div></div>
+<div class="card kpi"><div class="l">Orders</div><div class="v" id="k1">0</div><div class="s" id="s1"></div></div>
+<div class="card kpi"><div class="l">Average order</div><div class="v" id="k2">$0</div><div class="s" id="s2"></div></div>
+<div class="card kpi"><div class="l">Best-selling drink</div><div class="v" id="k3">–</div><div class="s" id="s3"></div></div>
+</section>
+<section class="card">
+<h2>Sales per day <span class="legend"><span><i style="background:var(--harbor)"></i>Harbor</span><span><i style="background:var(--station)"></i>Station</span><span><i style="background:var(--park)"></i>Park</span></span></h2>
+<div class="rel" id="lineWrap"><svg id="line" viewBox="0 0 900 330"></svg><div class="tip" id="tip"></div></div>
+</section>
+<section class="grid2">
+<div class="card"><h2>Best-selling drinks <span class="legend">cups sold</span></h2><svg id="bars" viewBox="0 0 500 360"></svg></div>
+<div class="card"><h2>Busiest hours of the week <span class="scale">quiet<div></div>busy</span></h2><div class="rel" id="heatWrap"><svg id="heat" viewBox="0 0 700 330"></svg><div class="tip" id="tip2"></div></div></div>
+</section>
+</div>
+<script>
+(function(){
+var NS="http://www.w3.org/2000/svg";
+var SHOPS=["Harbor","Station","Park"],COL=["#4cc9f0","#f5a623","#7bd88f"];
+var DRINKS=["Latte","Cappuccino","Flat White","Americano","Espresso","Cold Brew","Mocha","Matcha Latte"];
+var PRICE=[4.8,4.5,4.6,3.6,3.0,4.9,5.2,5.4];
+var DW=[24,17,13,12,8,10,9,7];
+var MORN=[1,1.1,1,1.5,1.7,.7,.9,.7];
+var HOURS=[];for(var h=7;h<=19;h++)HOURS.push(h);
+var DOW=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+var MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+/* ---------- fake data (seeded, so it is the same each time) ---------- */
+var seed=20261223;
+function rnd(){seed|=0;seed=seed+0x6D2B79F5|0;var t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
+function gauss(){return Math.sqrt(-2*Math.log(rnd()+1e-9))*Math.cos(6.2832*rnd())}
+function g(h,m,s){return Math.exp(-((h-m)*(h-m))/(2*s*s))}
+var PROF=[
+ function(h){return .5*g(h,9,1.5)+.7*g(h,12.5,1.5)+.4*g(h,16,2)+.05},
+ function(h){return g(h,8,1.1)+.45*g(h,12.5,1.3)+.8*g(h,17.5,1.2)+.04},
+ function(h){return .4*g(h,9.5,2)+.6*g(h,13,2)+.8*g(h,15.5,2)+.05}];
+var DOWF=[[1,1,1,1.05,1.2,1.35,1.2],[1.2,1.25,1.25,1.2,1.1,.5,.4],[.7,.7,.75,.8,1,1.6,1.5]];
+var TARGET=[380,330,260];
+var SCALE=PROF.map(function(f,i){var s=0;HOURS.forEach(function(h){s+=f(h)});return TARGET[i]/s});
+function pick(w){var t=0,i;for(i=0;i<w.length;i++)t+=w[i];var r=rnd()*t;for(i=0;i<w.length;i++){r-=w[i];if(r<=0)return i}return w.length-1}
+
+var DAYS=[],today=new Date();today.setHours(12,0,0,0);
+for(var i=0;i<90;i++){
+ var d=new Date(today);d.setDate(today.getDate()-(89-i));
+ var dow=(d.getDay()+6)%7;
+ var day={date:d,dow:dow,sales:[0,0,0],orders:[0,0,0],cups:DRINKS.map(function(){return 0}),heat:HOURS.map(function(){return 0})};
+ var trend=1+i*.0016;
+ for(var s=0;s<3;s++){
+  var mood=1+gauss()*.07;
+  if(rnd()<.05)mood*=.8;
+  for(var hi=0;hi<HOURS.length;hi++){
+   var h=HOURS[hi],e=PROF[s](h)*SCALE[s]*DOWF[s][dow]*trend*mood;
+   var n=Math.max(0,Math.round(e+gauss()*Math.sqrt(e)));
+   var w=DW.map(function(x,k){return x*(h<11?MORN[k]:1)});
+   for(var o=0;o<n;o++){
+    var k=pick(w),p=PRICE[k];
+    if(rnd()<.35)p+=.6;if(rnd()<.2)p+=.5;
+    if(rnd()<.28)p+=3.5+rnd()*1.2;
+    day.sales[s]+=p;day.orders[s]++;day.cups[k]++;day.heat[hi]++;
+   }
+  }
+ }
+ DAYS.push(day);
+}
+
+/* ---------- helpers ---------- */
+function el(n,a,p){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e}
+function $(id){return document.getElementById(id)}
+function money(v,d){return"$"+v.toLocaleString("en-US",{minimumFractionDigits:d||0,maximumFractionDigits:d||0})}
+function fmtDate(d){return DOW[(d.getDay()+6)%7]+", "+MON[d.getMonth()]+" "+d.getDate()}
+function short(d){return MON[d.getMonth()]+" "+d.getDate()}
+function hourLabel(h){return(h%12||12)+(h<12?"a":"p")}
+function nice(v){var p=Math.pow(10,Math.floor(Math.log10(v))),m=v/p;var n=m<=1?1:m<=2?2:m<=2.5?2.5:m<=5?5:10;return n*p}
+function mix(a,b,t){return a+(b-a)*t}
+var STOPS=[[22,29,43],[30,74,122],[43,179,163],[245,196,81],[255,122,89]];
+function ramp(t){t=Math.max(0,Math.min(1,t))*(STOPS.length-1);var i=Math.min(STOPS.length-2,Math.floor(t)),f=t-i,a=STOPS[i],b=STOPS[i+1];
+ return"rgb("+Math.round(mix(a[0],b[0],f))+","+Math.round(mix(a[1],b[1],f))+","+Math.round(mix(a[2],b[2],f))+")"}
+
+/* ---------- state vector: everything that animates lives in one array ---------- */
+var P=90,NH=HOURS.length;
+var O_K=0,O_Y=3,O_L=4,O_BP=O_L+3*P,O_BV=O_BP+8,O_BM=O_BV+8,O_H=O_BM+1,O_HM=O_H+7*NH,SIZE=O_HM+1;
+var cur=new Float64Array(SIZE),from,tgt,t0=0,DUR=750,raf=0,N=90,view=[];
+
+function compute(n){
+ var ds=DAYS.slice(-n),v=new Float64Array(SIZE),sales=0,orders=0;
+ var cups=DRINKS.map(function(){return 0}),heat=new Array(7*NH).fill(0),mx=0;
+ ds.forEach(function(d){for(var s=0;s<3;s++){sales+=d.sales[s];orders+=d.orders[s]}
+  d.cups.forEach(function(c,k){cups[k]+=c});d.heat.forEach(function(c,hi){heat[d.dow*NH+hi]+=c})});
+ v[O_K]=sales;v[O_K+1]=orders;v[O_K+2]=sales/orders;
+ for(var s=0;s<3;s++){
+  for(var k=0;k<P;k++){var t=k/(P-1)*(n-1),a=Math.floor(t),b=Math.min(n-1,a+1),f=t-a;
+   var y=mix(ds[a].sales[s],ds[b].sales[s],f);v[O_L+s*P+k]=y;if(y>mx)mx=y}}
+ v[O_Y]=nice(mx*1.08);
+ var order=cups.map(function(c,k){return k}).sort(function(a,b){return cups[b]-cups[a]});
+ order.forEach(function(k,r){v[O_BP+k]=r;v[O_BV+k]=cups[k]});
+ v[O_BM]=Math.max.apply(null,cups);
+ var hm=0;heat.forEach(function(c,i){v[O_H+i]=c;if(c>hm)hm=c});v[O_HM]=hm;
+ view={ds:ds,n:n,best:order[0],cups:cups,sales:sales,orders:orders};
+ return v;
+}
+
+/* ---------- build line chart ---------- */
+var L={l:58,r:14,t:12,b:28,W:900,H:330};L.w=L.W-L.l-L.r;L.h=L.H-L.t-L.b;
+var line=$("line"),defs=el("defs",{},line),grid=el("g",{},line),areas=[],paths=[];
+SHOPS.forEach(function(s,i){var gr=el("linearGradient",{id:"ga"+i,x1:0,y1:0,x2:0,y2:1},defs);
+ el("stop",{offset:"0%","stop-color":COL[i],"stop-opacity":.22},gr);el("stop",{offset:"100%","stop-color":COL[i],"stop-opacity":0},gr)});
+var gl=[],gt=[];
+for(var i=0;i<=4;i++){gl.push(el("line",{x1:L.l,x2:L.W-L.r,stroke:"#202b3f","stroke-width":1},grid));gt.push(el("text",{x:L.l-10,"text-anchor":"end"},grid))}
+var xl=el("g",{},line);
+SHOPS.forEach(function(s,i){areas.push(el("path",{fill:"url(#ga"+i+")"},line))});
+SHOPS.forEach(function(s,i){paths.push(el("path",{fill:"none",stroke:COL[i],"stroke-width":2.2,"stroke-linejoin":"round","stroke-linecap":"round"},line))});
+var guide=el("line",{y1:L.t,y2:L.t+L.h,stroke:"#5b6b88","stroke-dasharray":"3 4",opacity:0},line);
+var dots=SHOPS.map(function(s,i){return el("circle",{r:5,fill:COL[i],stroke:"#0b0f17","stroke-width":2,opacity:0},line)});
+var hit=el("rect",{x:L.l,y:L.t,width:L.w,height:L.h,fill:"transparent"},line);
+
+function drawXLabels(){
+ xl.innerHTML="";var n=view.n,cnt=n<=7?n:6;
+ for(var j=0;j<cnt;j++){var idx=Math.round(j*(n-1)/(cnt-1));
+  var x=L.l+idx/(n-1)*L.w;
+  var t=el("text",{x:x,y:L.H-6,"text-anchor":j==0?"start":j==cnt-1?"end":"middle"},xl);
+  t.textContent=n<=7?DOW[view.ds[idx].dow]+" "+view.ds[idx].date.getDate():short(view.ds[idx].date)}
+}
+function yOf(v,ym){return L.t+(1-v/ym)*L.h}
+function drawLines(v){
+ var ym=v[O_Y];
+ for(var i=0;i<=4;i++){var y=L.t+L.h*i/4;gl[i].setAttribute("y1",y);gl[i].setAttribute("y2",y);gt[i].setAttribute("y",y+4);
+  var val=ym*(4-i)/4;gt[i].textContent=val>=1000?"$"+(val/1000).toFixed(val%1000?1:0).replace(/\.0$/,"")+"k":"$"+Math.round(val)}
+ for(var s=0;s<3;s++){var d="",first="",last="";
+  for(var k=0;k<P;k++){var x=L.l+k/(P-1)*L.w,y=yOf(v[O_L+s*P+k],ym);d+=(k?"L":"M")+x.toFixed(1)+" "+y.toFixed(1)}
+  paths[s].setAttribute("d",d);
+  areas[s].setAttribute("d",d+"L"+(L.l+L.w)+" "+(L.t+L.h)+"L"+L.l+" "+(L.t+L.h)+"Z")}
+}
+
+/* ---------- build bars ---------- */
+var bars=$("bars"),BR=44,BL=112,BW=330,bg=[];
+DRINKS.forEach(function(n,k){var g=el("g",{},bars);
+ var name=el("text",{x:0,y:BR/2+4,style:"fill:#cfd8e6;font-size:13px"},g);name.textContent=n;
+ el("rect",{x:BL,y:8,width:BW,height:BR-16,rx:6,fill:"#1a2334"},g);
+ var rect=el("rect",{x:BL,y:8,height:BR-16,rx:6,fill:"url(#bgrad)"},g);
+ var val=el("text",{y:BR/2+4,style:"fill:#e7ecf4;font-size:12.5px;font-weight:600"},g);
+ bg.push({g:g,rect:rect,val:val})});
+(function(){var d=el("defs",{},bars),gr=el("linearGradient",{id:"bgrad",x1:0,x2:1,y1:0,y2:0},d);
+ el("stop",{offset:"0%","stop-color":"#2b6df6"},gr);el("stop",{offset:"100%","stop-color":"#a06bff"},gr)})();
+function drawBars(v){
+ var m=v[O_BM]||1;
+ for(var k=0;k<8;k++){var w=Math.max(2,v[O_BV+k]/m*BW*.82),b=bg[k];
+  b.g.setAttribute("transform","translate(0 "+(v[O_BP+k]*BR).toFixed(1)+")");
+  b.rect.setAttribute("width",w.toFixed(1));
+  b.val.setAttribute("x",(BL+w+8).toFixed(1));b.val.textContent=Math.round(v[O_BV+k]).toLocaleString("en-US")}
+}
+
+/* ---------- build heat map ---------- */
+var heat=$("heat"),HL=44,HT=24,CW=(700-HL)/NH,CH=42,cells=[];
+HOURS.forEach(function(h,hi){var t=el("text",{x:HL+hi*CW+CW/2,y:14,"text-anchor":"middle"},heat);t.textContent=hourLabel(h)});
+DOW.forEach(function(d,r){var t=el("text",{x:0,y:HT+r*CH+CH/2+4},heat);t.textContent=d;
+ HOURS.forEach(function(h,hi){var rc=el("rect",{x:HL+hi*CW+1.5,y:HT+r*CH+1.5,width:CW-3,height:CH-3,rx:6,"data-r":r,"data-h":hi},heat);cells.push(rc)})});
+function drawHeat(v){var m=v[O_HM]||1;for(var i=0;i<cells.length;i++)cells[i].setAttribute("fill",ramp(Math.pow(v[O_H+i]/m,.9)))}
+
+/* ---------- hover: line chart ---------- */
+var tip=$("tip"),wrap=$("lineWrap");
+function showTip(e){
+ var r=line.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*L.W,n=view.n;
+ var idx=Math.max(0,Math.min(n-1,Math.round((x-L.l)/L.w*(n-1))));
+ var d=view.ds[idx],px=L.l+idx/(n-1)*L.w,ym=cur[O_Y],tot=0,hh="<b>"+fmtDate(d.date)+"</b>";
+ guide.setAttribute("x1",px);guide.setAttribute("x2",px);guide.setAttribute("opacity",1);
+ for(var s=0;s<3;s++){tot+=d.sales[s];dots[s].setAttribute("cx",px);dots[s].setAttribute("cy",yOf(d.sales[s],ym));dots[s].setAttribute("opacity",1);
+  hh+='<div><span><i style="background:'+COL[s]+'"></i>'+SHOPS[s]+"</span><span>"+money(d.sales[s])+"</span></div>"}
+ hh+='<div class="t"><span>Total</span><span>'+money(tot)+"</span></div>";
+ tip.innerHTML=hh;tip.style.opacity=1;
+ var sx=px/L.W*r.width,tw=tip.offsetWidth;
+ tip.style.left=(sx+16+tw>r.width?sx-tw-16:sx+16)+"px";tip.style.top="10px";
+}
+function hideTip(){tip.style.opacity=0;guide.setAttribute("opacity",0);dots.forEach(function(c){c.setAttribute("opacity",0)})}
+hit.addEventListener("pointermove",showTip);hit.addEventListener("pointerdown",showTip);hit.addEventListener("pointerleave",hideTip);
+
+/* hover: heat map */
+var tip2=$("tip2");
+heat.addEventListener("pointermove",function(e){
+ var t=e.target;if(!t.hasAttribute||!t.hasAttribute("data-r")){tip2.style.opacity=0;return}
+ var r=+t.getAttribute("data-r"),h=+t.getAttribute("data-h"),c=tgt[O_H+r*NH+h],H=HOURS[h],br=heat.getBoundingClientRect();
+ var weeks=0;view.ds.forEach(function(d){if(d.dow===r)weeks++});
+ tip2.innerHTML="<b>"+DOW[r]+" "+hourLabel(H).replace("a"," am").replace("p"," pm")+"</b><div><span>Orders</span><span>"+c.toLocaleString("en-US")+"</span></div>"+(weeks?'<div><span>Per '+DOW[r]+"</span><span>"+Math.round(c/weeks)+"</span></div>":"");
+ tip2.style.opacity=1;var px=(e.clientX-br.left),tw=tip2.offsetWidth;
+ tip2.style.left=(px+16+tw>br.width?px-tw-16:px+16)+"px";tip2.style.top=(e.clientY-br.top-10)+"px"});
+heat.addEventListener("pointerleave",function(){tip2.style.opacity=0});
+
+/* ---------- KPIs ---------- */
+function drawKpi(v){
+ $("k0").textContent=money(v[O_K]);$("k1").textContent=Math.round(v[O_K+1]).toLocaleString("en-US");$("k2").textContent=money(v[O_K+2],2)}
+function setKpiText(){
+ var n=view.n,lab=n===90?"last 90 days":"last "+n+" days";
+ $("s0").textContent=money(view.sales/n)+" per day · "+lab;
+ $("s1").textContent=Math.round(view.orders/n).toLocaleString("en-US")+" per day across 3 shops";
+ $("s2").textContent="per order, incl. food";
+ $("k3").textContent=DRINKS[view.best];
+ $("s3").textContent=view.cups[view.best].toLocaleString("en-US")+" cups sold";
+}
+
+/* ---------- animation ---------- */
+function ease(t){return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2}
+function render(v){drawKpi(v);drawLines(v);drawBars(v);drawHeat(v)}
+function step(now){
+ var t=Math.min(1,(now-t0)/DUR),e=ease(t);
+ for(var i=0;i<SIZE;i++)cur[i]=from[i]+(tgt[i]-from[i])*e;
+ render(cur);
+ raf=t<1?requestAnimationFrame(step):0;
+}
+function go(n,first){
+ N=n;tgt=compute(n);from=Float64Array.from(cur);
+ if(first){for(var i=0;i<SIZE;i++)from[i]=0;for(i=0;i<8;i++)from[O_BP+i]=tgt[O_BP+i];from[O_Y]=tgt[O_Y];from[O_BM]=tgt[O_BM];from[O_HM]=tgt[O_HM];DUR=1100}else DUR=750;
+ setKpiText();drawXLabels();hideTip();
+ t0=performance.now();if(!raf)raf=requestAnimationFrame(step);
+}
+$("btns").addEventListener("click",function(e){
+ var b=e.target.closest("button");if(!b)return;
+ Array.prototype.forEach.call($("btns").children,function(x){x.classList.toggle("on",x===b)});
+ go(+b.dataset.n);
+});
+go(90,true);
+})();
+</script>
+</body>
+</html>

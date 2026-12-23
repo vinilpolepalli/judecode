@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solar System</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #02030a; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+  canvas.drag { cursor: grabbing; }
+  #labels { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+  .label { position: absolute; left: 0; top: 0; color: #fff; font-size: 13px; letter-spacing: 0.05em; white-space: nowrap; text-shadow: 0 0 3px #000, 0 0 8px #000; will-change: transform; display: none; }
+  #hud { position: fixed; left: 16px; bottom: 14px; color: rgba(255,255,255,0.55); font-size: 12px; letter-spacing: 0.04em; pointer-events: none; text-shadow: 0 0 4px #000; user-select: none; }
+  #hud b { color: rgba(255,255,255,0.85); font-weight: 600; }
+  #paused { position: fixed; top: 14px; right: 16px; color: rgba(255,255,255,0.8); font-size: 12px; letter-spacing: 0.2em; pointer-events: none; display: none; text-shadow: 0 0 4px #000; }
+  #msg { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; color: #fff; text-align: center; padding: 24px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="labels"></div>
+<div id="hud"><b>Drag</b> look around &nbsp;·&nbsp; <b>Scroll</b> zoom &nbsp;·&nbsp; <b>L</b> names &nbsp;·&nbsp; <b>Space</b> pause</div>
+<div id="paused">PAUSED</div>
+<div id="msg"></div>
+<script>
+try {
+(() => {
+  'use strict';
+
+  const canvas = document.getElementById('c');
+  const labelsEl = document.getElementById('labels');
+  const pausedEl = document.getElementById('paused');
+  const msgEl = document.getElementById('msg');
+
+  function fail(text) {
+    msgEl.textContent = text;
+    msgEl.style.display = 'flex';
+  }
+
+  const gl = canvas.getContext('webgl', { antialias: true, alpha: false });
+  if (!gl) { fail('Sorry, your browser does not support WebGL.'); return; }
+
+  /* ---------- tiny matrix helpers (column-major) ---------- */
+  const M = {
+    mul(a, b) {
+      const o = new Float32Array(16);
+      for (let c = 0; c < 4; c++)
+        for (let r = 0; r < 4; r++) {
+          let s = 0;
+          for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k];
+          o[c * 4 + r] = s;
+        }
+      return o;
+    },
+    perspective(fovy, aspect, n, f) {
+      const t = 1 / Math.tan(fovy / 2), o = new Float32Array(16);
+      o[0] = t / aspect; o[5] = t;
+      o[10] = (f + n) / (n - f); o[11] = -1;
+      o[14] = 2 * f * n / (n - f);
+      return o;
+    },
+    lookAt(e, c, u) {
+      let zx = e[0] - c[0], zy = e[1] - c[1], zz = e[2] - c[2];
+      let l = Math.hypot(zx, zy, zz); zx /= l; zy /= l; zz /= l;
+      let xx = u[1] * zz - u[2] * zy, xy = u[2] * zx - u[0] * zz, xz = u[0] * zy - u[1] * zx;
+      l = Math.hypot(xx, xy, xz); xx /= l; xy /= l; xz /= l;
+      const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+      return new Float32Array([
+        xx, yx, zx, 0,
+        xy, yy, zy, 0,
+        xz, yz, zz, 0,
+        -(xx * e[0] + xy * e[1] + xz * e[2]),
+        -(yx * e[0] + yy * e[1] + yz * e[2]),
+        -(zx * e[0] + zy * e[1] + zz * e[2]), 1
+      ]);
+    },
+    model(pos, tilt, spin, scale) {
+      const cy = Math.cos(spin), sy = Math.sin(spin);
+      const cx = Math.cos(tilt), sx = Math.sin(tilt);
+      const ry = new Float32Array([cy, 0, -sy, 0, 0, 1, 0, 0, sy, 0, cy, 0, 0, 0, 0, 1]);
+      const rx = new Float32Array([1, 0, 0, 0, 0, cx, sx, 0, 0, -sx, cx, 0, 0, 0, 0, 1]);
+      const m = M.mul(rx, ry);
+      for (let i = 0; i < 12; i++) m[i] *= scale;
+      m[12] = pos[0]; m[13] = pos[1]; m[14] = pos[2];
+      return m;
+    },
+    scale(s) {
+      const m = new Float32Array(16);
+      m[0] = s; m[5] = s; m[10] = s; m[15] = 1;
+      return m;
+    }
+  };
+
+  /* ---------- shader helpers ---------- */
+  function compile(type, src) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  }
+  function program(vs, fs) {
+    const p = gl.createProgram();
+    gl.attachShader(p, compile(gl.VERTEX_SHADER, vs));
+    gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const u = {}, a = {};
+    const nu = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < nu; i++) {
+      const info = gl.getActiveUniform(p, i);
+      u[info.name] = gl.getUniformLocation(p, info.name);
+    }
+    const na = gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES);
+    for (let i = 0; i < na; i++) {
+      const info = gl.getActiveAttrib(p, i);
+      a[info.name] = gl.getAttribLocation(p, info.name);
+    }
+    return { p, u, a };
+  }
+  function buffer(target, data) {
+    const b = gl.createBuffer();
+    gl.bindBuffer(target, b);
+    gl.bufferData(target, data, gl.STATIC_DRAW);
+    return b;
+  }
+
+  const FRAG_PRECISION = `
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+    #else
+    precision mediump float;
+    #endif
+  `;
+
+  const NOISE = `
+    float hash(vec3 p) {
+      p = 50.0 * fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419));
+      return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+    }
+    float vnoise(vec3 x) {
+      vec3 i = floor(x), f = fract(x);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+        mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y),
+        f.z);
+    }
+    float fbm(vec3 p) {
+      float a = 0.5, s = 0.0;
+      for (int i = 0; i < 5; i++) {
+        s += a * vnoise(p);
+        p = p * 2.03 + vec3(1.7, 9.2, 3.1);
+        a *= 0.5;
+      }
+      return s;
+    }
+  `;
+
+  /* ---------- programs ---------- */
+  const SPHERE_VS = `
+    attribute vec3 aPos;
+    uniform mat4 uModel, uViewProj;
+    varying vec3 vObj, vWorld, vNormal;
+    void main() {
+      vObj = aPos;
+      vWorld = (uModel * vec4(aPos, 1.0)).xyz;
+      vNormal = (uModel * vec4(aPos, 0.0)).xyz;
+      gl_Position = uViewProj * vec4(vWorld, 1.0);
+    }
+  `;
+
+  const planetProg = program(SPHERE_VS, FRAG_PRECISION + NOISE + `
+    varying vec3 vObj, vWorld, vNormal;
+    uniform vec3 uColA, uColB, uAtmo, uEye;
+    uniform float uBandMix, uBandFreq, uWarp, uNoise, uStretch, uSharp, uThresh, uPolar, uCloud, uTime;
+    void main() {
+      vec3 p = normalize(vObj);
+      float n = fbm(p * vec3(1.0, uStretch, 1.0) * uNoise);
+      float band = 0.5 + 0.5 * sin(p.y * uBandFreq + (n - 0.5) * uWarp * 2.0);
+      float t = mix(n, band, uBandMix);
+      t = smoothstep(uThresh - uSharp, uThresh + uSharp, t);
+      vec3 col = mix(uColA, uColB, t);
+      col *= 0.8 + 0.4 * fbm(p * uNoise * 4.0 + 7.0);
+      float cap = smoothstep(uPolar, uPolar + 0.05, abs(p.y) + (n - 0.5) * 0.12);
+      col = mix(col, vec3(0.93, 0.95, 1.0), cap);
+      float cl = smoothstep(0.5, 0.75, fbm(p * vec3(3.0, 6.0, 3.0) + vec3(uTime * 0.02, 3.0, 0.0))) * uCloud;
+      col = mix(col, vec3(1.0), cl);
+
+      vec3 N = normalize(vNormal);
+      vec3 L = normalize(-vWorld);
+      vec3 V = normalize(uEye - vWorld);
+      float d = max(dot(N, L), 0.0);
+      vec3 lin = pow(col, vec3(2.2));
+      vec3 c = lin * (0.03 + 1.5 * d);
+      float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+      c += uAtmo * rim * (0.15 + d);
+      gl_FragColor = vec4(pow(c, vec3(1.0 / 2.2)), 1.0);
+    }
+  `);
+
+  const sunProg = program(SPHERE_VS, FRAG_PRECISION + NOISE + `
+    varying vec3 vObj, vWorld, vNormal;
+    uniform vec3 uEye;
+    uniform float uTime;
+    void main() {
+      vec3 p = normalize(vObj);
+      float n = fbm(p * 3.0 + vec3(uTime * 0.03));
+      float n2 = fbm(p * 9.0 - vec3(0.0, uTime * 0.05, 0.0));
+      vec3 col = mix(vec3(1.0, 0.35, 0.02), vec3(1.0, 0.88, 0.35), smoothstep(0.25, 0.75, n * 0.7 + n2 * 0.3));
+      float mu = max(dot(normalize(vNormal), normalize(uEye - vWorld)), 0.0);
+      col *= 0.55 + 0.75 * sqrt(mu);
+      gl_FragColor = vec4(col * 1.15, 1.0);
+    }
+  `);
+
+  const ringProg = program(`
+    attribute vec3 aPos;
+    uniform mat4 uModel, uViewProj;
+    varying vec3 vObj, vWorld;
+    void main() {
+      vObj = aPos;
+      vWorld = (uModel * vec4(aPos, 1.0)).xyz;
+      gl_Position = uViewProj * vec4(vWorld, 1.0);
+    }
+  `, FRAG_PRECISION + `
+    varying vec3 vObj, vWorld;
+    uniform vec3 uCenter;
+    uniform float uR, uIn, uOut;
+    float h(float x) { return fract(sin(x * 127.1) * 43758.5453); }
+    void main() {
+      float r = length(vObj.xz);
+      float t = (r - uIn) / (uOut - uIn);
+      float a = 0.28;
+      a = mix(a, 0.92, smoothstep(0.17, 0.23, t));
+      a = mix(a, 0.04, smoothstep(0.56, 0.58, t));
+      a = mix(a, 0.70, smoothstep(0.65, 0.67, t));
+      a *= 1.0 - 0.85 * (1.0 - smoothstep(0.0, 0.012, abs(t - 0.9)));
+      a *= 0.7 + 0.3 * h(floor(r * 140.0));
+      a *= 0.88 + 0.12 * sin(r * 90.0);
+      a *= smoothstep(0.0, 0.015, t) * (1.0 - smoothstep(0.985, 1.0, t));
+      if (a < 0.01) discard;
+
+      vec3 col = mix(vec3(0.62, 0.55, 0.42), vec3(0.88, 0.80, 0.64), h(floor(r * 60.0)));
+      vec3 wp = vWorld - uCenter;
+      vec3 L = normalize(-vWorld);
+      float b = dot(wp, L);
+      float disc = b * b - (dot(wp, wp) - uR * uR);
+      float shadow = smoothstep(0.0, uR * uR * 0.05, disc) * step(b, 0.0);
+      col *= 0.12 + 0.95 * (1.0 - 0.9 * shadow);
+      gl_FragColor = vec4(col, a);
+    }
+  `);
+
+  const orbitProg = program(`
+    attribute vec3 aPos;
+    uniform mat4 uMVP;
+    void main() { gl_Position = uMVP * vec4(aPos, 1.0); }
+  `, FRAG_PRECISION + `
+    uniform float uAlpha;
+    void main() { gl_FragColor = vec4(0.6, 0.7, 1.0, uAlpha); }
+  `);
+
+  const starProg = program(`
+    attribute vec3 aPos;
+    attribute vec3 aColor;
+    attribute vec2 aInfo;
+    uniform mat4 uViewProj;
+    uniform float uTime, uDpr;
+    varying vec3 vColor;
+    void main() {
+      float tw = 0.82 + 0.18 * sin(uTime * (0.6 + aInfo.y * 2.0) + aInfo.y * 60.0);
+      vColor = aColor * tw;
+      gl_PointSize = aInfo.x * uDpr;
+      gl_Position = uViewProj * vec4(aPos, 1.0);
+    }
+  `, FRAG_PRECISION + `
+    varying vec3 vColor;
+    void main() {
+      float d = length(gl_PointCoord - 0.5) * 2.0;
+      if (d > 1.0) discard;
+      float a = pow(1.0 - d, 1.6);
+      gl_FragColor = vec4(vColor * a, 1.0);
+    }
+  `);
+
+  const glowProg = program(`
+    attribute vec2 aQuad;
+    uniform mat4 uView, uProj;
+    uniform float uSize, uShift;
+    varying vec2 vUV;
+    void main() {
+      vec3 c = (uView * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+      c -= normalize(c) * uShift;
+      c.xy += aQuad * uSize;
+      vUV = aQuad;
+      gl_Position = uProj * vec4(c, 1.0);
+    }
+  `, FRAG_PRECISION + `
+    varying vec2 vUV;
+    void main() {
+      float r = length(vUV);
+      float edge = 1.0 - smoothstep(0.75, 1.0, r);
+      float halo = exp(-r * 6.5) * 0.9;
+      float core = exp(-r * r * 90.0) * 0.7;
+      vec3 col = vec3(1.0, 0.62, 0.22) * halo + vec3(1.0, 0.85, 0.55) * core;
+      gl_FragColor = vec4(col * edge, 1.0);
+    }
+  `);
+
+  /* ---------- geometry ---------- */
+  // unit sphere
+  const SEG_LAT = 48, SEG_LON = 64;
+  const sphereVerts = [], sphereIdx = [];
+  for (let i = 0; i <= SEG_LAT; i++) {
+    const th = i / SEG_LAT * Math.PI;
+    for (let j = 0; j <= SEG_LON; j++) {
+      const ph = j / SEG_LON * Math.PI * 2;
+      sphereVerts.push(Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph));
+    }
+  }
+  for (let i = 0; i < SEG_LAT; i++)
+    for (let j = 0; j < SEG_LON; j++) {
+      const a = i * (SEG_LON + 1) + j, b = a + SEG_LON + 1;
+      sphereIdx.push(a, a + 1, b, a + 1, b + 1, b);
+    }
+  const sphereVBO = buffer(gl.ARRAY_BUFFER, new Float32Array(sphereVerts));
+  const sphereIBO = buffer(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(sphereIdx));
+
+  // Saturn ring (in planet radii)
+  const RING_IN = 1.25, RING_OUT = 2.35, RING_SEG = 192;
+  const ringVerts = [];
+  for (let k = 0; k <= RING_SEG; k++) {
+    const a = k / RING_SEG * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+    ringVerts.push(c * RING_IN, 0, s * RING_IN, c * RING_OUT, 0, s * RING_OUT);
+  }
+  const ringVBO = buffer(gl.ARRAY_BUFFER, new Float32Array(ringVerts));
+  const RING_COUNT = (RING_SEG + 1) * 2;
+
+  // orbit circle
+  const ORBIT_SEG = 256;
+  const orbitVerts = [];
+  for (let k = 0; k <= ORBIT_SEG; k++) {
+    const a = k / ORBIT_SEG * Math.PI * 2;
+    orbitVerts.push(Math.cos(a), 0, Math.sin(a));
+  }
+  const orbitVBO = buffer(gl.ARRAY_BUFFER, new Float32Array(orbitVerts));
+
+  // glow quad
+  const quadVBO = buffer(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]));
+
+  // stars
+  function mulberry32(a) {
+    return () => {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  const rnd = mulberry32(20240607);
+  const STAR_UNIFORM = 6000, STAR_BAND = 4000, STAR_RADIUS = 2000;
+  const starData = new Float32Array((STAR_UNIFORM + STAR_BAND) * 8);
+  {
+    // Milky-Way-like band around a tilted great circle
+    let n = [0.3, 1.0, 0.25];
+    let l = Math.hypot(...n); n = n.map(v => v / l);
+    let u = [n[1] * 0 - n[2] * 1, n[2] * 0 - n[0] * 0, n[0] * 1 - n[1] * 0];
+    l = Math.hypot(...u); u = u.map(v => v / l);
+    const w = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]];
+    for (let i = 0; i < STAR_UNIFORM + STAR_BAND; i++) {
+      let d;
+      const band = i >= STAR_UNIFORM;
+      if (band) {
+        const th = rnd() * Math.PI * 2;
+        const g = (rnd() + rnd() + rnd() + rnd() - 2) * 0.35;
+        d = [0, 1, 2].map(k => Math.cos(th) * u[k] + Math.sin(th) * w[k] + n[k] * g);
+      } else {
+        const z = rnd() * 2 - 1, a = rnd() * Math.PI * 2, s = Math.sqrt(1 - z * z);
+        d = [s * Math.cos(a), z, s * Math.sin(a)];
+      }
+      const dl = Math.hypot(d[0], d[1], d[2]);
+      const mag = Math.pow(rnd(), 3);
+      const bright = (band ? 0.35 : 0.5) + mag * 0.7 + rnd() * 0.15;
+      const temp = rnd();
+      const col = temp < 0.2 ? [0.7, 0.8, 1.0] : temp < 0.8 ? [1.0, 1.0, 1.0] : [1.0, 0.82, 0.62];
+      const o = i * 8;
+      starData[o] = d[0] / dl * STAR_RADIUS;
+      starData[o + 1] = d[1] / dl * STAR_RADIUS;
+      starData[o + 2] = d[2] / dl * STAR_RADIUS;
+      starData[o + 3] = col[0] * bright;
+      starData[o + 4] = col[1] * bright;
+      starData[o + 5] = col[2] * bright;
+      starData[o + 6] = 1.2 + mag * 2.6;
+      starData[o + 7] = rnd();
+    }
+  }
+  const starVBO = buffer(gl.ARRAY_BUFFER, starData);
+  const STAR_COUNT = STAR_UNIFORM + STAR_BAND;
+
+  /* ---------- scene data ---------- */
+  const SUN_R = 6;
+  // dist / r: scene units; period: years (orbital speed is compressed so the outer planets still move)
+  const PLANETS = [
+    { name: 'Mercury', dist: 12, r: 0.9, period: 0.24, tilt: 0.0,  spin: 0.3,  phase: 0.5,
+      a: [0.58, 0.55, 0.52], b: [0.32, 0.30, 0.29], bandMix: 0.0, bandFreq: 0, warp: 0, noise: 5, stretch: 1, sharp: 0.3, thresh: 0.5, polar: 2, cloud: 0, atmo: [0, 0, 0] },
+    { name: 'Venus', dist: 17, r: 1.5, period: 0.62, tilt: 3.0,  spin: -0.2, phase: 2.4,
+      a: [0.92, 0.78, 0.48], b: [0.78, 0.58, 0.32], bandMix: 0.45, bandFreq: 9, warp: 3, noise: 2, stretch: 1.5, sharp: 0.4, thresh: 0.5, polar: 2, cloud: 0, atmo: [0.35, 0.25, 0.1] },
+    { name: 'Earth', dist: 23, r: 1.6, period: 1.0, tilt: 0.41, spin: 1.2,  phase: 4.1,
+      a: [0.05, 0.22, 0.62], b: [0.22, 0.48, 0.20], bandMix: 0.0, bandFreq: 0, warp: 0, noise: 2.2, stretch: 1, sharp: 0.02, thresh: 0.55, polar: 0.86, cloud: 0.75, atmo: [0.2, 0.45, 1.0] },
+    { name: 'Mars', dist: 29, r: 1.1, period: 1.88, tilt: 0.44, spin: 1.1,  phase: 1.2,
+      a: [0.78, 0.36, 0.17], b: [0.48, 0.20, 0.11], bandMix: 0.0, bandFreq: 0, warp: 0, noise: 3, stretch: 1, sharp: 0.3, thresh: 0.5, polar: 0.94, cloud: 0, atmo: [0.15, 0.06, 0.03] },
+    { name: 'Jupiter', dist: 44, r: 4.2, period: 11.86, tilt: 0.05, spin: 2.6, phase: 5.3,
+      a: [0.88, 0.74, 0.55], b: [0.58, 0.36, 0.24], bandMix: 0.9, bandFreq: 24, warp: 2.5, noise: 2.5, stretch: 4, sharp: 0.3, thresh: 0.5, polar: 2, cloud: 0, atmo: [0.1, 0.07, 0.04] },
+    { name: 'Saturn', dist: 62, r: 3.6, period: 29.4, tilt: 0.47, spin: 2.3, phase: 3.3, ring: true,
+      a: [0.93, 0.83, 0.58], b: [0.72, 0.60, 0.40], bandMix: 0.85, bandFreq: 18, warp: 1.5, noise: 2, stretch: 4, sharp: 0.4, thresh: 0.5, polar: 2, cloud: 0, atmo: [0.1, 0.09, 0.05] },
+    { name: 'Uranus', dist: 77, r: 2.5, period: 84, tilt: 1.71, spin: -1.5, phase: 0.1,
+      a: [0.58, 0.85, 0.88], b: [0.48, 0.76, 0.84], bandMix: 0.35, bandFreq: 10, warp: 1, noise: 2, stretch: 2, sharp: 0.5, thresh: 0.5, polar: 2, cloud: 0, atmo: [0.1, 0.25, 0.28] },
+    { name: 'Neptune', dist: 90, r: 2.4, period: 165, tilt: 0.49, spin: 1.6, phase: 2.0,
+      a: [0.22, 0.38, 0.92], b: [0.12, 0.22, 0.68], bandMix: 0.55, bandFreq: 13, warp: 2.2, noise: 2.5, stretch: 3, sharp: 0.4, thresh: 0.5, polar: 2, cloud: 0, atmo: [0.08, 0.15, 0.4] }
+  ];
+  const EARTH_SECONDS = 20;
+  for (const p of PLANETS) {
+    p.omega = Math.PI * 2 / (EARTH_SECONDS * Math.sqrt(p.period));
+    p.pos = [0, 0, 0];
+    p.el = document.createElement('div');
+    p.el.className = 'label';
+    p.el.textContent = p.name;
+    labelsEl.appendChild(p.el);
+    p.visual = p.ring ? p.r * RING_OUT : p.r;
+  }
+
+  /* ---------- state ---------- */
+  const FOV = 50 * Math.PI / 180;
+  const MIN_DIST = 12, MAX_DIST = 500;
+  let yaw = 0.6, pitch = 0.42, dist = 190, distTarget = 190, vYaw = 0, vPitch = 0;
+  let paused = false, labelsOn = true;
+  let simT = 0, timeScale = 1;
+  let dpr = 1;
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(1, Math.floor(window.innerWidth * dpr));
+    const h = Math.max(1, Math.floor(window.innerHeight * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    gl.viewport(0, 0, w, h);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  /* ---------- input ---------- */
+  const pointers = new Map();
+  let pinchDist = 0;
+  const clampDist = d => Math.min(MAX_DIST, Math.max(MIN_DIST, d));
+  const clampPitch = p => Math.min(1.5, Math.max(-1.5, p));
+  const pointerGap = () => {
+    const [a, b] = [...pointers.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y) || 1;
+  };
+
+  canvas.addEventListener('pointerdown', e => {
+    canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    canvas.classList.add('drag');
+    vYaw = vPitch = 0;
+    if (pointers.size === 2) pinchDist = pointerGap();
+  });
+  canvas.addEventListener('pointermove', e => {
+    const p = pointers.get(e.pointerId);
+    if (!p) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    p.x = e.clientX; p.y = e.clientY;
+    if (pointers.size === 1) {
+      vYaw = -dx * 0.005;
+      vPitch = dy * 0.005;
+      yaw += vYaw;
+      pitch = clampPitch(pitch + vPitch);
+    } else if (pointers.size === 2) {
+      const g = pointerGap();
+      distTarget = clampDist(distTarget * pinchDist / g);
+      pinchDist = g;
+    }
+  });
+  const endPointer = e => {
+    pointers.delete(e.pointerId);
+    if (pointers.size === 0) canvas.classList.remove('drag');
+    if (pointers.size === 2) pinchDist = pointerGap();
+    if (pointers.size > 0) vYaw = vPitch = 0;
+  };
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    let d = e.deltaY;
+    if (e.deltaMode === 1) d *= 33;
+    else if (e.deltaMode === 2) d *= window.innerHeight;
+    distTarget = clampDist(distTarget * Math.exp(Math.max(-300, Math.min(300, d)) * 0.0012));
+  }, { passive: false });
+
+  window.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.code === 'Space') {
+      e.preventDefault();
+      if (!e.repeat) {
+        paused = !paused;
+        pausedEl.style.display = paused ? 'block' : 'none';
+      }
+    } else if (e.key === 'l' || e.key === 'L') {
+      if (!e.repeat) {
+        labelsOn = !labelsOn;
+        labelsEl.style.display = labelsOn ? 'block' : 'none';
+      }
+    }
+  });
+
+  /* ---------- rendering ---------- */
+  function bindAttrib(prog, name, buf, size, stride, offset) {
+    const loc = prog.a[name];
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, size, gl.FLOAT, false, stride || 0, offset || 0);
+  }
+  function unbindAttribs(prog) {
+    for (const k in prog.a) gl.disableVertexAttribArray(prog.a[k]);
+  }
+
+  function drawSphere(prog) {
+    bindAttrib(prog, 'aPos', sphereVBO, 3);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, sphereIBO);
+    gl.drawElements(gl.TRIANGLES, sphereIdx.length, gl.UNSIGNED_SHORT, 0);
+    unbindAttribs(prog);
+  }
+
+  function updateLabels(viewProj, eye, W, H) {
+    const focal = proj[5];
+    for (const p of PLANETS) {
+      const x = p.pos[0], y = p.pos[1], z = p.pos[2];
+      const cw = viewProj[3] * x + viewProj[7] * y + viewProj[11] * z + viewProj[15];
+      let visible = cw > 0.1;
+      let sx = 0, sy = 0, pr = 0;
+      if (visible) {
+        const cx = viewProj[0] * x + viewProj[4] * y + viewProj[8] * z + viewProj[12];
+        const cy = viewProj[1] * x + viewProj[5] * y + viewProj[9] * z + viewProj[13];
+        sx = (cx / cw * 0.5 + 0.5) * W;
+        sy = (1 - (cy / cw * 0.5 + 0.5)) * H;
+        pr = p.visual * focal / cw * H * 0.5;
+        // hidden behind the sun?
+        const dx = x - eye[0], dy = y - eye[1], dz = z - eye[2];
+        const t = Math.min(1, Math.max(0, -(eye[0] * dx + eye[1] * dy + eye[2] * dz) / (dx * dx + dy * dy + dz * dz)));
+        if (Math.hypot(eye[0] + dx * t, eye[1] + dy * t, eye[2] + dz * t) < SUN_R) visible = false;
+        if (sx < -100 || sx > W + 100 || sy < -50 || sy > H + 50) visible = false;
+      }
+      if (visible) {
+        p.el.style.display = 'block';
+        p.el.style.transform = 'translate(' + Math.round(sx + pr + 6) + 'px,' + Math.round(sy) + 'px) translateY(-50%)';
+      } else {
+        p.el.style.display = 'none';
+      }
+    }
+  }
+
+  let proj;
+  let last = performance.now();
+
+  function frame(now) {
+    const dt = Math.min((now - last) / 1000, 0.1);
+    last = now;
+
+    resize();
+    const W = canvas.width, H = canvas.height;
+
+    timeScale += ((paused ? 0 : 1) - timeScale) * (1 - Math.exp(-dt * 8));
+    simT += dt * timeScale;
+
+    // camera
+    if (pointers.size === 0) {
+      yaw += vYaw;
+      pitch = clampPitch(pitch + vPitch);
+    }
+    const decay = Math.pow(0.9, dt * 60);
+    vYaw *= decay; vPitch *= decay;
+    if (Math.abs(vYaw) < 1e-5) vYaw = 0;
+    if (Math.abs(vPitch) < 1e-5) vPitch = 0;
+    dist *= Math.exp(Math.log(distTarget / dist) * (1 - Math.exp(-dt * 10)));
+
+    const cp = Math.cos(pitch);
+    const eye = [dist * cp * Math.sin(yaw), dist * Math.sin(pitch), dist * cp * Math.cos(yaw)];
+    const view = M.lookAt(eye, [0, 0, 0], [0, 1, 0]);
+    proj = M.perspective(FOV, W / H, 0.3, 6000);
+    const viewProj = M.mul(proj, view);
+
+    gl.clearColor(0.004, 0.006, 0.018, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    // stars (no camera translation: they sit at infinity)
+    const viewRot = new Float32Array(view);
+    viewRot[12] = viewRot[13] = viewRot[14] = 0;
+    gl.disable(gl.DEPTH_TEST);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.useProgram(starProg.p);
+    gl.uniformMatrix4fv(starProg.u.uViewProj, false, M.mul(proj, viewRot));
+    gl.uniform1f(starProg.u.uTime, now / 1000);
+    gl.uniform1f(starProg.u.uDpr, dpr);
+    bindAttrib(starProg, 'aPos', starVBO, 3, 32, 0);
+    bindAttrib(starProg, 'aColor', starVBO, 3, 32, 12);
+    bindAttrib(starProg, 'aInfo', starVBO, 2, 32, 24);
+    gl.drawArrays(gl.POINTS, 0, STAR_COUNT);
+    unbindAttribs(starProg);
+
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+
+    // orbit paths
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    gl.useProgram(orbitProg.p);
+    gl.uniform1f(orbitProg.u.uAlpha, 0.16);
+    bindAttrib(orbitProg, 'aPos', orbitVBO, 3);
+    for (const p of PLANETS) {
+      gl.uniformMatrix4fv(orbitProg.u.uMVP, false, M.mul(viewProj, M.scale(p.dist)));
+      gl.drawArrays(gl.LINE_STRIP, 0, ORBIT_SEG + 1);
+    }
+    unbindAttribs(orbitProg);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+
+    // sun
+    gl.useProgram(sunProg.p);
+    gl.uniformMatrix4fv(sunProg.u.uModel, false, M.model([0, 0, 0], 0, simT * 0.05, SUN_R));
+    gl.uniformMatrix4fv(sunProg.u.uViewProj, false, viewProj);
+    gl.uniform3fv(sunProg.u.uEye, eye);
+    gl.uniform1f(sunProg.u.uTime, simT);
+    drawSphere(sunProg);
+
+    // planets
+    gl.useProgram(planetProg.p);
+    gl.uniformMatrix4fv(planetProg.u.uViewProj, false, viewProj);
+    gl.uniform3fv(planetProg.u.uEye, eye);
+    gl.uniform1f(planetProg.u.uTime, simT);
+    for (const p of PLANETS) {
+      const ang = p.phase + p.omega * simT;
+      p.pos[0] = p.dist * Math.cos(ang);
+      p.pos[2] = -p.dist * Math.sin(ang);
+      p.model = M.model(p.pos, p.tilt, p.spin * simT, p.r);
+      const u = planetProg.u;
+      gl.uniformMatrix4fv(u.uModel, false, p.model);
+      gl.uniform3fv(u.uColA, p.a);
+      gl.uniform3fv(u.uColB, p.b);
+      gl.uniform3fv(u.uAtmo, p.atmo);
+      gl.uniform1f(u.uBandMix, p.bandMix);
+      gl.uniform1f(u.uBandFreq, p.bandFreq);
+      gl.uniform1f(u.uWarp, p.warp);
+      gl.uniform1f(u.uNoise, p.noise);
+      gl.uniform1f(u.uStretch, p.stretch);
+      gl.uniform1f(u.uSharp, p.sharp);
+      gl.uniform1f(u.uThresh, p.thresh);
+      gl.uniform1f(u.uPolar, p.polar);
+      gl.uniform1f(u.uCloud, p.cloud);
+      drawSphere(planetProg);
+    }
+
+    // rings
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    gl.useProgram(ringProg.p);
+    gl.uniformMatrix4fv(ringProg.u.uViewProj, false, viewProj);
+    gl.uniform1f(ringProg.u.uIn, RING_IN);
+    gl.uniform1f(ringProg.u.uOut, RING_OUT);
+    bindAttrib(ringProg, 'aPos', ringVBO, 3);
+    for (const p of PLANETS) {
+      if (!p.ring) continue;
+      gl.uniformMatrix4fv(ringProg.u.uModel, false, p.model);
+      gl.uniform3fv(ringProg.u.uCenter, p.pos);
+      gl.uniform1f(ringProg.u.uR, p.r);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, RING_COUNT);
+    }
+    unbindAttribs(ringProg);
+
+    // sun glow
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.useProgram(glowProg.p);
+    gl.uniformMatrix4fv(glowProg.u.uView, false, view);
+    gl.uniformMatrix4fv(glowProg.u.uProj, false, proj);
+    gl.uniform1f(glowProg.u.uSize, 34);
+    gl.uniform1f(glowProg.u.uShift, SUN_R + 1);
+    bindAttrib(glowProg, 'aQuad', quadVBO, 2);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    unbindAttribs(glowProg);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+
+    if (labelsOn) updateLabels(viewProj, eye, W / dpr, H / dpr);
+
+    requestAnimationFrame(frame);
+  }
+
+  requestAnimationFrame(frame);
+})();
+} catch (err) {
+  const m = document.getElementById('msg');
+  m.textContent = 'Could not start the solar system: ' + err.message;
+  m.style.display = 'flex';
+}
+</script>
+</body>
+</html>

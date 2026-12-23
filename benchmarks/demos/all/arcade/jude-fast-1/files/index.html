@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Space Raiders</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; image-rendering: pixelated; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+  // Low-res logical canvas, scaled up to fill the window for a chunky look.
+  const H = 224;
+  let W = 300;
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+
+  function resize() {
+    W = Math.max(200, Math.round(H * innerWidth / innerHeight));
+    canvas.width = W;
+    canvas.height = H;
+    ctx.imageSmoothingEnabled = false;
+    initStars();
+  }
+
+  // Sprites (1 = pixel)
+  const ALIEN_A = [
+    "..#....#..",
+    "...#..#...",
+    "..######..",
+    ".##.##.##.",
+    "##########",
+    "#.######.#",
+    "#.#....#.#",
+    "...##.##..",
+  ];
+  const ALIEN_B = [
+    "..#....#..",
+    "#..#..#..#",
+    "#.######.#",
+    "###.##.###",
+    "##########",
+    ".########.",
+    "..#....#..",
+    ".#......#.",
+  ];
+  const ALIEN_C = [
+    "...####...",
+    ".########.",
+    "##########",
+    "###..##..#",
+    "##########",
+    "..##..##..",
+    ".##.##.##.",
+    "##......##",
+  ];
+  const SHIP = [
+    ".....#.....",
+    "....###....",
+    "....###....",
+    ".#########.",
+    "###########",
+    "###########",
+  ];
+  const TYPES = [
+    { spr: ALIEN_C, color: '#ff4d6d', pts: 30 },
+    { spr: ALIEN_A, color: '#ffd23f', pts: 20 },
+    { spr: ALIEN_B, color: '#4dff88', pts: 10 },
+  ];
+
+  function draw(spr, x, y, color) {
+    ctx.fillStyle = color;
+    for (let r = 0; r < spr.length; r++)
+      for (let c = 0; c < spr[r].length; c++)
+        if (spr[r][c] === '#') ctx.fillRect(Math.round(x) + c, Math.round(y) + r, 1, 1);
+  }
+
+  // Tiny 3x5 font
+  const FONT = {
+    A:"010101111101101",B:"110101110101110",C:"011100100100011",D:"110101101101110",
+    E:"111100110100111",F:"111100110100100",G:"011100101101011",H:"101101111101101",
+    I:"111010010010111",J:"001001001101010",K:"101101110101101",L:"100100100100111",
+    M:"101111111101101",N:"110101101101101",O:"010101101101010",P:"110101110100100",
+    Q:"010101101110011",R:"110101110101101",S:"011100010001110",T:"111010010010010",
+    U:"101101101101111",V:"101101101101010",W:"101101111111101",X:"101101010101101",
+    Y:"101101010010010",Z:"111001010100111",
+    0:"111101101101111",1:"010110010010111",2:"110001010100111",3:"110001010001110",
+    4:"101101111001001",5:"111100110001110",6:"011100111101111",7:"111001010010010",
+    8:"111101111101111",9:"111101111001110",
+    "-":"000000111000000",":":"000010000010000","!":"010010010000010"," ":"000000000000000",
+  };
+  function textWidth(s, sc = 1) { return s.length * 4 * sc - sc; }
+  function text(s, x, y, color = '#fff', sc = 1, align = 'left') {
+    s = String(s).toUpperCase();
+    if (align === 'center') x = Math.round(x - textWidth(s, sc) / 2);
+    ctx.fillStyle = color;
+    for (const ch of s) {
+      const g = FONT[ch];
+      if (g) for (let i = 0; i < 15; i++)
+        if (g[i] === '1') ctx.fillRect(x + (i % 3) * sc, y + Math.floor(i / 3) * sc, sc, sc);
+      x += 4 * sc;
+    }
+  }
+
+  // Audio (WebAudio, generated; no files)
+  let actx = null;
+  function beep(freq, dur, type = 'square', vol = 0.05, slide = 0) {
+    if (!actx) return;
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, actx.currentTime);
+    if (slide) o.frequency.linearRampToValueAtTime(Math.max(20, freq + slide), actx.currentTime + dur);
+    g.gain.setValueAtTime(vol, actx.currentTime);
+    g.gain.linearRampToValueAtTime(0, actx.currentTime + dur);
+    o.connect(g); g.connect(actx.destination);
+    o.start(); o.stop(actx.currentTime + dur);
+  }
+
+  // Stars
+  let stars = [];
+  function initStars() {
+    stars = [];
+    for (let i = 0; i < 90; i++)
+      stars.push({ x: Math.random() * W, y: Math.random() * H, s: 4 + Math.random() * 22, b: Math.random() });
+  }
+
+  // Game state
+  let state = 'title'; // title | play | over
+  let score, lives, wave, hi = 0;
+  let player, bullets, bombs, aliens, particles;
+  let dir, stepTimer, fireTimer, animFrame, respawn, waveBanner;
+  const keys = {};
+
+  const COLS = 10, ROWS = 5, AW = 10, AH = 8, GX = 6, GY = 6;
+
+  function spawnWave() {
+    aliens = [];
+    const gridW = COLS * (AW + GX) - GX;
+    const ox = Math.round((W - gridW) / 2);
+    const oy = 30 + Math.min(wave - 1, 4) * 6;
+    for (let r = 0; r < ROWS; r++)
+      for (let c = 0; c < COLS; c++)
+        aliens.push({ x: ox + c * (AW + GX), y: oy + r * (AH + GY), t: TYPES[Math.min(Math.floor(r / 1.7), 2)], alive: true });
+    dir = 1; stepTimer = 0; fireTimer = 1;
+    bullets = []; bombs = [];
+    waveBanner = 1.5;
+  }
+
+  function newGame() {
+    score = 0; lives = 3; wave = 1;
+    player = { x: W / 2 - 5, y: H - 18, cool: 0 };
+    particles = [];
+    respawn = 0;
+    animFrame = 0;
+    spawnWave();
+    state = 'play';
+  }
+
+  function explode(x, y, color, n = 14) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, s = 20 + Math.random() * 60;
+      particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.3 + Math.random() * 0.4, color });
+    }
+  }
+
+  addEventListener('keydown', e => {
+    if (['ArrowLeft', 'ArrowRight', 'Space', ' '].includes(e.key) || e.code === 'Space') e.preventDefault();
+    if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) {} }
+    if (e.key === 'Enter' && !e.repeat && state !== 'play') { newGame(); beep(600, 0.15, 'square', 0.06, 400); }
+    keys[e.code] = true;
+  });
+  addEventListener('keyup', e => { keys[e.code] = false; });
+  addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+
+  function aliveAliens() { return aliens.filter(a => a.alive); }
+
+  function update(dt) {
+    for (const s of stars) { s.y += s.s * dt; if (s.y > H) { s.y = 0; s.x = Math.random() * W; } }
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+    if (state !== 'play') return;
+
+    if (waveBanner > 0) waveBanner -= dt;
+
+    // Player
+    if (respawn > 0) respawn -= dt;
+    else {
+      const sp = 110;
+      if (keys.ArrowLeft) player.x -= sp * dt;
+      if (keys.ArrowRight) player.x += sp * dt;
+      player.x = Math.max(2, Math.min(W - 13, player.x));
+      player.cool -= dt;
+      if (keys.Space && player.cool <= 0 && bullets.length < 3) {
+        bullets.push({ x: player.x + 5, y: player.y - 3 });
+        player.cool = 0.25;
+        beep(900, 0.12, 'square', 0.04, -600);
+      }
+    }
+
+    for (let i = bullets.length - 1; i >= 0; i--) {
+      bullets[i].y -= 220 * dt;
+      if (bullets[i].y < -4) bullets.splice(i, 1);
+    }
+
+    // Alien march: speed grows with wave and as aliens die
+    const alive = aliveAliens();
+    const total = COLS * ROWS;
+    const interval = Math.max(0.03, (0.05 + 0.6 * alive.length / total) * Math.pow(0.82, wave - 1));
+    stepTimer += dt;
+    if (stepTimer >= interval) {
+      stepTimer = 0;
+      animFrame ^= 1;
+      let minX = Infinity, maxX = -Infinity;
+      for (const a of alive) { minX = Math.min(minX, a.x); maxX = Math.max(maxX, a.x + AW); }
+      if ((dir > 0 && maxX + 3 > W - 4) || (dir < 0 && minX - 3 < 4)) {
+        dir = -dir;
+        for (const a of alive) a.y += 6;
+      } else {
+        for (const a of alive) a.x += dir * 3;
+      }
+      beep(animFrame ? 90 : 70, 0.07, 'square', 0.05);
+    }
+
+    // Alien fire: choose lowest alien in a random column
+    fireTimer -= dt;
+    if (fireTimer <= 0 && alive.length) {
+      fireTimer = Math.max(0.25, (1.0 - wave * 0.08) * (0.5 + Math.random()));
+      const cols = {};
+      for (const a of alive) if (!cols[a.x - 0] || a.y > cols[a.x].y) cols[a.x] = a;
+      const keysC = Object.keys(cols);
+      const a = cols[keysC[Math.floor(Math.random() * keysC.length)]];
+      bombs.push({ x: a.x + AW / 2, y: a.y + AH, ph: 0 });
+    }
+    for (let i = bombs.length - 1; i >= 0; i--) {
+      const b = bombs[i];
+      b.y += (70 + wave * 8) * dt; b.ph += dt;
+      if (b.y > H) { bombs.splice(i, 1); continue; }
+      if (respawn <= 0 && b.x > player.x && b.x < player.x + 11 && b.y > player.y && b.y < player.y + 6) {
+        bombs.splice(i, 1);
+        hitPlayer();
+      }
+    }
+
+    // Bullet vs alien
+    for (let i = bullets.length - 1; i >= 0; i--) {
+      const b = bullets[i];
+      for (const a of alive) {
+        if (a.alive && b.x >= a.x && b.x <= a.x + AW && b.y >= a.y && b.y <= a.y + AH) {
+          a.alive = false;
+          score += a.t.pts;
+          if (score > hi) hi = score;
+          explode(a.x + AW / 2, a.y + AH / 2, a.t.color);
+          beep(200, 0.2, 'sawtooth', 0.06, -150);
+          bullets.splice(i, 1);
+          break;
+        }
+      }
+    }
+    // Bullet vs bomb
+    for (let i = bullets.length - 1; i >= 0; i--) {
+      for (let j = bombs.length - 1; j >= 0; j--) {
+        if (Math.abs(bullets[i].x - bombs[j].x) < 3 && Math.abs(bullets[i].y - bombs[j].y) < 4) {
+          explode(bombs[j].x, bombs[j].y, '#fff', 5);
+          bombs.splice(j, 1); bullets.splice(i, 1);
+          break;
+        }
+      }
+    }
+
+    // Aliens reach the player
+    const now = aliveAliens();
+    if (now.some(a => a.y + AH >= player.y)) {
+      lives = 0;
+      explode(player.x + 5, player.y + 3, '#4dd2ff', 30);
+      endGame();
+      return;
+    }
+    if (!now.length) {
+      wave++;
+      spawnWave();
+      beep(500, 0.3, 'square', 0.06, 500);
+    }
+  }
+
+  function hitPlayer() {
+    lives--;
+    explode(player.x + 5, player.y + 3, '#4dd2ff', 30);
+    beep(120, 0.5, 'sawtooth', 0.08, -90);
+    bombs = [];
+    if (lives <= 0) endGame();
+    else { respawn = 1.2; player.x = W / 2 - 5; }
+  }
+
+  function endGame() { state = 'over'; }
+
+  function render(t) {
+    ctx.fillStyle = '#05010f';
+    ctx.fillRect(0, 0, W, H);
+    for (const s of stars) {
+      const tw = (Math.sin(t / 400 + s.b * 20) + 1) / 2;
+      const v = Math.round(90 + 140 * (s.s > 18 ? 1 : 0.5 + tw * 0.5));
+      ctx.fillStyle = `rgb(${v},${v},${Math.min(255, v + 30)})`;
+      ctx.fillRect(Math.floor(s.x), Math.floor(s.y), 1, 1);
+    }
+
+    if (state === 'title') {
+      text('SPACE RAIDERS', W / 2, 50, '#4dff88', 3, 'center');
+      TYPES.forEach((ty, i) => {
+        draw(ty.spr, W / 2 - 30, 90 + i * 14, ty.color);
+        text('= ' + ty.pts + ' PTS', W / 2 - 14, 92 + i * 14, '#fff', 1);
+      });
+      if (Math.floor(t / 500) % 2 === 0) text('PRESS ENTER TO START', W / 2, 150, '#ffd23f', 1, 'center');
+      text('ARROWS MOVE   SPACE FIRE', W / 2, 175, '#8888aa', 1, 'center');
+      if (hi) text('HI-SCORE ' + hi, W / 2, 195, '#4dd2ff', 1, 'center');
+    } else {
+      // HUD
+      text('SCORE ' + score, 6, 5, '#fff');
+      text('HI ' + hi, W / 2, 5, '#4dd2ff', 1, 'center');
+      text('WAVE ' + wave, W - 6 - textWidth('WAVE ' + wave), 5, '#ffd23f');
+      ctx.fillStyle = '#4dff88';
+      ctx.fillRect(0, H - 8, W, 1);
+      text('LIVES', 6, H - 6, '#fff');
+      for (let i = 0; i < lives; i++) draw(SHIP, 28 + i * 13, H - 7, '#4dd2ff');
+
+      for (const a of aliens) if (a.alive) {
+        // wiggle by shifting alternate frames up one pixel
+        draw(a.t.spr, a.x, a.y + (animFrame ? 1 : 0), a.t.color);
+      }
+      if (state === 'play' && (respawn <= 0 || Math.floor(t / 100) % 2 === 0))
+        draw(SHIP, player.x, player.y, '#4dd2ff');
+      ctx.fillStyle = '#fff';
+      for (const b of bullets) ctx.fillRect(Math.round(b.x), Math.round(b.y) - 2, 1, 4);
+      ctx.fillStyle = '#ff8844';
+      for (const b of bombs) {
+        const z = Math.floor(b.ph * 12) % 2;
+        ctx.fillRect(Math.round(b.x) - 1 + z, Math.round(b.y), 1, 2);
+        ctx.fillRect(Math.round(b.x), Math.round(b.y) + 2, 1, 2);
+        ctx.fillRect(Math.round(b.x) - 1 + (1 - z), Math.round(b.y) + 4, 1, 1);
+      }
+      if (state === 'play' && waveBanner > 0)
+        text('WAVE ' + wave, W / 2, H / 2 - 4, '#ffd23f', 2, 'center');
+    }
+
+    for (const p of particles) {
+      ctx.fillStyle = p.color;
+      ctx.globalAlpha = Math.min(1, p.life * 3);
+      ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2);
+    }
+    ctx.globalAlpha = 1;
+
+    if (state === 'over') {
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      ctx.fillRect(0, H / 2 - 40, W, 80);
+      text('GAME OVER', W / 2, H / 2 - 30, '#ff4d6d', 3, 'center');
+      text('YOUR SCORE ' + score, W / 2, H / 2 - 4, '#fff', 1, 'center');
+      text('REACHED WAVE ' + wave, W / 2, H / 2 + 8, '#8888aa', 1, 'center');
+      if (Math.floor(t / 500) % 2 === 0) text('PRESS ENTER TO PLAY AGAIN', W / 2, H / 2 + 24, '#ffd23f', 1, 'center');
+    }
+
+    // Scanlines for the CRT feel
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    for (let y = 0; y < H; y += 2) ctx.fillRect(0, y, W, 1);
+  }
+
+  addEventListener('resize', resize);
+  resize();
+
+  let last = performance.now();
+  function loop(t) {
+    const dt = Math.min(0.05, (t - last) / 1000);
+    last = t;
+    update(dt);
+    render(t);
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

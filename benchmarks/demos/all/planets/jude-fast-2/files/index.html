@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Solar System</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:system-ui,sans-serif}
+canvas{display:block;width:100vw;height:100vh;cursor:grab;touch-action:none}
+canvas.drag{cursor:grabbing}
+#hint{position:fixed;left:12px;bottom:10px;color:#9ab;font-size:13px;opacity:.75;pointer-events:none;user-select:none}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hint">Drag: look around · Scroll: zoom · L: names · Space: pause</div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+let W,H,dpr;
+function resize(){dpr=window.devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener('resize',resize);resize();
+
+const SUN_R=5;
+const planets=[
+ {n:'Mercury',d:9,r:.5,c:[170,160,150],p:.24},
+ {n:'Venus',d:13,r:.9,c:[230,190,120],p:.62},
+ {n:'Earth',d:17.5,r:1,c:[70,130,220],p:1},
+ {n:'Mars',d:22,r:.7,c:[205,90,55],p:1.88},
+ {n:'Jupiter',d:31,r:2.6,c:[210,170,130],p:11.9},
+ {n:'Saturn',d:41,r:2.2,c:[225,205,150],p:29.5,ring:true},
+ {n:'Uranus',d:50,r:1.5,c:[130,210,220],p:84},
+ {n:'Neptune',d:58,r:1.5,c:[60,90,220],p:165}
+];
+planets.forEach((p,i)=>{p.a=i*2.1;p.w=0.9/Math.pow(p.p,0.7)});
+
+const stars=[];
+for(let i=0;i<2500;i++){
+ const u=Math.random()*2-1,t=Math.random()*6.2832,s=Math.sqrt(1-u*u);
+ const k=Math.random();
+ stars.push({x:s*Math.cos(t),y:u,z:s*Math.sin(t),b:.3+.7*k*k,t:Math.random()*10,
+  c:Math.random()<.2?'180,200,255':Math.random()<.2?'255,220,180':'255,255,255'});
+}
+
+let yaw=0.3,pitch=0.45,dist=120,tDist=120,paused=false,labels=true,time=0,last=performance.now();
+let drag=false,lx=0,ly=0;
+cv.addEventListener('pointerdown',e=>{drag=true;lx=e.clientX;ly=e.clientY;cv.setPointerCapture(e.pointerId);cv.classList.add('drag')});
+cv.addEventListener('pointermove',e=>{if(!drag)return;yaw+=(e.clientX-lx)*.005;pitch+=(e.clientY-ly)*.005;
+ pitch=Math.max(-1.55,Math.min(1.55,pitch));lx=e.clientX;ly=e.clientY});
+const up=()=>{drag=false;cv.classList.remove('drag')};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',e=>{e.preventDefault();tDist=Math.max(10,Math.min(320,tDist*Math.exp(e.deltaY*.0012)))},{passive:false});
+addEventListener('keydown',e=>{
+ if(e.code==='Space'){e.preventDefault();paused=!paused}
+ else if(e.key==='l'||e.key==='L')labels=!labels});
+
+let cy_,sy_,cp,sp,F,CX,CY;
+function rot(x,y,z){
+ const x1=x*cy_+z*sy_,z1=-x*sy_+z*cy_;
+ return [x1,y*cp-z1*sp,y*sp+z1*cp];
+}
+function proj(x,y,z){
+ const q=rot(x,y,z);q[2]+=dist;
+ if(q[2]<.5)return null;
+ return {x:CX+F*q[0]/q[2],y:CY-F*q[1]/q[2],z:q[2]};
+}
+
+function frame(now){
+ const dt=Math.min(.05,(now-last)/1000);last=now;
+ if(!paused)time+=dt;
+ dist+=(tDist-dist)*Math.min(1,dt*10);
+ cy_=Math.cos(yaw);sy_=Math.sin(yaw);cp=Math.cos(pitch);sp=Math.sin(pitch);
+ CX=W/2;CY=H/2;F=Math.min(W,H)*.9;
+ ctx.globalCompositeOperation='source-over';
+ ctx.fillStyle='#02030a';ctx.fillRect(0,0,W,H);
+
+ // stars
+ const Fs=Math.max(W,H)*.8;
+ for(const s of stars){
+  const q=rot(s.x,s.y,s.z);if(q[2]<=.05)continue;
+  const px=CX+Fs*q[0]/q[2],py=CY-Fs*q[1]/q[2];
+  if(px<0||py<0||px>W||py>H)continue;
+  const tw=.75+.25*Math.sin(time*2+s.t*5+now*.0015);
+  ctx.fillStyle='rgba('+s.c+','+(s.b*tw).toFixed(2)+')';
+  const z=s.b>.85?1.8:s.b>.55?1.2:.8;
+  ctx.fillRect(px,py,z,z);
+ }
+
+ // orbits
+ ctx.lineWidth=1;ctx.strokeStyle='rgba(150,180,255,.18)';
+ for(const p of planets){
+  ctx.beginPath();let st=false;
+  for(let i=0;i<=120;i++){
+   const a=i/120*6.2832,q=proj(Math.cos(a)*p.d,0,Math.sin(a)*p.d);
+   if(!q){st=false;continue}
+   if(!st){ctx.moveTo(q.x,q.y);st=true}else ctx.lineTo(q.x,q.y);
+  }
+  ctx.stroke();
+ }
+
+ // sun glow
+ const sc=proj(0,0,0);
+ if(sc){
+  const sr=F*SUN_R/sc.z;
+  ctx.globalCompositeOperation='lighter';
+  let g=ctx.createRadialGradient(sc.x,sc.y,sr*.8,sc.x,sc.y,sr*7);
+  g.addColorStop(0,'rgba(255,170,60,.55)');g.addColorStop(.25,'rgba(255,120,30,.18)');g.addColorStop(1,'rgba(255,80,0,0)');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  ctx.globalCompositeOperation='source-over';
+ }
+
+ // items
+ const items=[],lab=[];
+ if(sc)items.push({z:sc.z,draw(){
+  const sr=F*SUN_R/sc.z*(1+.01*Math.sin(time*3));
+  const g=ctx.createRadialGradient(sc.x,sc.y,0,sc.x,sc.y,sr*1.15);
+  g.addColorStop(0,'#fffbe0');g.addColorStop(.6,'#ffd35a');g.addColorStop(.88,'#ff9a20');g.addColorStop(1,'rgba(255,120,20,0)');
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(sc.x,sc.y,sr*1.15,0,6.2832);ctx.fill();
+ }});
+ for(const p of planets){
+  const a=p.a+time*p.w,x=Math.cos(a)*p.d,z=Math.sin(a)*p.d;
+  const q=proj(x,0,z);if(!q)continue;
+  const pr=Math.max(1.2,F*p.r/q.z);
+  items.push({z:q.z,draw(){
+   let dx=0,dy=0;
+   if(sc){dx=sc.x-q.x;dy=sc.y-q.y;const l=Math.hypot(dx,dy)||1;dx/=l;dy/=l}
+   const gx=q.x+dx*pr*.45,gy=q.y+dy*pr*.45;
+   const g=ctx.createRadialGradient(gx,gy,pr*.05,q.x+dx*pr*.2,q.y+dy*pr*.2,pr*1.35);
+   const c=p.c;
+   g.addColorStop(0,'rgb('+Math.min(255,c[0]+60)+','+Math.min(255,c[1]+60)+','+Math.min(255,c[2]+60)+')');
+   g.addColorStop(.5,'rgb('+c+')');
+   g.addColorStop(1,'rgb('+(c[0]*.1|0)+','+(c[1]*.1|0)+','+(c[2]*.12|0)+')');
+   ctx.fillStyle=g;ctx.beginPath();ctx.arc(q.x,q.y,pr,0,6.2832);ctx.fill();
+  }});
+  if(p.ring){
+   const N=96,tilt=.47,ct=Math.cos(tilt),st=Math.sin(tilt);
+   const pt=(R,th)=>{const rx=Math.cos(th)*R,rz=Math.sin(th)*R;return proj(x+rx,rz*st,z+rz*ct)};
+   for(let i=0;i<N;i++){
+    const t0=i/N*6.2832,t1=(i+1)/N*6.2832;
+    const a0=pt(p.r*1.5,t0),a1=pt(p.r*1.5,t1),b0=pt(p.r*2.45,t0),b1=pt(p.r*2.45,t1);
+    if(!a0||!a1||!b0||!b1)continue;
+    const shade=i%12<6?0:1;
+    const col=shade?'rgba(190,170,125,.75)':'rgba(215,195,150,.8)';
+    items.push({z:(a0.z+a1.z+b0.z+b1.z)/4,draw(){
+     ctx.fillStyle=col;ctx.strokeStyle=col;ctx.lineWidth=1;
+     ctx.beginPath();ctx.moveTo(a0.x,a0.y);ctx.lineTo(a1.x,a1.y);ctx.lineTo(b1.x,b1.y);ctx.lineTo(b0.x,b0.y);ctx.closePath();
+     ctx.fill();ctx.stroke();
+    }});
+   }
+  }
+  lab.push({n:p.n,x:q.x+pr+5,y:q.y-pr*.3-3});
+ }
+ items.sort((a,b)=>b.z-a.z);
+ for(const it of items)it.draw();
+
+ if(labels){
+  ctx.font='13px system-ui,sans-serif';ctx.textBaseline='middle';
+  for(const l of lab){
+   ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillText(l.n,l.x+1,l.y+1);
+   ctx.fillStyle='#e6efff';ctx.fillText(l.n,l.x,l.y);
+  }
+  if(sc){ctx.fillStyle='#ffe9a8';ctx.fillText('Sun',sc.x+F*SUN_R/sc.z+8,sc.y)}
+ }
+ if(paused){ctx.fillStyle='rgba(255,255,255,.7)';ctx.font='14px system-ui,sans-serif';ctx.fillText('Paused',W-70,22)}
+ requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script></body></html>

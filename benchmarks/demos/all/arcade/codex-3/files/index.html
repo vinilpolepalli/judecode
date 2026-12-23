@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Star Siege</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#08091a;color:#fff;font-family:"Courier New",monospace}
+canvas{display:block;width:100%;height:100%}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(transparent 0 3px,#0002 3px 4px)}
+</style>
+</head>
+<body>
+<canvas id="screen" aria-label="Star Siege. Enter to start, arrow keys to move, space to fire."></canvas>
+<script>
+'use strict';
+const canvas = document.querySelector('#screen');
+const ctx = canvas.getContext('2d');
+const W = 800, H = 720;
+const sprites = [
+  ['001000100','000101000','001111100','011010110','111111111','101111101','101000101','000101000'],
+  ['000111000','011111110','111111111','110111011','111111111','001101100','011010110','110000011'],
+  ['001111100','011111110','110101011','111111111','001010100','010101010','101000101'],
+  ['000010000','000111000','000111000','010111010','111111111','111111111','111111111','110000011']
+];
+const colors = ['#ff79ae','#a58cff','#63ede0'];
+const stars = Array.from({length: 220}, () => [Math.random(), Math.random(), Math.random()]);
+const keys = new Set();
+let width, height, scale, left, top, ratio;
+let state = 'title', score = 0, best = 0, lives = 3, wave = 1;
+let ship, aliens, shots, bolts, sparks, direction, fireDelay, enemyDelay, grace, transition, waveAge;
+function resize() {
+  width = innerWidth;
+  height = innerHeight;
+  ratio = devicePixelRatio || 1;
+  canvas.width = width * ratio;
+  canvas.height = height * ratio;
+  scale = Math.min(width / W, height / H);
+  left = (width - W * scale) / 2;
+  top = (height - H * scale) / 2;
+}
+addEventListener('resize', resize);
+resize();
+function sprite(type, x, y, size, color, step = false) {
+  ctx.fillStyle = color;
+  sprites[type].forEach((row, dy) => {
+    for (let dx = 0; dx < row.length; dx++) {
+      if (row[dx] === '1') {
+        const foot = step && dy >= 6 ? (dx < 4 ? 1 : -1) : 0;
+        ctx.fillRect(Math.round(x + (dx + foot - 4.5) * size),
+          Math.round(y + (dy - 4) * size), size, size);
+      }
+    }
+  });
+}
+function nextWave() {
+  aliens = [];
+  for (let row = 0; row < 5; row++) {
+    for (let col = 0; col < 9; col++) {
+      aliens.push({x: 152 + col * 62, y: 166 + row * 46, col, type: Math.min(2, Math.floor((row + 1) / 2))});
+    }
+  }
+  direction = 1;
+  shots = [];
+  bolts = [];
+  enemyDelay = 1.1;
+  waveAge = 0;
+  transition = 0;
+}
+function start() {
+  state = 'play';
+  score = 0;
+  lives = 3;
+  wave = 1;
+  ship = {x: W / 2, y: 643};
+  sparks = [];
+  grace = 0;
+  fireDelay = 0;
+  nextWave();
+}
+addEventListener('keydown', event => {
+  if (!['ArrowLeft','ArrowRight','Space','Enter'].includes(event.code)) return;
+  event.preventDefault();
+  keys.add(event.code);
+  if (event.code === 'Enter' && !event.repeat && state !== 'play') start();
+});
+addEventListener('keyup', event => keys.delete(event.code));
+addEventListener('blur', () => keys.clear());
+function burst(x, y, color, count = 16) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 35 + Math.random() * 155;
+    sparks.push({x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+      life: .2 + Math.random() * .38, color, size: 2 + Math.floor(Math.random() * 4)});
+  }
+}
+function end() {
+  state = 'over';
+  best = Math.max(score, best);
+}
+function update(dt) {
+  if (sparks) {
+    for (const p of sparks) {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+    }
+    sparks = sparks.filter(p => p.life > 0);
+  }
+  if (state !== 'play') return;
+  ship.x += (Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'))) * 410 * dt;
+  ship.x = Math.max(53, Math.min(W - 53, ship.x));
+  grace = Math.max(0, grace - dt);
+  fireDelay -= dt;
+  if (!aliens.length) {
+    transition += dt;
+    if (transition >= 1.1) {
+      wave++;
+      nextWave();
+    }
+    return;
+  }
+  if (keys.has('Space') && fireDelay <= 0) {
+    shots.push({x: ship.x, y: ship.y - 20});
+    fireDelay = .21;
+  }
+  waveAge += dt;
+  const dx = direction * (54 + (wave - 1) * 24 + (45 - aliens.length) * 2.7) * dt;
+  if (aliens.some(a => a.x + dx < 51 || a.x + dx > W - 51)) {
+    direction *= -1;
+    for (const a of aliens) a.y += 23;
+  } else {
+    for (const a of aliens) a.x += dx;
+  }
+  if (aliens.some(a => a.y + 15 >= ship.y - 16)) {
+    lives = 0;
+    burst(ship.x, ship.y, '#63ede0', 30);
+    end();
+    return;
+  }
+  enemyDelay -= dt;
+  if (enemyDelay <= 0) {
+    const bottom = new Map();
+    for (const a of aliens) bottom.set(a.col, a);
+    const shooters = [...bottom.values()];
+    const a = shooters[Math.floor(Math.random() * shooters.length)];
+    bolts.push({x: a.x, y: a.y + 15});
+    enemyDelay = Math.max(.25, .86 - (wave - 1) * .08) * (.7 + Math.random() * .6);
+  }
+  shots = shots.filter(s => {
+    s.y -= 680 * dt;
+    for (let i = aliens.length - 1; i >= 0; i--) {
+      const a = aliens[i];
+      if (Math.abs(s.x - a.x) < 16 && Math.abs(s.y - a.y) < 15) {
+        aliens.splice(i, 1);
+        score += [30, 20, 10][a.type];
+        best = Math.max(best, score);
+        burst(a.x, a.y, colors[a.type]);
+        return false;
+      }
+    }
+    return s.y > 95;
+  });
+  if (!aliens.length) {
+    bolts = [];
+    shots = [];
+    return;
+  }
+  bolts = bolts.filter(b => {
+    b.y += (235 + (wave - 1) * 24) * dt;
+    if (grace <= 0 && Math.abs(b.x - ship.x) < 17 && Math.abs(b.y - ship.y) < 16) {
+      lives--;
+      burst(ship.x, ship.y, '#63ede0', 26);
+      grace = 1.55;
+      if (!lives) end();
+      return false;
+    }
+    return b.y < 666;
+  });
+}
+function label(value, x, y, size, color, align = 'left', bold = false) {
+  ctx.fillStyle = color;
+  ctx.font = (bold ? 'bold ' : '') + size + 'px "Courier New", monospace';
+  ctx.textAlign = align;
+  ctx.textBaseline = 'middle';
+  ctx.fillText(value, x, y);
+}
+const digits = n => String(n).padStart(6, '0');
+function draw(time) {
+  ctx.setTransform(ratio,0,0,ratio,0,0);
+  const bg = ctx.createRadialGradient(width / 2, height * .43, 0, width / 2, height * .43, Math.max(width,height) * .68);
+  bg.addColorStop(0,'#171532');
+  bg.addColorStop(1,'#060714');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0,0,width,height);
+  for (const [x,y,z] of stars) {
+    ctx.globalAlpha = .23 + z * (.38 + .14 * Math.sin(time * 1.8 + x * 30));
+    ctx.fillStyle = z > .88 ? '#c8b4ff' : '#898cb7';
+    ctx.fillRect(Math.floor(x * width), Math.floor(y * height), z > .78 ? 2 : 1, z > .78 ? 2 : 1);
+  }
+  ctx.globalAlpha = 1;
+  ctx.translate(left,top);
+  ctx.scale(scale,scale);
+  ctx.strokeStyle = '#3d355b';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(26.5,89.5,747,576);
+  for (const x of [26,774]) {
+    for (const y of [90,665]) {
+      ctx.fillStyle = '#9b85ff';
+      ctx.fillRect(x === 26 ? x : x - 11,y,12,2);
+      ctx.fillRect(x,y === 90 ? y : y - 10,2,12);
+    }
+  }
+  label('SCORE',28,27,14,'#a99bcc', 'left', true);
+  label(digits(score),28,54,29,'#f4efff','left',true);
+  label('HIGH SCORE',400,27,14,'#a99bcc','center',true);
+  label(digits(best),400,54,29,'#f4efff','center',true);
+  label('WAVE',772,27,14,'#a99bcc','right',true);
+  label(String(wave).padStart(2,'0'),772,54,29,'#f4efff','right',true);
+  label('LIVES',28,692,14,'#a99bcc','left',true);
+  for (let i = 0; i < 3; i++) sprite(3,97 + 25 * i,692,2,i < lives ? '#63ede0' : '#39334f');
+  label('← → MOVE    SPACE FIRE',772,692,14,'#a99bcc','right',true);
+  if (state === 'play') {
+    for (const a of aliens) sprite(a.type,a.x,a.y,3,colors[a.type],Math.floor(waveAge * 4) % 2);
+    if (Math.floor(grace * 12) % 2 === 0) sprite(3,ship.x,ship.y,4,'#63ede0');
+    for (const s of shots) {
+      ctx.fillStyle = '#bcfff5';
+      ctx.fillRect(s.x - 2,s.y - 9,4,13);
+    }
+    for (const b of bolts) {
+      ctx.fillStyle = '#ff79ae';
+      ctx.fillRect(b.x - 2,b.y - 4,4,11);
+    }
+    if (!aliens.length) label('WAVE CLEARED',400,355,38,'#63ede0','center',true);
+  }
+  for (const p of sparks || []) {
+    ctx.globalAlpha = Math.min(1,p.life * 4);
+    ctx.fillStyle = p.color;
+    ctx.fillRect(p.x,p.y,p.size,p.size);
+  }
+  ctx.globalAlpha = 1;
+  if (state === 'play') return;
+  const title = state === 'title';
+  if (title) {
+    for (let i = 0; i < 3; i++) sprite(i,332 + i * 68,248,4,colors[i],Math.floor(time * 2) % 2);
+  }
+  label(title ? 'STAR SIEGE' : 'GAME OVER',403,319,77,'#5c438e','center',true);
+  label(title ? 'STAR SIEGE' : 'GAME OVER',400,313,77,'#f4efff','center',true);
+  label(title ? 'DEFEND THE LAST FRONTIER' : 'FINAL SCORE  ' + digits(score),400,375,19,'#c3b2eb','center',true);
+  ctx.fillStyle = '#132e3a';
+  ctx.fillRect(259,425,282,50);
+  ctx.strokeStyle = '#63ede0';
+  ctx.strokeRect(259.5,425.5,281,49);
+  label(title ? 'PRESS ENTER TO START' : 'PRESS ENTER TO RETRY',400,451,19,'#8ffbed','center',true);
+  if (title) {
+    for (let i = 0; i < 3; i++) {
+      const x = 280 + i * 120;
+      sprite(i,x - 32,535,2,colors[i]);
+      label([30,20,10][i] + ' PTS',x - 15,536,15,colors[i],'left',true);
+    }
+  }
+}
+let previous = performance.now();
+function frame(now) {
+  update(Math.min((now - previous) / 1000,.033));
+  previous = now;
+  draw(now / 1000);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

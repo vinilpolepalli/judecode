@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ball Pit</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#12141c;font-family:system-ui,sans-serif}
+canvas{display:block;width:100%;height:100%;cursor:crosshair;touch-action:none}
+#hud{position:fixed;top:10px;left:12px;color:#dfe6ff;font-size:14px;pointer-events:none;text-shadow:0 1px 3px #000;line-height:1.5}
+#hud b{font-size:20px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><b id="n">0</b> balls<br><span id="g">gravity ↓</span><br><small>click/drag: balls · arrows: gravity · space: kick · C: clear</small></div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const nEl=document.getElementById('n'),gEl=document.getElementById('g');
+let W,H,dpr;
+function resize(){dpr=window.devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener('resize',resize);resize();
+
+const MAX=1500,G=1500,REST=0.55,FRIC=0.3;
+let balls=[],gdir={x:0,y:1},down=false,mx=0,my=0,acc=0;
+
+function add(x,y,vx=0,vy=0){
+  if(balls.length>=MAX)balls.shift();
+  const r=8+Math.random()*Math.random()*30+Math.random()*6;
+  x=Math.min(Math.max(x,r),W-r);y=Math.min(Math.max(y,r),H-r);
+  balls.push({x,y,vx,vy,r,m:r*r,a:0,w:0,h:Math.random()*360});
+}
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);down=true;mx=e.clientX;my=e.clientY;add(mx,my);acc=0});
+cv.addEventListener('pointermove',e=>{mx=e.clientX;my=e.clientY});
+addEventListener('pointerup',()=>down=false);
+addEventListener('pointercancel',()=>down=false);
+addEventListener('keydown',e=>{
+  const k=e.key;
+  const d={ArrowUp:[0,-1,'↑'],ArrowDown:[0,1,'↓'],ArrowLeft:[-1,0,'←'],ArrowRight:[1,0,'→']}[k];
+  if(d){e.preventDefault();gdir={x:d[0],y:d[1]};gEl.textContent='gravity '+d[2]}
+  else if(k===' '){e.preventDefault();for(const b of balls){const a=Math.random()*6.283,s=600+Math.random()*900;b.vx+=Math.cos(a)*s;b.vy+=Math.sin(a)*s}}
+  else if(k==='c'||k==='C'){balls=[]}
+});
+
+function step(dt){
+  for(const b of balls){
+    b.vx+=gdir.x*G*dt;b.vy+=gdir.y*G*dt;
+    b.x+=b.vx*dt;b.y+=b.vy*dt;b.a+=b.w*dt;
+  }
+  // grid broadphase
+  const cs=80,cols=Math.ceil(W/cs)+1,grid=new Map();
+  for(let i=0;i<balls.length;i++){
+    const b=balls[i],k=(b.x/cs|0)+(b.y/cs|0)*cols;
+    let c=grid.get(k);if(!c)grid.set(k,c=[]);c.push(i);
+  }
+  for(let it=0;it<4;it++){
+    for(const b of balls){
+      if(b.x<b.r){b.x=b.r;if(b.vx<0)b.vx*=-REST;roll(b,-b.vy/b.r)}
+      if(b.x>W-b.r){b.x=W-b.r;if(b.vx>0)b.vx*=-REST;roll(b,b.vy/b.r)}
+      if(b.y<b.r){b.y=b.r;if(b.vy<0)b.vy*=-REST;roll(b,-b.vx/b.r)}
+      if(b.y>H-b.r){b.y=H-b.r;if(b.vy>0)b.vy*=-REST;roll(b,b.vx/b.r)}
+    }
+    for(const [k,c] of grid){
+      const cx=k%cols,cy=(k/cols)|0;
+      for(const [ox,oy] of [[0,0],[1,0],[0,1],[1,1],[-1,1]]){
+        const nx=cx+ox,ny=cy+oy;if(nx<0||nx>=cols)continue;
+        const o=ox===0&&oy===0?c:grid.get(nx+ny*cols);if(!o)continue;
+        for(let i=0;i<c.length;i++)for(let j=o===c?i+1:0;j<o.length;j++)collide(balls[c[i]],balls[o[j]]);
+      }
+    }
+  }
+  for(const b of balls){ // slight damping so piles sleep
+    const s=b.vx*b.vx+b.vy*b.vy;
+    if(s<64){b.vx*=0.98;b.vy*=0.98;b.w*=0.98}
+  }
+}
+function roll(b,target){b.w+=(target-b.w)*0.15}
+function collide(a,b){
+  const dx=b.x-a.x,dy=b.y-a.y,rs=a.r+b.r,d2=dx*dx+dy*dy;
+  if(d2>=rs*rs||d2===0)return;
+  const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,pen=rs-d,ia=1/a.m,ib=1/b.m,is=ia+ib;
+  a.x-=nx*pen*ia/is;a.y-=ny*pen*ia/is;b.x+=nx*pen*ib/is;b.y+=ny*pen*ib/is;
+  const rvx=b.vx-a.vx,rvy=b.vy-a.vy,vn=rvx*nx+rvy*ny;
+  if(vn>0)return;
+  const e=-vn>120?REST:0,j=-(1+e)*vn/is;
+  a.vx-=j*nx*ia;a.vy-=j*ny*ia;b.vx+=j*nx*ib;b.vy+=j*ny*ib;
+  const tx=-ny,ty=nx,vt=rvx*tx+rvy*ty-b.w*b.r-a.w*a.r;
+  let jt=-vt/(is+2*ia+2*ib);const mj=j*FRIC;jt=Math.max(-mj,Math.min(mj,jt));
+  a.vx-=jt*tx*ia;a.vy-=jt*ty*ia;b.vx+=jt*tx*ib;b.vy+=jt*ty*ib;
+  a.w-=2*a.r*jt*ia/a.r/a.r*a.r;b.w-=2*b.r*jt*ib/b.r/b.r*b.r;
+}
+
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  for(const b of balls){
+    const g=ctx.createRadialGradient(b.x-b.r*.35,b.y-b.r*.35,b.r*.1,b.x,b.y,b.r);
+    g.addColorStop(0,'hsl('+b.h+',90%,75%)');g.addColorStop(1,'hsl('+b.h+',80%,42%)');
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,6.2832);ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=Math.max(1.5,b.r*.12);ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(b.x+Math.cos(b.a)*b.r*.45,b.y+Math.sin(b.a)*b.r*.45);
+    ctx.lineTo(b.x+Math.cos(b.a)*b.r*.8,b.y+Math.sin(b.a)*b.r*.8);ctx.stroke();
+  }
+  nEl.textContent=balls.length;
+}
+let last=performance.now();
+function loop(t){
+  let frame=Math.min((t-last)/1000,0.05);last=t;
+  if(down){acc+=frame;while(acc>0.03){acc-=0.03;add(mx+(Math.random()-.5)*16,my+(Math.random()-.5)*16,(Math.random()-.5)*80,(Math.random()-.5)*80)}}
+  const n=4;for(let i=0;i<n;i++)step(frame/n);
+  draw();requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

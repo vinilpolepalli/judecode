@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kaleidoscope</title>
+<style>
+  :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #0c0a14; color: #eee9fb; }
+  body { margin: 0; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100dvh; touch-action: none; cursor: crosshair; }
+  .overlay { position: fixed; pointer-events: none; }
+  header { top: 24px; left: 26px; }
+  h1 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: .05em; }
+  .counter { top: 20px; right: 24px; border: 1px solid #ffffff24; border-radius: 12px;
+    background: #151121e8; padding: 9px 13px; color: #c3b9d6; font-size: 12px; }
+  output { color: #f3d5ff; font: 600 18px ui-monospace, monospace; margin-right: 5px; }
+  .hint { inset: 50% auto auto 50%; transform: translate(-50%, -50%); text-align: center;
+    color: #c3b9d6; font-size: 13px; white-space: nowrap; }
+  .hint::before { content: '+'; display: block; color: #a483c6; font: 22px ui-monospace, monospace;
+    margin-bottom: 12px; }
+  footer { left: 50%; bottom: 20px; transform: translateX(-50%); display: flex;
+    justify-content: center; flex-wrap: wrap; gap: 7px 16px; width: max-content;
+    max-width: calc(100vw - 24px); box-sizing: border-box; border: 1px solid #ffffff24;
+    border-radius: 12px; background: #151121e8; padding: 9px 12px; color: #c3b9d6; font-size: 12px; }
+  footer span { white-space: nowrap; }
+  kbd { color: #f3d5ff; font: 12px ui-monospace, monospace; margin-right: 4px; }
+</style>
+</head>
+<body>
+<canvas aria-label="Kaleidoscope drawing canvas"></canvas>
+<header class="overlay"><h1>Kaleidoscope</h1></header>
+<div class="overlay counter"><output aria-label="Slice count">8</output> slices</div>
+<div class="overlay hint">Drag to draw</div>
+<footer class="overlay" aria-label="Keyboard shortcuts">
+  <span><kbd>↑ ↓</kbd> Slices</span>
+  <span><kbd>Z</kbd> Undo</span>
+  <span><kbd>C</kbd> Clear</span>
+  <span><kbd>S</kbd> Save PNG</span>
+</footer>
+<script>
+  const canvas = document.querySelector('canvas');
+  const context = canvas.getContext('2d', { alpha: false });
+  const counter = document.querySelector('output');
+  const hint = document.querySelector('.hint');
+  const strokes = [];
+  let slices = 8;
+  let hue = 285;
+  let active = null;
+  let width, height, scale;
+
+  function drawSegment(from, to, axes) {
+    context.beginPath();
+    for (const { cos, sin } of axes) {
+      for (const sign of [1, -1]) {
+        const x = from.x * cos - sign * from.y * sin;
+        const y = from.x * sin + sign * from.y * cos;
+        context.moveTo(x, y);
+        context.lineTo(to.x * cos - sign * to.y * sin,
+          to.x * sin + sign * to.y * cos);
+      }
+    }
+    context.strokeStyle = `hsl(${to.hue} 100% 77%)`;
+    context.shadowColor = `hsl(${to.hue} 100% 58%)`;
+    context.stroke();
+  }
+
+  function drawDot(point, axes) {
+    // A tiny segment with round caps makes a click visible.
+    drawSegment(point, { ...point, x: point.x + 0.01 }, axes);
+  }
+
+  function redraw() {
+    context.setTransform(scale, 0, 0, scale, 0, 0);
+    context.shadowBlur = 0;
+    context.fillStyle = '#0c0a14';
+    context.fillRect(0, 0, width, height);
+    context.translate(width / 2, height / 2);
+    context.lineWidth = 2;
+    context.lineCap = 'round';
+    context.shadowBlur = 11 * scale;
+    for (const { points, axes } of strokes) {
+      drawDot(points[0], axes);
+      for (let i = 1; i < points.length; i++) {
+        drawSegment(points[i - 1], points[i], axes);
+      }
+    }
+    hint.hidden = strokes.length > 0;
+  }
+
+  function resize() {
+    width = canvas.clientWidth;
+    height = canvas.clientHeight;
+    scale = window.devicePixelRatio || 1;
+    canvas.width = Math.ceil(width * scale);
+    canvas.height = Math.ceil(height * scale);
+    redraw();
+  }
+
+  function pointAt(event) {
+    return { x: event.clientX - width / 2, y: event.clientY - height / 2, hue };
+  }
+
+  canvas.addEventListener('pointerdown', event => {
+    if (active || event.button !== 0) return;
+    const axes = Array.from({ length: slices }, (_, i) => {
+      const angle = i * 2 * Math.PI / slices;
+      return { cos: Math.cos(angle), sin: Math.sin(angle) };
+    });
+    const point = pointAt(event);
+    active = { id: event.pointerId, axes, points: [point] };
+    strokes.push(active);
+    canvas.setPointerCapture(event.pointerId);
+    drawDot(point, axes);
+    hint.hidden = true;
+  });
+
+  function extendStroke(event) {
+    if (active?.id !== event.pointerId) return;
+    const samples = event.getCoalescedEvents?.();
+    for (const sample of samples?.length ? samples : [event]) {
+      const previous = active.points.at(-1);
+      const point = pointAt(sample);
+      const distance = Math.hypot(point.x - previous.x, point.y - previous.y);
+      if (!distance) continue;
+      hue = (hue + distance * 0.16) % 360;
+      point.hue = hue;
+      active.points.push(point);
+      drawSegment(previous, point, active.axes);
+    }
+  }
+
+  canvas.addEventListener('pointermove', extendStroke);
+  canvas.addEventListener('pointerup', event => {
+    extendStroke(event);
+    if (active?.id === event.pointerId) active = null;
+  });
+  for (const type of ['pointercancel', 'lostpointercapture']) {
+    canvas.addEventListener(type, event => {
+      if (active?.id === event.pointerId) active = null;
+    });
+  }
+
+  window.addEventListener('keydown', event => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    switch (event.key.toLowerCase()) {
+      case 'arrowup':
+      case 'arrowdown':
+        event.preventDefault();
+        slices = Math.max(1, Math.min(32, slices + (event.key === 'ArrowUp' ? 1 : -1)));
+        counter.value = slices;
+        break;
+      case 'z':
+        active = null;
+        strokes.pop();
+        redraw();
+        break;
+      case 'c':
+        active = null;
+        strokes.length = 0;
+        redraw();
+        break;
+      case 's':
+        if (event.repeat) return;
+        canvas.toBlob(blob => {
+          if (!blob) return;
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = 'kaleidoscope.png';
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }, 'image/png');
+        break;
+    }
+  });
+
+  window.addEventListener('resize', resize);
+  resize();
+</script>
+</body>
+</html>

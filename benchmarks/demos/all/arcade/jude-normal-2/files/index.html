@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Alien Assault</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #screen {
+    position: absolute; left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    background: #000;
+  }
+  #crt {
+    position: fixed; inset: 0; pointer-events: none;
+    background:
+      repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0, rgba(0,0,0,0) 2px, rgba(0,0,0,.18) 3px),
+      radial-gradient(ellipse at center, rgba(0,0,0,0) 60%, rgba(0,0,0,.45) 100%);
+  }
+</style>
+</head>
+<body>
+<canvas id="screen"></canvas>
+<div id="crt"></div>
+<script>
+(() => {
+'use strict';
+
+const H = 240;
+const MIN_W = 240, MAX_W = 640;
+const canvas = document.getElementById('screen');
+const ctx = canvas.getContext('2d');
+let W = 320;
+
+function resize() {
+  const iw = window.innerWidth, ih = window.innerHeight;
+  W = Math.max(MIN_W, Math.min(MAX_W, Math.round(H * iw / ih)));
+  canvas.width = W;
+  canvas.height = H;
+  const s = Math.min(iw / W, ih / H);
+  const fills = W === Math.round(H * iw / ih);
+  canvas.style.width = (fills ? iw : W * s) + 'px';
+  canvas.style.height = (fills ? ih : H * s) + 'px';
+  ctx.imageSmoothingEnabled = false;
+}
+window.addEventListener('resize', resize);
+resize();
+
+/* ---------- pixel font (3x5) ---------- */
+const FONT_SRC = {
+  A:'111101111101101', B:'110101110101110', C:'011100100100011', D:'110101101101110',
+  E:'111100110100111', F:'111100110100100', G:'011100101101011', H:'101101111101101',
+  I:'111010010010111', J:'001001001101010', K:'101101110101101', L:'100100100100111',
+  M:'101111111101101', N:'110101101101101', O:'010101101101010', P:'110101110100100',
+  Q:'010101101110011', R:'110101110101101', S:'011100010001110', T:'111010010010010',
+  U:'101101101101111', V:'101101101101010', W:'101101111111101', X:'101101010101101',
+  Y:'101101010010010', Z:'111001010100111',
+  '0':'111101101101111', '1':'010110010010111', '2':'110001010100111', '3':'110001110001110',
+  '4':'101101111001001', '5':'111100110001110', '6':'011100111101111', '7':'111001010010010',
+  '8':'111101111101111', '9':'111101111001110',
+  '-':'000000111000000', '!':'010010010000010', ':':'000010000010000', '.':'000000000000010',
+  '=':'000111000111000', '/':'001001010100100', ' ':'000000000000000'
+};
+const FONT = {};
+for (const k in FONT_SRC) FONT[k] = FONT_SRC[k];
+
+function textWidth(str, scale) { return str.length * 4 * scale - scale; }
+
+function drawText(str, x, y, scale, color, align) {
+  str = String(str).toUpperCase();
+  if (align === 'center') x -= Math.floor(textWidth(str, scale) / 2);
+  else if (align === 'right') x -= textWidth(str, scale);
+  x = Math.round(x); y = Math.round(y);
+  ctx.fillStyle = color;
+  for (let i = 0; i < str.length; i++) {
+    const g = FONT[str[i]];
+    if (!g) continue;
+    for (let p = 0; p < 15; p++) {
+      if (g[p] === '1') {
+        ctx.fillRect(x + (i * 4 + (p % 3)) * scale, y + Math.floor(p / 3) * scale, scale, scale);
+      }
+    }
+  }
+}
+
+/* ---------- sprites ---------- */
+function makeSprite(rows, color, cellW) {
+  const w = cellW || rows[0].length;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = rows.length;
+  const g = c.getContext('2d');
+  g.fillStyle = color;
+  const off = Math.floor((w - rows[0].length) / 2);
+  rows.forEach((r, y) => {
+    for (let x = 0; x < r.length; x++) if (r[x] === '#') g.fillRect(x + off, y, 1, 1);
+  });
+  return c;
+}
+
+const SQUID = [
+  ['...##...','..####..','.######.','##.##.##','########','..#..#..','.#.##.#.','#.#..#.#'],
+  ['...##...','..####..','.######.','##.##.##','########','.#.##.#.','#......#','.#....#.']
+];
+const CRAB = [
+  ['..#.....#..','...#...#...','..#######..','.##.###.##.','###########','#.#######.#','#.#.....#.#','...##.##...'],
+  ['..#.....#..','#..#...#..#','#.#######.#','###.###.###','###########','.#########.','..#.....#..','.#.......#.']
+];
+const OCTO = [
+  ['...#####...','.#########.','###########','###..#..###','###########','...##.##...','..##...##..','###.....###'],
+  ['...#####...','.#########.','###########','###..#..###','###########','..###.###..','.##.....##.','..##...##..']
+];
+const SHIP = ['......#......','.....###.....','.....###.....','.###########.','#############','#############','#############','#############'];
+
+const AW = 11, AH = 8;
+const TYPES = [
+  { frames: SQUID.map(f => makeSprite(f, '#ff4fd8', AW)), pts: 30, color: '#ff4fd8' },
+  { frames: CRAB.map(f => makeSprite(f, '#4ff0ff', AW)), pts: 20, color: '#4ff0ff' },
+  { frames: OCTO.map(f => makeSprite(f, '#8cff4f', AW)), pts: 10, color: '#8cff4f' }
+];
+const ROW_TYPE = [0, 1, 1, 2, 2];
+const shipSprite = makeSprite(SHIP, '#ffe94f');
+const lifeSprite = shipSprite;
+const SHIP_W = 13, SHIP_H = 8;
+
+/* ---------- audio (generated, no files) ---------- */
+let audio = null;
+function initAudio() {
+  if (audio) { if (audio.state === 'suspended') audio.resume(); return; }
+  try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audio = null; }
+}
+function tone(f1, f2, dur, type, vol) {
+  if (!audio) return;
+  const t = audio.currentTime;
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.type = type || 'square';
+  o.frequency.setValueAtTime(f1, t);
+  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(vol || 0.05, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(audio.destination);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+function noise(dur, vol) {
+  if (!audio) return;
+  const n = Math.floor(audio.sampleRate * dur);
+  const buf = audio.createBuffer(1, n, audio.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const s = audio.createBufferSource(), g = audio.createGain();
+  s.buffer = buf; g.gain.value = vol || 0.12;
+  s.connect(g); g.connect(audio.destination); s.start();
+}
+const sfx = {
+  shoot: () => tone(880, 220, 0.12, 'square', 0.04),
+  kill: () => { noise(0.15, 0.08); tone(300, 80, 0.15, 'sawtooth', 0.04); },
+  boom: () => { noise(0.6, 0.2); tone(160, 30, 0.5, 'sawtooth', 0.08); },
+  enemyShot: () => tone(260, 120, 0.15, 'triangle', 0.05),
+  march: (i) => tone([110, 98, 87, 82][i & 3], 0, 0.08, 'square', 0.05),
+  wave: () => { tone(440, 0, 0.1, 'square', 0.05); setTimeout(() => tone(660, 0, 0.1, 'square', 0.05), 110); setTimeout(() => tone(880, 0, 0.18, 'square', 0.05), 220); },
+  start: () => { tone(330, 0, 0.1, 'square', 0.05); setTimeout(() => tone(495, 0, 0.1, 'square', 0.05), 100); setTimeout(() => tone(660, 0, 0.2, 'square', 0.05), 200); }
+};
+
+/* ---------- input ---------- */
+const keys = {};
+let enterPressed = false;
+window.addEventListener('keydown', e => {
+  if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Enter'].includes(e.code)) e.preventDefault();
+  initAudio();
+  if (e.code === 'Enter' && !e.repeat) enterPressed = true;
+  if (e.code === 'KeyP' && !e.repeat && game.state === 'play') game.paused = !game.paused;
+  keys[e.code] = true;
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; if (game.state === 'play') game.paused = true; });
+
+/* ---------- state ---------- */
+let hiScore = 0;
+try { hiScore = parseInt(localStorage.getItem('alienAssaultHi') || '0', 10) || 0; } catch (e) {}
+
+const COLS = 11, ROWS = 5, CELL_X = 16, CELL_Y = 14, MARGIN = 6;
+const game = {
+  state: 'title', paused: false, score: 0, lives: 3, wave: 1,
+  aliens: [], ox: 0, oy: 0, dir: 1, stepT: 0, frame: 0, marchI: 0,
+  banner: 0, clearT: 0, fireT: 1,
+  player: { x: 160, dead: 0, inv: 0 },
+  pbul: null, abul: [], parts: [], shake: 0, flash: 0, t: 0, newHi: false
+};
+
+const stars = [];
+for (let i = 0; i < 170; i++) {
+  const layer = i % 3;
+  stars.push({ x: Math.random() * MAX_W, y: Math.random() * H, layer, ph: Math.random() * 6.28 });
+}
+const STAR_SPEED = [5, 12, 26];
+const STAR_COL = ['#4a5a9a', '#8fa0e0', '#ffffff'];
+
+function startGame() {
+  game.score = 0; game.lives = 3; game.wave = 1; game.newHi = false;
+  game.state = 'play'; game.paused = false;
+  game.player = { x: W / 2, dead: 0, inv: 0 };
+  game.parts = []; game.shake = 0;
+  initWave();
+  sfx.start();
+}
+
+function initWave() {
+  game.aliens = [];
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) game.aliens.push({ r, c, alive: true });
+  game.ox = Math.round((W - (COLS * CELL_X - (CELL_X - AW))) / 2);
+  game.oy = 30 + Math.min(game.wave - 1, 6) * 6;
+  game.dir = 1; game.stepT = 0; game.frame = 0;
+  game.pbul = null; game.abul = [];
+  game.banner = 1.6; game.clearT = 0; game.fireT = 1.5;
+}
+
+function aliveCount() { let n = 0; for (const a of game.aliens) if (a.alive) n++; return n; }
+function alienX(a) { return game.ox + a.c * CELL_X; }
+function alienY(a) { return game.oy + a.r * CELL_Y; }
+
+function explode(x, y, color, n, speed) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, s = (0.3 + Math.random()) * speed;
+    game.parts.push({
+      x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+      life: 0.3 + Math.random() * 0.5, max: 0.8,
+      size: Math.random() < 0.3 ? 2 : 1, color: Math.random() < 0.25 ? '#ffffff' : color
+    });
+  }
+}
+
+function killPlayer() {
+  const p = game.player;
+  if (p.dead > 0 || p.inv > 0) return;
+  game.lives--;
+  p.dead = 1.6;
+  explode(p.x, H - 24 + 4, '#ffe94f', 28, 90);
+  explode(p.x, H - 24 + 4, '#ff6a2f', 20, 60);
+  game.shake = 0.5; game.flash = 0.25;
+  game.abul = []; game.pbul = null;
+  sfx.boom();
+}
+
+function update(dt) {
+  game.t += dt;
+
+  for (const s of stars) {
+    s.y += STAR_SPEED[s.layer] * dt;
+    if (s.y > H) { s.y -= H; s.x = Math.random() * MAX_W; }
+  }
+  for (let i = game.parts.length - 1; i >= 0; i--) {
+    const p = game.parts[i];
+    p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.98; p.vy *= 0.98;
+    if (p.life <= 0) game.parts.splice(i, 1);
+  }
+  if (game.shake > 0) game.shake -= dt;
+  if (game.flash > 0) game.flash -= dt;
+
+  if (game.state === 'title' || game.state === 'over') {
+    if (enterPressed) startGame();
+    return;
+  }
+  if (game.paused) return;
+
+  const p = game.player;
+
+  /* player */
+  if (p.dead > 0) {
+    p.dead -= dt;
+    if (p.dead <= 0) {
+      if (game.lives <= 0) { endGame(); return; }
+      p.x = W / 2; p.inv = 2;
+    }
+  } else {
+    if (p.inv > 0) p.inv -= dt;
+    const mv = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
+    p.x += mv * 130 * dt;
+    p.x = Math.max(SHIP_W / 2 + 2, Math.min(W - SHIP_W / 2 - 2, p.x));
+    if (keys.Space && !game.pbul && game.banner < 1.4) {
+      game.pbul = { x: p.x, y: H - 24 - 4 };
+      sfx.shoot();
+    }
+  }
+
+  /* aliens */
+  const alive = aliveCount();
+  if (game.banner > 0) {
+    game.banner -= dt;
+  } else if (alive > 0) {
+    const interval = Math.max(0.016, (0.03 + alive * 0.0035) / (1 + 0.22 * (game.wave - 1)));
+    game.stepT += dt;
+    let guard = 4;
+    while (game.stepT >= interval && guard-- > 0) {
+      game.stepT -= interval;
+      let minX = 1e9, maxX = -1e9;
+      for (const a of game.aliens) if (a.alive) {
+        const x = alienX(a);
+        if (x < minX) minX = x;
+        if (x + AW > maxX) maxX = x + AW;
+      }
+      const step = 4 * game.dir;
+      if (minX + step < MARGIN || maxX + step > W - MARGIN) {
+        game.oy += 6; game.dir = -game.dir;
+      } else {
+        game.ox += step;
+      }
+      game.frame ^= 1;
+      sfx.march(game.marchI++);
+    }
+
+    /* aliens reach the ship line */
+    let low = 0;
+    for (const a of game.aliens) if (a.alive) low = Math.max(low, alienY(a) + AH);
+    if (low >= H - 28 && p.dead <= 0) {
+      game.lives = 1; p.inv = 0; killPlayer();
+    }
+
+    /* aliens shoot */
+    game.fireT -= dt;
+    const maxB = Math.min(3 + Math.floor(game.wave / 2), 8);
+    if (game.fireT <= 0 && p.dead <= 0) {
+      game.fireT = Math.max(0.25, (0.35 + Math.random() * 0.9) / (1 + 0.15 * (game.wave - 1)));
+      if (game.abul.length < maxB) {
+        const bottoms = {};
+        for (const a of game.aliens) if (a.alive && (!bottoms[a.c] || a.r > bottoms[a.c].r)) bottoms[a.c] = a;
+        const list = Object.values(bottoms);
+        let shooter = list[Math.floor(Math.random() * list.length)];
+        if (Math.random() < 0.4) {
+          let best = null, bd = 1e9;
+          for (const a of list) { const d = Math.abs(alienX(a) + AW / 2 - p.x); if (d < bd) { bd = d; best = a; } }
+          if (best) shooter = best;
+        }
+        if (shooter) {
+          game.abul.push({ x: alienX(shooter) + AW / 2, y: alienY(shooter) + AH, t: 0 });
+          sfx.enemyShot();
+        }
+      }
+    }
+  }
+
+  /* player bullet */
+  if (game.pbul) {
+    const b = game.pbul;
+    b.y -= 260 * dt;
+    if (b.y < -6) game.pbul = null;
+    else {
+      for (const a of game.aliens) {
+        if (!a.alive) continue;
+        const ax = alienX(a), ay = alienY(a);
+        if (b.x >= ax - 1 && b.x <= ax + AW + 1 && b.y <= ay + AH && b.y + 6 >= ay) {
+          a.alive = false;
+          const type = TYPES[ROW_TYPE[a.r]];
+          game.score += type.pts * 1;
+          if (game.score > hiScore) { hiScore = game.score; game.newHi = true; }
+          explode(ax + AW / 2, ay + AH / 2, type.color, 14, 70);
+          sfx.kill();
+          game.pbul = null;
+          break;
+        }
+      }
+    }
+  }
+
+  /* alien bullets */
+  const bulSpeed = Math.min(150, 70 + game.wave * 8);
+  for (let i = game.abul.length - 1; i >= 0; i--) {
+    const b = game.abul[i];
+    b.y += bulSpeed * dt; b.t += dt;
+    if (b.y > H) { game.abul.splice(i, 1); continue; }
+    if (p.dead <= 0 && p.inv <= 0 &&
+        b.x >= p.x - SHIP_W / 2 && b.x <= p.x + SHIP_W / 2 &&
+        b.y + 6 >= H - 24 && b.y <= H - 24 + SHIP_H) {
+      game.abul.splice(i, 1);
+      killPlayer();
+    }
+  }
+
+  /* wave cleared */
+  if (alive === 0 && game.clearT === 0) game.clearT = 1.2;
+  if (game.clearT > 0) {
+    game.clearT -= dt;
+    if (game.clearT <= 0) { game.wave++; initWave(); sfx.wave(); }
+    else if (game.clearT < 0.0001) game.clearT = 0.0001;
+  }
+}
+
+function endGame() {
+  game.state = 'over';
+  try { localStorage.setItem('alienAssaultHi', String(hiScore)); } catch (e) {}
+}
+
+/* ---------- drawing ---------- */
+function pad(n, w) { n = String(n); while (n.length < w) n = '0' + n; return n; }
+
+function drawStars() {
+  for (const s of stars) {
+    if (s.x >= W) continue;
+    const tw = Math.sin(game.t * 3 + s.ph);
+    ctx.globalAlpha = s.layer === 2 ? 0.65 + 0.35 * tw : 0.8;
+    ctx.fillStyle = STAR_COL[s.layer];
+    ctx.fillRect(Math.floor(s.x), Math.floor(s.y), s.layer === 2 ? 2 : 1, s.layer === 2 ? 2 : 1);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawAliens() {
+  for (const a of game.aliens) {
+    if (!a.alive) continue;
+    ctx.drawImage(TYPES[ROW_TYPE[a.r]].frames[game.frame], Math.round(alienX(a)), Math.round(alienY(a)));
+  }
+}
+
+function drawPlayer() {
+  const p = game.player;
+  if (p.dead > 0) return;
+  if (p.inv > 0 && Math.floor(p.inv * 12) % 2 === 0) return;
+  ctx.drawImage(shipSprite, Math.round(p.x - SHIP_W / 2), H - 24);
+}
+
+function drawBullets() {
+  if (game.pbul) {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(Math.round(game.pbul.x) - 1, Math.round(game.pbul.y), 2, 6);
+  }
+  for (const b of game.abul) {
+    const z = Math.floor(b.t * 14) % 2;
+    ctx.fillStyle = '#ff5a3c';
+    const x = Math.round(b.x), y = Math.round(b.y);
+    ctx.fillRect(x - 1 + z, y, 2, 2);
+    ctx.fillRect(x - z, y + 2, 2, 2);
+    ctx.fillRect(x - 1 + z, y + 4, 2, 2);
+  }
+}
+
+function drawParts() {
+  for (const p of game.parts) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, p.life / 0.4));
+    ctx.fillStyle = p.color;
+    ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawHud() {
+  drawText('SCORE', 8, 6, 1, '#8fa0e0');
+  drawText(pad(game.score, 5), 8, 13, 2, '#ffffff');
+  drawText('HI-SCORE', W / 2, 6, 1, '#8fa0e0', 'center');
+  drawText(pad(hiScore, 5), W / 2, 13, 2, '#ffe94f', 'center');
+  drawText('WAVE', W - 8, 6, 1, '#8fa0e0', 'right');
+  drawText(pad(game.wave, 2), W - 8, 13, 2, '#ffffff', 'right');
+
+  ctx.fillStyle = '#2a8f3a';
+  ctx.fillRect(0, H - 12, W, 1);
+  drawText('LIVES', 8, H - 8, 1, '#8fa0e0');
+  for (let i = 0; i < game.lives; i++) ctx.drawImage(lifeSprite, 30 + i * 16, H - 9);
+}
+
+function blink(rate) { return Math.floor(game.t * rate) % 2 === 0; }
+
+function drawTitle() {
+  drawText('ALIEN', W / 2, 46, 6, '#ff4fd8', 'center');
+  drawText('ASSAULT', W / 2, 80, 6, '#4ff0ff', 'center');
+
+  const y0 = 128;
+  const f = Math.floor(game.t * 2) % 2;
+  for (let i = 0; i < 3; i++) {
+    const x = W / 2 - 36;
+    ctx.drawImage(TYPES[i].frames[f], x, y0 + i * 14);
+    drawText('= ' + TYPES[i].pts + ' PTS', x + 18, y0 + i * 14 + 1, 1, '#ffffff');
+  }
+  if (blink(2.5)) drawText('PRESS ENTER', W / 2, 180, 3, '#ffe94f', 'center');
+  drawText('ARROWS MOVE   SPACE FIRE   P PAUSE', W / 2, 206, 1, '#8fa0e0', 'center');
+  drawText('HI-SCORE ' + pad(hiScore, 5), W / 2, 222, 1, '#8cff4f', 'center');
+}
+
+function drawOver() {
+  ctx.fillStyle = 'rgba(0,0,10,0.6)';
+  ctx.fillRect(0, 0, W, H);
+  drawText('GAME OVER', W / 2, 62, 5, '#ff4a3c', 'center');
+  drawText('YOUR SCORE', W / 2, 106, 2, '#8fa0e0', 'center');
+  drawText(pad(game.score, 5), W / 2, 124, 4, '#ffffff', 'center');
+  if (game.newHi && game.score > 0) {
+    if (blink(4)) drawText('NEW HI-SCORE!', W / 2, 152, 2, '#ffe94f', 'center');
+  } else {
+    drawText('HI-SCORE ' + pad(hiScore, 5), W / 2, 154, 1, '#ffe94f', 'center');
+  }
+  if (blink(2.5)) drawText('PRESS ENTER', W / 2, 180, 3, '#ffe94f', 'center');
+  drawText('TO PLAY AGAIN', W / 2, 204, 1, '#8fa0e0', 'center');
+}
+
+function draw() {
+  ctx.fillStyle = '#05061a';
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.save();
+  if (game.shake > 0) ctx.translate(Math.round((Math.random() - 0.5) * 5), Math.round((Math.random() - 0.5) * 5));
+  drawStars();
+
+  if (game.state === 'title') {
+    drawTitle();
+  } else {
+    drawAliens();
+    drawPlayer();
+    drawBullets();
+    drawParts();
+  }
+  ctx.restore();
+
+  if (game.state === 'title') {
+    drawParts();
+  } else {
+    drawHud();
+    if (game.state === 'play') {
+      if (game.banner > 0 && game.lives > 0) drawText('WAVE ' + game.wave, W / 2, H / 2 + 20, 4, '#ffe94f', 'center');
+      if (game.paused) {
+        ctx.fillStyle = 'rgba(0,0,10,0.6)'; ctx.fillRect(0, 0, W, H);
+        drawText('PAUSED', W / 2, H / 2 - 10, 4, '#ffffff', 'center');
+        drawText('PRESS P', W / 2, H / 2 + 20, 1, '#8fa0e0', 'center');
+      }
+    } else if (game.state === 'over') {
+      drawOver();
+    }
+  }
+
+  if (game.flash > 0) {
+    ctx.fillStyle = 'rgba(255,200,150,' + (game.flash * 1.2) + ')';
+    ctx.fillRect(0, 0, W, H);
+  }
+}
+
+/* ---------- main loop ---------- */
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  update(dt);
+  enterPressed = false;
+  draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

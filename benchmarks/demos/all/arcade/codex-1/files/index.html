@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Star Siege</title>
+<style>
+:root{color-scheme:dark;background:#08091a;color:#ecebff;font-family:"Courier New",monospace}
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden}
+canvas{display:block;width:100vw;height:100dvh;image-rendering:pixelated}
+.hud{position:absolute;inset:0 0 auto;display:flex;justify-content:space-between;align-items:center;padding:20px clamp(16px,5vw,72px);border-bottom:1px solid #333451;background:#0b0c20e8;pointer-events:none}
+.stat{display:grid;gap:5px;min-width:74px}.stat:last-child{text-align:right}
+.label,.controls{font-size:11px;letter-spacing:.2em;color:#a4a8cc}
+.value{font-weight:bold;font-size:clamp(16px,3vw,24px);color:#8bffe0}.lives{color:#ff91bf}
+.overlay{position:absolute;inset:0;display:grid;place-items:center;padding:85px 16px;pointer-events:none}
+.panel{width:min(540px,100%);text-align:center;padding:clamp(18px,5vw,46px);background:#101127f5;border:2px solid #7773bd;box-shadow:0 0 0 6px #12132c,0 0 60px #7773bd35;pointer-events:auto}
+[hidden]{display:none!important}
+.kicker{color:#ff91bf;font-weight:bold;font-size:12px;letter-spacing:.2em}
+h1{font-size:clamp(36px,9vw,78px);line-height:.95;letter-spacing:-.07em;margin:14px 0;color:#eae8ff;text-shadow:4px 4px #574caf}
+p{color:#b8bcdf;font-size:clamp(12px,2.5vw,15px);line-height:1.5}
+button{font:inherit;font-weight:bold;color:#09121c;background:#8bffe0;border:0;box-shadow:4px 4px #3b8d88;padding:12px 18px;cursor:pointer;margin-top:8px}
+button:focus-visible{outline:2px solid white;outline-offset:6px}
+.controls{position:absolute;inset:auto 0 0;text-align:center;padding:14px 6px;background:#0b0c20e8;border-top:1px solid #333451;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="field" aria-label="Star Siege playfield"></canvas>
+<header class="hud">
+  <div class="stat"><span class="label">SCORE</span><span class="value" id="score">00000</span></div>
+  <div class="stat"><span class="label">WAVE</span><span class="value" id="wave">01</span></div>
+  <div class="stat"><span class="label">LIVES</span><span class="value lives" id="lives" aria-label="3 lives">♥♥♥</span></div>
+</header>
+<div class="overlay" id="overlay">
+  <section class="panel" aria-labelledby="title">
+    <div class="kicker">★ ARCADE SHOOTER ★</div>
+    <h1 id="title">STAR SIEGE</h1>
+    <p id="message">Clear the alien fleet before it reaches your ship.</p>
+    <button id="start">ENTER · START GAME</button>
+  </section>
+</div>
+<footer class="controls">← → MOVE &nbsp; / &nbsp; SPACE FIRE</footer>
+<script>
+'use strict';
+const canvas = document.querySelector('#field');
+const ctx = canvas.getContext('2d');
+const ui = Object.fromEntries(['score','wave','lives','overlay','title','message','start']
+  .map(id => [id, document.getElementById(id)]));
+const sprites = [
+  ['00100000100','00010001000','00111111100','01101110110','11111111111','10111111101','10100000101','00011011000'],
+  ['00011111000','01111111110','11111111111','11001110011','11111111111','00111011100','01100100110','00110001100'],
+  ['00001110000','00011111000','00110101100','01111111110','11111111111','10101110101','10000000001','00110001100']
+];
+const ship = ['00000100000','00001110000','00001110000','01011111010','01111111110','11111111111','11101110111'];
+const colors = ['#ff91bf','#ad9aff','#8bffe0'];
+const keys = new Set();
+const stars = Array.from({length:230}, () => [Math.random(),Math.random(),Math.random()]);
+const height = 420;
+let width, scale, offset, pixelWidth, pixelHeight;
+let mode = 'ready', score = 0, wave = 1, lives = 3;
+let player, aliens, shots, sparks = [], direction, fire, enemyFire, shield, nextWave;
+const shipY = 372;
+
+function resize() {
+  const rect = canvas.getBoundingClientRect();
+  const ratio = Math.min(devicePixelRatio || 1, 2);
+  canvas.width = Math.max(1, Math.round(rect.width * ratio));
+  canvas.height = Math.max(1, Math.round(rect.height * ratio));
+  scale = Math.min(canvas.height / height, canvas.width / 270);
+  pixelWidth = canvas.width / scale;
+  pixelHeight = canvas.height / scale;
+  const previousWidth = width;
+  width = Math.min(900, pixelWidth);
+  offset = (pixelWidth - width) / 2;
+  if (player !== undefined) {
+    const shift = (width - previousWidth) / 2;
+    player = Math.max(14, Math.min(width - 14, player + shift));
+    for (const item of [...aliens, ...shots, ...sparks]) item.x += shift;
+  }
+}
+function updateHud() {
+  ui.score.textContent = String(score).padStart(5,'0');
+  ui.wave.textContent = String(wave).padStart(2,'0');
+  ui.lives.textContent = '♥'.repeat(lives) + '♡'.repeat(3 - lives);
+  ui.lives.setAttribute('aria-label', lives + ' lives');
+}
+function formation() {
+  aliens = [];
+  for (let row = 0; row < 5; row++) {
+    for (let column = 0; column < 9; column++) {
+      aliens.push({x:width / 2 + (column - 4) * 25,y:97 + row * 23,
+        type:Math.floor(row / 2),points:30 - Math.floor(row / 2) * 10});
+    }
+  }
+  direction = 1;
+  enemyFire = 1;
+  nextWave = 0;
+}
+function start() {
+  mode = 'playing';
+  score = 0;
+  wave = 1;
+  lives = 3;
+  player = width / 2;
+  shots = [];
+  sparks = [];
+  fire = 0;
+  shield = 0;
+  formation();
+  updateHud();
+  ui.overlay.hidden = true;
+  ui.start.blur();
+}
+function end() {
+  mode = 'over';
+  ui.title.textContent = 'GAME OVER';
+  ui.message.textContent = 'Final score ' + score + ' · Wave ' + wave;
+  ui.start.textContent = 'ENTER · PLAY AGAIN';
+  ui.overlay.hidden = false;
+}
+function burst(x,y,color) {
+  for (let i = 0; i < 18; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 20 + Math.random() * 85;
+    sparks.push({x,y,color,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:.2+Math.random()*.35});
+  }
+}
+function hitPlayer() {
+  burst(player,shipY,'#ff91bf');
+  lives--;
+  updateHud();
+  shield = 1.4;
+  if (!lives) end();
+}
+function update(dt) {
+  for (const spark of sparks) {
+    spark.x += spark.vx * dt;
+    spark.y += spark.vy * dt;
+    spark.life -= dt;
+  }
+  sparks = sparks.filter(spark => spark.life > 0);
+  if (mode !== 'playing') return;
+  shield = Math.max(0,shield - dt);
+  const movement = Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'));
+  player = Math.max(14,Math.min(width - 14,player + movement * 220 * dt));
+  fire -= dt;
+  if (keys.has('Space') && fire <= 0) {
+    shots.push({x:player,y:shipY-11,vy:-335});
+    fire = .22;
+  }
+  if (aliens.length) {
+    const step = direction * (28 + 11 * (wave - 1) + (45 - aliens.length) * 1.2) * dt;
+    const edge = aliens.some(alien => direction > 0 ? alien.x + step > width-15 : alien.x + step < 15);
+    if (edge) direction *= -1;
+    for (const alien of aliens) {
+      if (edge) alien.y += 12;
+      else alien.x += step;
+    }
+    if (aliens.some(alien => alien.y + 8 >= shipY - 8)) {
+      lives = 0;
+      updateHud();
+      burst(player,shipY,'#ff91bf');
+      end();
+      return;
+    }
+    enemyFire -= dt;
+    if (enemyFire <= 0) {
+      const front = aliens.filter(alien => !aliens.some(other => other.x === alien.x && other.y > alien.y));
+      const shooter = front[Math.floor(Math.random() * front.length)];
+      shots.push({x:shooter.x,y:shooter.y+9,vy:Math.min(280,120 + wave * 12)});
+      enemyFire = Math.max(.28,1.12 - wave * .08) + Math.random() * .55;
+    }
+  } else {
+    nextWave += dt;
+    if (nextWave >= .9) {
+      wave++;
+      shots = [];
+      formation();
+      updateHud();
+    }
+  }
+  for (let i = shots.length - 1; i >= 0; i--) {
+    const shot = shots[i];
+    const previousY = shot.y;
+    shot.y += shot.vy * dt;
+    const crosses = (y, halfHeight) => Math.min(previousY,shot.y) - 3 <= y + halfHeight
+      && Math.max(previousY,shot.y) + 3 >= y - halfHeight;
+    if (shot.vy < 0) {
+      const target = aliens.findLastIndex(alien => Math.abs(alien.x-shot.x) <= 11 && crosses(alien.y,8));
+      if (target >= 0) {
+        const [alien] = aliens.splice(target,1);
+        score += alien.points;
+        updateHud();
+        burst(alien.x,alien.y,colors[alien.type]);
+        shots.splice(i,1);
+        continue;
+      }
+    } else if (!shield && Math.abs(player-shot.x) <= 11 && crosses(shipY,7)) {
+      shots.splice(i,1);
+      hitPlayer();
+      if (mode === 'over') return;
+      continue;
+    }
+    if (shot.y < 60 || shot.y > height) shots.splice(i,1);
+  }
+}
+function sprite(bitmap,x,y,color) {
+  ctx.fillStyle = color;
+  const left = Math.round(x - bitmap[0].length);
+  const top = Math.round(y - bitmap.length);
+  bitmap.forEach((row,j) => {
+    for (let i = 0; i < row.length; i++) {
+      if (row[i] === '1') ctx.fillRect(left+i*2,top+j*2,2,2);
+    }
+  });
+}
+function draw(time) {
+  ctx.setTransform(scale,0,0,scale,0,0);
+  ctx.fillStyle = '#08091a';
+  ctx.fillRect(0,0,pixelWidth,pixelHeight);
+  for (const [x,y,phase] of stars) {
+    ctx.globalAlpha = .25 + .55 * (1 + Math.sin(time*.0017+phase*18))/2;
+    ctx.fillStyle = phase > .8 ? '#b2a0fa' : '#637798';
+    const size = phase > .88 ? 2 : 1;
+    ctx.fillRect(Math.floor(x*pixelWidth),Math.floor(y*pixelHeight),size,size);
+  }
+  ctx.globalAlpha = 1;
+  ctx.translate(offset,(pixelHeight - height) / 2);
+  ctx.fillStyle = '#323655';
+  ctx.fillRect(10,389,width-20,1);
+  if (mode !== 'ready') {
+    for (const alien of aliens) sprite(sprites[alien.type],alien.x,alien.y,colors[alien.type]);
+    for (const shot of shots) {
+      ctx.fillStyle = shot.vy < 0 ? '#9dffe8' : '#ff80ab';
+      ctx.fillRect(Math.round(shot.x)-1,Math.round(shot.y)-4,2,8);
+    }
+    if (lives && (!shield || Math.floor(shield*14)%2 === 0)) sprite(ship,player,shipY,'#8bffe0');
+  } else {
+    sprite(sprites[0],width/2-42,73,colors[0]);
+    sprite(sprites[1],width/2,73,colors[1]);
+    sprite(sprites[2],width/2+42,73,colors[2]);
+    sprite(ship,width/2,shipY,'#8bffe0');
+  }
+  for (const spark of sparks) {
+    ctx.globalAlpha = Math.min(1,spark.life*4);
+    ctx.fillStyle = spark.color;
+    ctx.fillRect(Math.round(spark.x),Math.round(spark.y),2,2);
+  }
+  ctx.globalAlpha = 1;
+}
+addEventListener('keydown',event => {
+  if (['ArrowLeft','ArrowRight','Space','Enter'].includes(event.code)) event.preventDefault();
+  if (event.code === 'Enter' && !event.repeat && mode !== 'playing') start();
+  if (['ArrowLeft','ArrowRight','Space'].includes(event.code)) keys.add(event.code);
+});
+addEventListener('keyup',event => keys.delete(event.code));
+addEventListener('blur',() => keys.clear());
+addEventListener('resize',resize);
+ui.start.addEventListener('click',start);
+resize();
+let last = performance.now();
+function frame(now) {
+  update(Math.min(.033,(now - last)/1000));
+  draw(now);
+  last = now;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

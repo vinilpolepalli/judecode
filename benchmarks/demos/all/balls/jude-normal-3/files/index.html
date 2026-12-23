@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Ball Pit</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #12141c; }
+  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; cursor: crosshair; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+  "use strict";
+
+  const canvas = document.getElementById("c");
+  const ctx = canvas.getContext("2d");
+
+  // ---- tuning ----
+  const GRAVITY = 1600;          // px/s^2
+  const SUBSTEPS = 4;
+  const ITERATIONS = 5;          // contact solver passes per substep
+  const MAX_BALLS = 1500;
+  const R_MIN = 10, R_MAX = 42;
+  const E_BALL = 0.45, E_WALL = 0.4; // bounciness
+  const MU_BALL = 0.35, MU_WALL = 0.5; // friction
+  const REST_SPEED = 40;         // below this impact speed, no bounce (lets piles settle)
+  const POUR_INTERVAL = 0.03;    // seconds between balls while dragging
+
+  let W = 0, H = 0, dpr = 1;
+  let balls = [];
+  let gdx = 0, gdy = 1;          // gravity direction (unit vector)
+
+  // ---- grid for broad phase ----
+  const CELL = R_MAX * 2;
+  let cols = 1, rows = 1, head = new Int32Array(1), nextIdx = new Int32Array(MAX_BALLS + 8);
+
+  function resize() {
+    dpr = window.devicePixelRatio || 1;
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cols = Math.max(1, Math.ceil(W / CELL));
+    rows = Math.max(1, Math.ceil(H / CELL));
+    head = new Int32Array(cols * rows);
+    for (const b of balls) {
+      b.x = Math.min(Math.max(b.x, b.r), Math.max(b.r, W - b.r));
+      b.y = Math.min(Math.max(b.y, b.r), Math.max(b.r, H - b.r));
+    }
+  }
+
+  // ---- balls ----
+  function addBall(x, y, vx, vy) {
+    const t = Math.random();
+    const r = R_MIN + t * t * (R_MAX - R_MIN);
+    const hue = Math.floor(Math.random() * 360);
+    const m = Math.pow(r, 1.2); // a bit lighter than true disc mass keeps deep piles from squashing the small ones
+    const b = {
+      x: Math.min(Math.max(x, r), Math.max(r, W - r)),
+      y: Math.min(Math.max(y, r), Math.max(r, H - r)),
+      vx: vx || 0, vy: vy || 0,
+      r, m, im: 1 / m, iI: 2 / (m * r * r),
+      a: Math.random() * Math.PI * 2, w: 0,
+      fill: "hsl(" + hue + ",80%,58%)",
+      dark: "hsl(" + hue + ",80%,36%)",
+      light: "hsl(" + hue + ",90%,82%)"
+    };
+    balls.push(b);
+    if (balls.length > MAX_BALLS) balls.shift();
+    return b;
+  }
+
+  // ---- physics ----
+  function wallContact(b, nx, ny, dist) {
+    // nx,ny: wall normal pointing into the play area; dist: centre's distance from the wall
+    const pen = b.r - dist;
+    if (pen <= 0) return;
+    b.x += nx * pen; b.y += ny * pen;
+    const vn = b.vx * nx + b.vy * ny;
+    if (vn >= 0) return;
+    const e = -vn > REST_SPEED ? E_WALL : 0;
+    const jn = -(1 + e) * vn * b.m;
+    b.vx += nx * jn * b.im; b.vy += ny * jn * b.im;
+    // friction at the contact point (centre - n*r)
+    const tx = -ny, ty = nx;
+    const cx = -nx * b.r, cy = -ny * b.r;
+    const vt = b.vx * tx + b.vy * ty + b.w * (cx * ty - cy * tx);
+    let jt = -vt / (b.im + b.iI * b.r * b.r);
+    const lim = MU_WALL * jn;
+    if (jt > lim) jt = lim; else if (jt < -lim) jt = -lim;
+    b.vx += tx * jt * b.im; b.vy += ty * jt * b.im;
+    b.w += (cx * ty - cy * tx) * jt * b.iI;
+  }
+
+  function pairContact(a, b) {
+    let dx = b.x - a.x, dy = b.y - a.y;
+    const rs = a.r + b.r;
+    const d2 = dx * dx + dy * dy;
+    if (d2 >= rs * rs) return;
+    let d = Math.sqrt(d2);
+    let nx, ny;
+    if (d < 1e-6) { nx = 0; ny = -1; d = 0; } else { nx = dx / d; ny = dy / d; }
+    const pen = rs - d;
+    const imSum = a.im + b.im;
+    // separate (cap the push so a freshly spawned overlap doesn't explode)
+    const corr = Math.min(pen, 6) / imSum;
+    a.x -= nx * corr * a.im; a.y -= ny * corr * a.im;
+    b.x += nx * corr * b.im; b.y += ny * corr * b.im;
+
+    const rax = nx * a.r, ray = ny * a.r;
+    const rbx = -nx * b.r, rby = -ny * b.r;
+    const rvx = (b.vx - b.w * rby) - (a.vx - a.w * ray);
+    const rvy = (b.vy + b.w * rbx) - (a.vy + a.w * rax);
+    const vn = rvx * nx + rvy * ny;
+    if (vn >= 0) return;
+    const e = -vn > REST_SPEED ? E_BALL : 0;
+    const jn = -(1 + e) * vn / imSum;
+    a.vx -= nx * jn * a.im; a.vy -= ny * jn * a.im;
+    b.vx += nx * jn * b.im; b.vy += ny * jn * b.im;
+
+    const tx = -ny, ty = nx;
+    const vt = rvx * tx + rvy * ty;
+    let jt = -vt / (imSum + a.iI * a.r * a.r + b.iI * b.r * b.r);
+    const lim = MU_BALL * jn;
+    if (jt > lim) jt = lim; else if (jt < -lim) jt = -lim;
+    a.vx -= tx * jt * a.im; a.vy -= ty * jt * a.im;
+    b.vx += tx * jt * b.im; b.vy += ty * jt * b.im;
+    a.w -= jt * a.r * a.iI;
+    b.w -= jt * b.r * b.iI;
+  }
+
+  function buildGrid() {
+    head.fill(-1);
+    for (let i = 0; i < balls.length; i++) {
+      const b = balls[i];
+      let cx = (b.x / CELL) | 0, cy = (b.y / CELL) | 0;
+      if (cx < 0) cx = 0; else if (cx >= cols) cx = cols - 1;
+      if (cy < 0) cy = 0; else if (cy >= rows) cy = rows - 1;
+      const c = cy * cols + cx;
+      nextIdx[i] = head[c];
+      head[c] = i;
+    }
+  }
+
+  function collideBalls() {
+    for (let cy = 0; cy < rows; cy++) {
+      for (let cx = 0; cx < cols; cx++) {
+        for (let i = head[cy * cols + cx]; i !== -1; i = nextIdx[i]) {
+          const a = balls[i];
+          for (let j = nextIdx[i]; j !== -1; j = nextIdx[j]) pairContact(a, balls[j]);
+          for (let k = 0; k < 4; k++) {
+            const ox = cx + (k === 0 ? 1 : k === 1 ? -1 : k === 2 ? 0 : 1);
+            const oy = cy + (k === 0 ? 0 : 1);
+            if (ox < 0 || ox >= cols || oy >= rows) continue;
+            for (let j = head[oy * cols + ox]; j !== -1; j = nextIdx[j]) pairContact(a, balls[j]);
+          }
+        }
+      }
+    }
+  }
+
+  function step(h) {
+    const gx = gdx * GRAVITY * h, gy = gdy * GRAVITY * h;
+    for (const b of balls) {
+      b.vx += gx; b.vy += gy;
+      b.x += b.vx * h; b.y += b.vy * h;
+      b.a += b.w * h;
+    }
+    buildGrid();
+    for (let it = 0; it < ITERATIONS; it++) {
+      collideBalls();
+      for (const b of balls) {
+        wallContact(b, 1, 0, b.x);
+        wallContact(b, -1, 0, W - b.x);
+        wallContact(b, 0, 1, b.y);
+        wallContact(b, 0, -1, H - b.y);
+      }
+    }
+    // a touch of drag, and extra damping once nearly stopped so piles go to sleep
+    const air = 1 - 0.05 * h;
+    for (const b of balls) {
+      const sp2 = b.vx * b.vx + b.vy * b.vy;
+      let k = air;
+      if (sp2 < 400 && Math.abs(b.w * b.r) < 30) k *= 1 - 6 * h;
+      b.vx *= k; b.vy *= k; b.w *= k * (1 - 0.3 * h);
+    }
+  }
+
+  function update(dt) {
+    if (dt > 1 / 30) dt = 1 / 30;
+    const h = dt / SUBSTEPS;
+    for (const b of balls) { b.px = b.x; b.py = b.y; }
+    for (let s = 0; s < SUBSTEPS; s++) step(h);
+    // Balls squeezed in a pile keep "hidden" velocity the solver can't cancel. If a slow ball
+    // actually moved much less than its velocity says, trust where it ended up.
+    for (const b of balls) {
+      const sp = Math.hypot(b.vx, b.vy);
+      if (sp > 150 || sp < 1e-3) continue;
+      const ax = (b.x - b.px) / dt, ay = (b.y - b.py) / dt;
+      if (Math.hypot(ax, ay) < 0.25 * sp) { b.vx = ax; b.vy = ay; }
+    }
+  }
+
+  // ---- input ----
+  let pointer = null;     // {x, y, lastX, lastY}
+  let pourTimer = 0;
+
+  function spawnAtPointer() {
+    const p = pointer;
+    const b = addBall(p.x + (Math.random() - 0.5) * 6, p.y + (Math.random() - 0.5) * 6,
+      (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60);
+    return b;
+  }
+
+  canvas.addEventListener("pointerdown", e => {
+    if (e.button !== undefined && e.button !== 0) return;
+    canvas.setPointerCapture(e.pointerId);
+    pointer = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    spawnAtPointer();
+    pourTimer = 0;
+  });
+  canvas.addEventListener("pointermove", e => {
+    if (pointer && pointer.id === e.pointerId) { pointer.x = e.clientX; pointer.y = e.clientY; }
+  });
+  const release = e => { if (pointer && pointer.id === e.pointerId) pointer = null; };
+  canvas.addEventListener("pointerup", release);
+  canvas.addEventListener("pointercancel", release);
+  canvas.addEventListener("contextmenu", e => e.preventDefault());
+
+  const held = new Set();
+  const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+
+  function updateGravityDir() {
+    let x = 0, y = 0;
+    for (const k of held) { x += ARROWS[k][0]; y += ARROWS[k][1]; }
+    if (x === 0 && y === 0) return; // keep the last direction
+    const l = Math.hypot(x, y);
+    gdx = x / l; gdy = y / l;
+  }
+
+  function kick() {
+    for (const b of balls) {
+      const s = 500 + Math.random() * 700;
+      // mostly away from the pull of gravity, with some random scatter
+      b.vx += -gdx * s + (Math.random() - 0.5) * 700;
+      b.vy += -gdy * s + (Math.random() - 0.5) * 700;
+      b.w += (Math.random() - 0.5) * 20;
+    }
+  }
+
+  window.addEventListener("keydown", e => {
+    if (e.key in ARROWS) {
+      e.preventDefault();
+      held.add(e.key);
+      updateGravityDir();
+    } else if (e.code === "Space" || e.key === " ") {
+      e.preventDefault();
+      if (!e.repeat) kick();
+    } else if ((e.key === "c" || e.key === "C") && !e.ctrlKey && !e.metaKey) {
+      balls = [];
+    }
+  });
+  window.addEventListener("keyup", e => {
+    if (e.key in ARROWS) { held.delete(e.key); updateGravityDir(); }
+  });
+  window.addEventListener("blur", () => { held.clear(); pointer = null; });
+  window.addEventListener("resize", resize);
+
+  // ---- drawing ----
+  function drawBalls() {
+    for (const b of balls) {
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, 6.283185307);
+      ctx.fillStyle = b.fill;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = b.dark;
+      ctx.stroke();
+      // a spot that turns with the ball so you can see it roll
+      const c = Math.cos(b.a), s = Math.sin(b.a);
+      ctx.beginPath();
+      ctx.arc(b.x + c * b.r * 0.55, b.y + s * b.r * 0.55, b.r * 0.2, 0, 6.283185307);
+      ctx.fillStyle = b.light;
+      ctx.fill();
+    }
+  }
+
+  function drawHud() {
+    ctx.font = "600 16px system-ui, -apple-system, Segoe UI, sans-serif";
+    ctx.textBaseline = "top";
+    ctx.fillStyle = "rgba(255,255,255,0.9)";
+    ctx.textAlign = "left";
+    ctx.fillText("Balls: " + balls.length, 14, 12);
+    ctx.font = "13px system-ui, -apple-system, Segoe UI, sans-serif";
+    ctx.fillStyle = "rgba(255,255,255,0.45)";
+    ctx.textBaseline = "bottom";
+    ctx.fillText("click / drag: drop balls   arrows: gravity   space: kick   C: clear", 14, H - 10);
+
+    // gravity arrow
+    const cx = W - 40, cy = 40, L = 18;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.strokeStyle = "rgba(255,255,255,0.18)";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, 28, 0, 6.283185307); ctx.stroke();
+    ctx.strokeStyle = ctx.fillStyle = "rgba(255,255,255,0.8)";
+    const ex = gdx * L, ey = gdy * L;
+    ctx.beginPath(); ctx.moveTo(-ex, -ey); ctx.lineTo(ex, ey); ctx.stroke();
+    const ang = Math.atan2(gdy, gdx);
+    ctx.beginPath();
+    ctx.moveTo(ex + Math.cos(ang) * 6, ey + Math.sin(ang) * 6);
+    ctx.lineTo(ex + Math.cos(ang + 2.5) * 8, ey + Math.sin(ang + 2.5) * 8);
+    ctx.lineTo(ex + Math.cos(ang - 2.5) * 8, ey + Math.sin(ang - 2.5) * 8);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+
+  function draw() {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, "#1b1f2e");
+    g.addColorStop(1, "#0d0f16");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    drawBalls();
+    drawHud();
+  }
+
+  // ---- main loop ----
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min((now - last) / 1000, 0.1);
+    last = now;
+    if (pointer) {
+      pourTimer += dt;
+      while (pourTimer >= POUR_INTERVAL) { pourTimer -= POUR_INTERVAL; spawnAtPointer(); }
+    }
+    update(dt);
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  resize();
+  requestAnimationFrame(frame);
+
+})();
+</script>
+</body>
+</html>

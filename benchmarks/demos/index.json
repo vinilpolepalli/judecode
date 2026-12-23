@@ -1,0 +1,6742 @@
+{
+ "note": "The six prompts and their check lists, committed before any tool saw one. Nothing here changes after the first run.",
+ "prompts": [
+  {
+   "id": "arcade",
+   "title": "Space shooter",
+   "prompt": "Build me an old-school arcade space shooter for the browser. Rows of pixel aliens march from side to side and drop a step closer each time they reach the edge. I move my ship with the left and right arrow keys and shoot with the space bar, and the aliens shoot back. I have three lives, and the score goes up for every alien I hit. When a wave is cleared, a faster one comes. Enter starts the game, and after game over it shows my score and Enter starts again. Add a starry background, little explosions and a chunky retro look, and fill the whole window. Put everything in one file called index.html that works offline, without libraries or anything loaded from the internet.",
+   "checks": [
+    {
+     "id": "one_file",
+     "name": "Works from the one file and loads nothing else"
+    },
+    {
+     "id": "no_errors",
+     "name": "No script error"
+    },
+    {
+     "id": "fills_window",
+     "name": "Fills the whole window"
+    },
+    {
+     "id": "enter_starts",
+     "name": "Enter starts the game"
+    },
+    {
+     "id": "ship_moves",
+     "name": "The arrow keys move the ship left and right"
+    },
+    {
+     "id": "aliens_march",
+     "name": "The aliens march sideways by themselves"
+    },
+    {
+     "id": "hits_score",
+     "name": "Space shoots, and hits raise the score"
+    },
+    {
+     "id": "game_over",
+     "name": "A ship that does nothing ends in game over, with the score"
+    },
+    {
+     "id": "play_again",
+     "name": "Enter starts again after game over"
+    }
+   ]
+  },
+  {
+   "id": "balls",
+   "title": "Ball pit",
+   "prompt": "Make me a physics toy for the browser that fills the whole window. When I click, a colorful ball drops in at that spot, each one a different size. If I hold the button and drag, a whole stream of balls pours out. They should bounce off the walls and off each other, roll, and settle into a pile like real balls. The arrow keys change which way gravity pulls, so I can make everything fall up or sideways, and the space bar gives them all a big kick. Show how many balls there are in a corner, and C clears them. Put everything in one file called index.html that works offline, without libraries or anything loaded from the internet.",
+   "checks": [
+    {
+     "id": "one_file",
+     "name": "Works from the one file and loads nothing else"
+    },
+    {
+     "id": "no_errors",
+     "name": "No script error"
+    },
+    {
+     "id": "fills_window",
+     "name": "Fills the whole window"
+    },
+    {
+     "id": "click_drops",
+     "name": "A click puts a ball at that spot, and it falls"
+    },
+    {
+     "id": "counter",
+     "name": "The counter goes up by one for a click"
+    },
+    {
+     "id": "sizes",
+     "name": "Balls come in different sizes"
+    },
+    {
+     "id": "stream",
+     "name": "Holding and dragging pours out many balls"
+    },
+    {
+     "id": "piles",
+     "name": "Balls pile up instead of sinking into each other"
+    },
+    {
+     "id": "gravity",
+     "name": "The arrow keys turn gravity up and sideways"
+    },
+    {
+     "id": "kick",
+     "name": "Space gives resting balls a kick"
+    },
+    {
+     "id": "clear",
+     "name": "C clears the balls and the counter"
+    }
+   ]
+  },
+  {
+   "id": "planets",
+   "title": "Solar system",
+   "prompt": "Make me a 3D solar system I can look around in, in the browser. The sun glows in the middle and the eight planets circle around it, each with its own size, color and speed, and Saturn has its rings. I want to drag with the mouse to see it from any side and scroll to zoom in and out. Write each planet's name next to it. L turns the names off and on, and the space bar pauses and continues. Put lots of stars behind it and fill the whole window. Put everything in one file called index.html that works offline, without libraries or anything loaded from the internet.",
+   "checks": [
+    {
+     "id": "one_file",
+     "name": "Works from the one file and loads nothing else"
+    },
+    {
+     "id": "no_errors",
+     "name": "No script error"
+    },
+    {
+     "id": "fills_window",
+     "name": "Fills the whole window"
+    },
+    {
+     "id": "moves",
+     "name": "The planets move by themselves"
+    },
+    {
+     "id": "names",
+     "name": "All eight planets are named"
+    },
+    {
+     "id": "turns",
+     "name": "Dragging turns the view"
+    },
+    {
+     "id": "zooms",
+     "name": "Scrolling zooms in and out"
+    },
+    {
+     "id": "names_off",
+     "name": "L turns the names off and on"
+    },
+    {
+     "id": "pauses",
+     "name": "Space pauses and continues"
+    }
+   ]
+  },
+  {
+   "id": "dashboard",
+   "title": "Coffee shop dashboard",
+   "prompt": "I run three coffee shops called Harbor, Station and Park, and I want a sales dashboard I can open in the browser. Make up believable numbers for the last 90 days. At the top, show total sales, number of orders, average order and the best-selling drink as big numbers. Below that, a line chart of sales per day with a line for each shop, a bar chart of the best-selling drinks, and a heat map of the busiest hours of the week. Buttons for 7 days, 30 days and 90 days should update everything, with the charts moving smoothly to the new numbers. When I point at the line chart, show that day's numbers. Make it dark and good-looking. Put everything in one file called index.html that works offline, without libraries or anything loaded from the internet.",
+   "checks": [
+    {
+     "id": "one_file",
+     "name": "Works from the one file and loads nothing else"
+    },
+    {
+     "id": "no_errors",
+     "name": "No script error"
+    },
+    {
+     "id": "top_numbers",
+     "name": "Shows total sales, orders, average order and the best-selling drink"
+    },
+    {
+     "id": "shops",
+     "name": "Names all three shops"
+    },
+    {
+     "id": "drinks",
+     "name": "The bar chart names at least four drinks"
+    },
+    {
+     "id": "heat_map",
+     "name": "The heat map covers all seven days of the week"
+    },
+    {
+     "id": "buttons",
+     "name": "7, 30 and 90 days change the total, and more days sell more"
+    },
+    {
+     "id": "adds_up",
+     "name": "Average order equals total sales divided by orders, for all three"
+    },
+    {
+     "id": "charts_move",
+     "name": "The line chart moves smoothly to the new numbers"
+    },
+    {
+     "id": "point_shows",
+     "name": "Pointing at the line chart shows that day's numbers"
+    }
+   ]
+  },
+  {
+   "id": "kaleidoscope",
+   "title": "Kaleidoscope drawing",
+   "prompt": "Make me a drawing toy for the browser that works like a kaleidoscope. When I draw with the mouse, every stroke is repeated and mirrored all the way around the middle of the screen, so even a scribble becomes a pretty pattern. The color should slowly change while I draw, and the lines should glow on a dark background. The up and down arrow keys change how many slices there are, and a corner shows the number. Z takes back the last stroke, C clears everything, and S saves the picture as an image. Fill the whole window. Put everything in one file called index.html that works offline, without libraries or anything loaded from the internet.",
+   "checks": [
+    {
+     "id": "one_file",
+     "name": "Works from the one file and loads nothing else"
+    },
+    {
+     "id": "no_errors",
+     "name": "No script error"
+    },
+    {
+     "id": "fills_window",
+     "name": "Fills the whole window"
+    },
+    {
+     "id": "draws",
+     "name": "Draws where the mouse goes"
+    },
+    {
+     "id": "mirrored",
+     "name": "A stroke is repeated all the way around the middle"
+    },
+    {
+     "id": "color",
+     "name": "The color changes along a long stroke"
+    },
+    {
+     "id": "slices",
+     "name": "Up and down change the number of slices, and the number is shown"
+    },
+    {
+     "id": "undo",
+     "name": "Z takes back only the last stroke"
+    },
+    {
+     "id": "clear",
+     "name": "C clears everything"
+    },
+    {
+     "id": "save",
+     "name": "S saves an image file"
+    }
+   ]
+  },
+  {
+   "id": "bakery",
+   "title": "Bakery landing page",
+   "prompt": "Make a landing page for a small neighborhood bakery and give it a nice name. Start with a big opening section with a drawing of fresh bread with steam rising from it. Then a menu with at least six things and their prices, a short story about us, our opening hours with a note that says whether we are open right now, and a form to order a cake with name, date and message that says thank you when it's sent. The links at the top should glide smoothly to each section, and things should fade in as I scroll down. It has to look good on a phone too. Put everything in one file called index.html that works offline, without libraries or anything loaded from the internet.",
+   "checks": [
+    {
+     "id": "one_file",
+     "name": "Works from the one file and loads nothing else"
+    },
+    {
+     "id": "no_errors",
+     "name": "No script error"
+    },
+    {
+     "id": "steam",
+     "name": "Something moves in the opening section by itself"
+    },
+    {
+     "id": "menu",
+     "name": "The menu has at least six prices"
+    },
+    {
+     "id": "form",
+     "name": "The cake form asks for name, date and message"
+    },
+    {
+     "id": "thanks",
+     "name": "Sending the form says thank you"
+    },
+    {
+     "id": "open_now",
+     "name": "The open note is right on a Thursday morning and at night"
+    },
+    {
+     "id": "glides",
+     "name": "A link at the top glides to its section"
+    },
+    {
+     "id": "fades_in",
+     "name": "Things fade in on scrolling, and nothing stays hidden"
+    },
+    {
+     "id": "phone",
+     "name": "Nothing sticks out sideways on a phone"
+    }
+   ]
+  }
+ ],
+ "runs": [
+  {
+   "prompt_id": "arcade",
+   "arm": "jude-fast",
+   "label": "Jude Code fast mode",
+   "model": "Claude Sonnet 5.5",
+   "version": "0.2.0-alpha.1 bf13a4666a",
+   "wall_s": 43.666,
+   "usd": 0.096262,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 1,
+   "started_at": "2026-12-23T05:40:34+00:00",
+   "model_calls": 3,
+   "model_wait_s": 42.87,
+   "files": [
+    "13303 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "TypeError: Cannot read properties of undefined (reading 'length')"
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "Enter starts the game",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "did not ask for it, no longer asks; the picture changed by 0.0%, before by 0.0%"
+    },
+    {
+     "name": "The arrow keys move the ship left and right",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "from 0 to 0"
+    },
+    {
+     "name": "The aliens march sideways by themselves",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "their middle moved over -Infinity pixels in 5 seconds"
+    },
+    {
+     "name": "Space shoots, and hits raise the score",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "no score was found on the screen"
+    },
+    {
+     "name": "A ship that does nothing ends in game over, with the score",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "the picture stands still and it is not game over"
+    },
+    {
+     "name": "Enter starts again after game over",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "there was no game over to start again from"
+    }
+   ],
+   "checks_passed": 2,
+   "folder": "all/arcade/jude-fast-1",
+   "clean_openings": {
+    "clean": 0,
+    "of": 10,
+    "errors": [
+     "TypeError: Cannot read properties of undefined (reading 'length')"
+    ]
+   },
+   "film": "real time",
+   "film_pictures_per_s": 60,
+   "shown": true,
+   "shown_because": "middle time of 3 runs"
+  },
+  {
+   "prompt_id": "arcade",
+   "arm": "jude-fast",
+   "label": "Jude Code fast mode",
+   "model": "Claude Sonnet 5.5",
+   "version": "0.2.0-alpha.1 bf13a4666a",
+   "wall_s": 45.266,
+   "usd": 0.090703,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 2,
+   "started_at": "2026-12-23T05:44:06+00:00",
+   "model_calls": 3,
+   "model_wait_s": 44.422,
+   "files": [
+    "10679 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "Enter starts the game",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "did not ask for it, no longer asks; the picture changed by 14.3%, before by 1.9%"
+    },
+    {
+     "name": "The arrow keys move the ship left and right",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "from 32 to 752"
+    },
+    {
+     "name": "The aliens march sideways by themselves",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "their middle moved over 67 pixels in 5 seconds"
+    },
+    {
+     "name": "Space shoots, and hits raise the score",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "read off the picture: 132 pixels of the score changed with shooting, 0 without"
+    },
+    {
+     "name": "A ship that does nothing ends in game over, with the score",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "after 112 seconds, score shown"
+    },
+    {
+     "name": "Enter starts again after game over",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    }
+   ],
+   "checks_passed": 9,
+   "folder": "all/arcade/jude-fast-2",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 60,
+   "shown": false
+  },
+  {
+   "prompt_id": "arcade",
+   "arm": "jude-fast",
+   "label": "Jude Code fast mode",
+   "model": "Claude Sonnet 5.5",
+   "version": "0.2.0-alpha.1 bf13a4666a",
+   "wall_s": 42.466,
+   "usd": 0.080455,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 3,
+   "started_at": "2026-12-23T05:57:15+00:00",
+   "model_calls": 4,
+   "model_wait_s": 41.553,
+   "files": [
+    "9224 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "Enter starts the game",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "did not ask for it, no longer asks; the picture changed by 4.9%, before by 0.6%"
+    },
+    {
+     "name": "The arrow keys move the ship left and right",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "from 20 to 748"
+    },
+    {
+     "name": "The aliens march sideways by themselves",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "their middle moved over 82 pixels in 5 seconds"
+    },
+    {
+     "name": "Space shoots, and hits raise the score",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "read off the picture: 136 pixels of the score changed with shooting, 0 without"
+    },
+    {
+     "name": "A ship that does nothing ends in game over, with the score",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "after 229 seconds, score shown"
+    },
+    {
+     "name": "Enter starts again after game over",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    }
+   ],
+   "checks_passed": 9,
+   "folder": "all/arcade/jude-fast-3",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 60,
+   "shown": false
+  },
+  {
+   "prompt_id": "arcade",
+   "arm": "jude-normal",
+   "label": "Jude Code normal mode",
+   "model": "Claude Sonnet 5.5",
+   "version": "0.2.0-alpha.1 bf13a4666a",
+   "wall_s": 184.88,
+   "usd": 0.334558,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 1,
+   "started_at": "2026-12-23T05:40:05+00:00",
+   "model_calls": 5,
+   "model_wait_s": 183.037,
+   "files": [
+    "17981 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "Enter starts the game",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "did not ask for it, no longer asks; the picture changed by 14.8%, before by 4.5%"
+    },
+    {
+     "name": "The arrow keys move the ship left and right",
+     "pass": true,
+     "passed_goes": 2,
+     "note": "from 32 to 760"
+    },
+    {
+     "name": "The aliens march sideways by themselves",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "their middle moved over 112 pixels in 5 seconds"
+    },
+    {
+     "name": "Space shoots, and hits raise the score",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "read off the picture: 162 pixels of the score changed with shooting, 182 without"
+    },
+    {
+     "name": "A ship that does nothing ends in game over, with the score",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "after 207 seconds, score shown"
+    },
+    {
+     "name": "Enter starts again after game over",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    }
+   ],
+   "checks_passed": 9,
+   "folder": "all/arcade/jude-normal-1",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 60,
+   "shown": false
+  },
+  {
+   "prompt_id": "arcade",
+   "arm": "jude-normal",
+   "label": "Jude Code normal mode",
+   "model": "Claude Sonnet 5.5",
+   "version": "0.2.0-alpha.1 bf13a4666a",
+   "wall_s": 115.398,
+   "usd": 0.219606,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 2,
+   "started_at": "2026-12-23T05:43:33+00:00",
+   "model_calls": 3,
+   "model_wait_s": 114.58,
+   "files": [
+    "19108 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "TypeError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The provided value is not of type '(CSSImageValue or HTMLCanvasElement or HTMLImageElement or HTMLVideoElement or ImageBitmap or OffscreenCanvas or SVGImageElement or VideoFrame)'."
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "Enter starts the game",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "did not ask for it, no longer asks; the picture changed by 0.0%, before by 0.0%"
+    },
+    {
+     "name": "The arrow keys move the ship left and right",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "from 0 to 0"
+    },
+    {
+     "name": "The aliens march sideways by themselves",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "their middle moved over 0 pixels in 5 seconds"
+    },
+    {
+     "name": "Space shoots, and hits raise the score",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "no score was found on the screen"
+    },
+    {
+     "name": "A ship that does nothing ends in game over, with the score",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "the picture stands still and it is not game over"
+    },
+    {
+     "name": "Enter starts again after game over",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "there was no game over to start again from"
+    }
+   ],
+   "checks_passed": 2,
+   "folder": "all/arcade/jude-normal-2",
+   "clean_openings": {
+    "clean": 4,
+    "of": 10,
+    "errors": [
+     "TypeError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The provided value"
+    ]
+   },
+   "film": "real time",
+   "film_pictures_per_s": 60.1,
+   "shown": false
+  },
+  {
+   "prompt_id": "arcade",
+   "arm": "jude-normal",
+   "label": "Jude Code normal mode",
+   "model": "Claude Sonnet 5.5",
+   "version": "0.2.0-alpha.1 bf13a4666a",
+   "wall_s": 155.192,
+   "usd": 0.299355,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 3,
+   "started_at": "2026-12-23T05:57:40+00:00",
+   "model_calls": 4,
+   "model_wait_s": 154.037,
+   "files": [
+    "20897 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "Enter starts the game",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "did not ask for it, no longer asks; the picture changed by 13.3%, before by 0.4%"
+    },
+    {
+     "name": "The arrow keys move the ship left and right",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "from 40 to 700"
+    },
+    {
+     "name": "The aliens march sideways by themselves",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "their middle moved over 205 pixels in 5 seconds"
+    },
+    {
+     "name": "Space shoots, and hits raise the score",
+     "pass": true,
+     "passed_goes": 2,
+     "note": "read off the picture: 48 pixels of the score changed with shooting, 0 without"
+    },
+    {
+     "name": "A ship that does nothing ends in game over, with the score",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "after 17 seconds, score shown"
+    },
+    {
+     "name": "Enter starts again after game over",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    }
+   ],
+   "checks_passed": 9,
+   "folder": "all/arcade/jude-normal-3",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 60,
+   "shown": true,
+   "shown_because": "middle time of 3 runs"
+  },
+  {
+   "prompt_id": "arcade",
+   "arm": "claude-code",
+   "label": "Claude Code",
+   "model": "Claude Sonnet 5.5",
+   "version": "2.1.355",
+   "wall_s": 66.941,
+   "usd": 0.179986,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 1,
+   "started_at": "2026-12-23T05:39:12+00:00",
+   "model_calls": 3,
+   "model_wait_s": 66.631,
+   "files": [
+    "18670 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "Enter starts the game",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "did not ask for it, no longer asks; the picture changed by 12.6%, before by 3.9%"
+    },
+    {
+     "name": "The arrow keys move the ship left and right",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "from 92 to 632"
+    },
+    {
+     "name": "The aliens march sideways by themselves",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "their middle moved over 65 pixels in 5 seconds"
+    },
+    {
+     "name": "Space shoots, and hits raise the score",
+     "pass": true,
+     "passed_goes": 2,
+     "note": "read off the picture: 40 pixels of the score changed with shooting, 0 without"
+    },
+    {
+     "name": "A ship that does nothing ends in game over, with the score",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "after 24 seconds, score shown"
+    },
+    {
+     "name": "Enter starts again after game over",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    }
+   ],
+   "checks_passed": 9,
+   "folder": "all/arcade/claude-code-1",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 60.1,
+   "shown": false
+  },
+  {
+   "prompt_id": "arcade",
+   "arm": "claude-code",
+   "label": "Claude Code",
+   "model": "Claude Sonnet 5.5",
+   "version": "2.1.355",
+   "wall_s": 50.07,
+   "usd": 0.148521,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 2,
+   "started_at": "2026-12-23T05:43:48+00:00",
+   "model_calls": 3,
+   "model_wait_s": 49.813,
+   "files": [
+    "13312 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "Enter starts the game",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "asked for it before, no longer asks; the picture changed by 3.1%, before by 0.4%"
+    },
+    {
+     "name": "The arrow keys move the ship left and right",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "from 272 to 632"
+    },
+    {
+     "name": "The aliens march sideways by themselves",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "their middle moved over 29 pixels in 5 seconds"
+    },
+    {
+     "name": "Space shoots, and hits raise the score",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "from 0 to 20"
+    },
+    {
+     "name": "A ship that does nothing ends in game over, with the score",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "after 252 seconds, score shown"
+    },
+    {
+     "name": "Enter starts again after game over",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    }
+   ],
+   "checks_passed": 9,
+   "folder": "all/arcade/claude-code-2",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 60,
+   "shown": true,
+   "shown_because": "middle time of 3 runs"
+  },
+  {
+   "prompt_id": "arcade",
+   "arm": "claude-code",
+   "label": "Claude Code",
+   "model": "Claude Sonnet 5.5",
+   "version": "2.1.355",
+   "wall_s": 48.771,
+   "usd": 0.141251,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 3,
+   "started_at": "2026-12-23T05:57:14+00:00",
+   "model_calls": 2,
+   "model_wait_s": 48.568,
+   "files": [
+    "14118 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 2,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "Enter starts the game",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "asked for it before, no longer asks; the picture changed by 9.9%, before by 0.7%"
+    },
+    {
+     "name": "The arrow keys move the ship left and right",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "from 254 to 760"
+    },
+    {
+     "name": "The aliens march sideways by themselves",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "their middle moved over 78 pixels in 5 seconds"
+    },
+    {
+     "name": "Space shoots, and hits raise the score",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "from 0 to 20"
+    },
+    {
+     "name": "A ship that does nothing ends in game over, with the score",
+     "pass": true,
+     "passed_goes": 2,
+     "note": "after 51 seconds, score shown"
+    },
+    {
+     "name": "Enter starts again after game over",
+     "pass": true,
+     "passed_goes": 2,
+     "note": ""
+    }
+   ],
+   "checks_passed": 9,
+   "folder": "all/arcade/claude-code-3",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 60,
+   "shown": false
+  },
+  {
+   "prompt_id": "arcade",
+   "arm": "codex",
+   "label": "Codex",
+   "model": "GPT-6.2 Sol",
+   "version": "0.179.0",
+   "wall_s": 37.708,
+   "usd": 0.087169,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 1,
+   "started_at": "2026-12-23T05:40:19+00:00",
+   "model_calls": 5,
+   "model_wait_s": 37.318,
+   "files": [
+    "10731 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "Enter starts the game",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "asked for it before, no longer asks; the picture changed by 8.3%, before by 0.1%"
+    },
+    {
+     "name": "The arrow keys move the ship left and right",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "from 30 to 786"
+    },
+    {
+     "name": "The aliens march sideways by themselves",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "their middle moved over 270 pixels in 5 seconds"
+    },
+    {
+     "name": "Space shoots, and hits raise the score",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "from 0 to 40"
+    },
+    {
+     "name": "A ship that does nothing ends in game over, with the score",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "after 19 seconds, score shown"
+    },
+    {
+     "name": "Enter starts again after game over",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    }
+   ],
+   "checks_passed": 9,
+   "folder": "all/arcade/codex-1",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 60,
+   "shown": false
+  },
+  {
+   "prompt_id": "arcade",
+   "arm": "codex",
+   "label": "Codex",
+   "model": "GPT-6.2 Sol",
+   "version": "0.179.0",
+   "wall_s": 32.852,
+   "usd": 0.080028,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 2,
+   "started_at": "2026-12-23T05:43:32+00:00",
+   "model_calls": 4,
+   "model_wait_s": 32.47,
+   "files": [
+    "10682 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "SyntaxError: Identifier 'top' has already been declared"
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "Enter starts the game",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "asked for it before, no longer asks; the picture changed by 0.0%, before by 0.0%"
+    },
+    {
+     "name": "The arrow keys move the ship left and right",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "from 0 to 0"
+    },
+    {
+     "name": "The aliens march sideways by themselves",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "their middle moved over 0 pixels in 5 seconds"
+    },
+    {
+     "name": "Space shoots, and hits raise the score",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "the score stayed at 0"
+    },
+    {
+     "name": "A ship that does nothing ends in game over, with the score",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "the picture stands still and it is not game over"
+    },
+    {
+     "name": "Enter starts again after game over",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "there was no game over to start again from"
+    }
+   ],
+   "checks_passed": 3,
+   "folder": "all/arcade/codex-2",
+   "clean_openings": {
+    "clean": 0,
+    "of": 10,
+    "errors": [
+     "SyntaxError: Identifier 'top' has already been declared"
+    ]
+   },
+   "film": "real time",
+   "film_pictures_per_s": 60,
+   "shown": false
+  },
+  {
+   "prompt_id": "arcade",
+   "arm": "codex",
+   "label": "Codex",
+   "model": "GPT-6.2 Sol",
+   "version": "0.179.0",
+   "wall_s": 36.906,
+   "usd": 0.080301,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 3,
+   "started_at": "2026-12-23T05:57:58+00:00",
+   "model_calls": 4,
+   "model_wait_s": 36.504,
+   "files": [
+    "9387 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "SyntaxError: Identifier 'top' has already been declared"
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "Enter starts the game",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "did not ask for it, no longer asks; the picture changed by 0.0%, before by 0.0%"
+    },
+    {
+     "name": "The arrow keys move the ship left and right",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "from 0 to 0"
+    },
+    {
+     "name": "The aliens march sideways by themselves",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "their middle moved over -Infinity pixels in 5 seconds"
+    },
+    {
+     "name": "Space shoots, and hits raise the score",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "no score was found on the screen"
+    },
+    {
+     "name": "A ship that does nothing ends in game over, with the score",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "the picture stands still and it is not game over"
+    },
+    {
+     "name": "Enter starts again after game over",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "there was no game over to start again from"
+    }
+   ],
+   "checks_passed": 2,
+   "folder": "all/arcade/codex-3",
+   "clean_openings": {
+    "clean": 0,
+    "of": 10,
+    "errors": [
+     "SyntaxError: Identifier 'top' has already been declared"
+    ]
+   },
+   "film": "real time",
+   "film_pictures_per_s": 60,
+   "shown": true,
+   "shown_because": "middle time of 3 runs"
+  },
+  {
+   "prompt_id": "balls",
+   "arm": "jude-fast",
+   "label": "Jude Code fast mode",
+   "model": "Claude Sonnet 5.5",
+   "version": "0.2.0-alpha.1 bf13a4666a",
+   "wall_s": 44.415,
+   "usd": 0.089359,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 1,
+   "started_at": "2026-12-23T05:34:29+00:00",
+   "model_calls": 3,
+   "model_wait_s": 43.56,
+   "files": [
+    "7866 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "A click puts a ball at that spot, and it falls",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "1979 pixels lit near the click; three seconds later the ball is at height 938 of 960"
+    },
+    {
+     "name": "The counter goes up by one for a click",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "one click raised the number by 3"
+    },
+    {
+     "name": "Balls come in different sizes",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "widths of 98, 24, 18, 22, 58, 24, 32, 22, 24, 56, 58, 52, 44, 38, 56, 30, 54, 46, 18 pixels"
+    },
+    {
+     "name": "Holding and dragging pours out many balls",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "three seconds of dragging made 135 balls"
+    },
+    {
+     "name": "Balls pile up instead of sinking into each other",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "135 balls cover 103% of what they cover side by side"
+    },
+    {
+     "name": "The arrow keys turn gravity up and sideways",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "after up their middle is at height 91 of 960, after left at 118 of 1280"
+    },
+    {
+     "name": "Space gives resting balls a kick",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "0.81% of the picture moved before, 26.26% after"
+    },
+    {
+     "name": "C clears the balls and the counter",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "balls covered 6.4%, then 0.00%; the number went from 55 to 0"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/balls/jude-fast-1",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 60,
+   "shown": false
+  },
+  {
+   "prompt_id": "balls",
+   "arm": "jude-fast",
+   "label": "Jude Code fast mode",
+   "model": "Claude Sonnet 5.5",
+   "version": "0.2.0-alpha.1 bf13a4666a",
+   "wall_s": 21.439,
+   "usd": 0.048389,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 2,
+   "started_at": "2026-12-23T05:43:10+00:00",
+   "model_calls": 3,
+   "model_wait_s": 20.628,
+   "files": [
+    "4869 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "A click puts a ball at that spot, and it falls",
+     "pass": true,
+     "passed_goes": 2,
+     "note": "293 pixels lit near the click; three seconds later the ball is at height 933 of 960"
+    },
+    {
+     "name": "The counter goes up by one for a click",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "one click raised the number by 2"
+    },
+    {
+     "name": "Balls come in different sizes",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "widths of 28, 58, 42, 46, 24, 50, 22, 68, 62, 38, 40, 52, 62, 54, 36 pixels"
+    },
+    {
+     "name": "Holding and dragging pours out many balls",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "three seconds of dragging made 61 balls"
+    },
+    {
+     "name": "Balls pile up instead of sinking into each other",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "61 balls cover 111% of what they cover side by side"
+    },
+    {
+     "name": "The arrow keys turn gravity up and sideways",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "after up their middle is at height 56 of 960, after left at 91 of 1280"
+    },
+    {
+     "name": "Space gives resting balls a kick",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "0.44% of the picture moved before, 12.28% after"
+    },
+    {
+     "name": "C clears the balls and the counter",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "balls covered 3.7%, then 0.00%; the number went from 25 to 0"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/balls/jude-fast-2",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 60,
+   "shown": false
+  },
+  {
+   "prompt_id": "balls",
+   "arm": "jude-fast",
+   "label": "Jude Code fast mode",
+   "model": "Claude Sonnet 5.5",
+   "version": "0.2.0-alpha.1 bf13a4666a",
+   "wall_s": 37.558,
+   "usd": 0.079951,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 3,
+   "started_at": "2026-12-23T05:49:38+00:00",
+   "model_calls": 4,
+   "model_wait_s": 36.691,
+   "files": [
+    "5087 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "A click puts a ball at that spot, and it falls",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "1276 pixels lit near the click; three seconds later the ball is at height 935 of 960"
+    },
+    {
+     "name": "The counter goes up by one for a click",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "one click raised the number by 2"
+    },
+    {
+     "name": "Balls come in different sizes",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "widths of 72, 16, 44, 82, 64, 50, 48, 36, 52 pixels"
+    },
+    {
+     "name": "Holding and dragging pours out many balls",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "three seconds of dragging made 101 balls"
+    },
+    {
+     "name": "Balls pile up instead of sinking into each other",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "101 balls cover 57% of what they cover side by side"
+    },
+    {
+     "name": "The arrow keys turn gravity up and sideways",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "after up their middle is at height 51 of 960, after left at 76 of 1280"
+    },
+    {
+     "name": "Space gives resting balls a kick",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "0.26% of the picture moved before, 13.67% after"
+    },
+    {
+     "name": "C clears the balls and the counter",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "balls covered 3.8%, then 0.00%; the number went from 41 to 0"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/balls/jude-fast-3",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 60,
+   "shown": true,
+   "shown_because": "middle time of 3 runs"
+  },
+  {
+   "prompt_id": "balls",
+   "arm": "jude-normal",
+   "label": "Jude Code normal mode",
+   "model": "Claude Sonnet 5.5",
+   "version": "0.2.0-alpha.1 bf13a4666a",
+   "wall_s": 193.945,
+   "usd": 0.310681,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 1,
+   "started_at": "2026-12-23T05:34:29+00:00",
+   "model_calls": 14,
+   "model_wait_s": 163.786,
+   "files": [
+    "16022 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "A click puts a ball at that spot, and it falls",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "384 pixels lit near the click; three seconds later the ball is at height 936 of 960"
+    },
+    {
+     "name": "The counter goes up by one for a click",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "one click raised the number by 1"
+    },
+    {
+     "name": "Balls come in different sizes",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "widths of 60, 20, 60, 32, 40, 48, 24, 52 pixels"
+    },
+    {
+     "name": "Holding and dragging pours out many balls",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "three seconds of dragging made 105 balls"
+    },
+    {
+     "name": "Balls pile up instead of sinking into each other",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "105 balls cover 145% of what they cover side by side"
+    },
+    {
+     "name": "The arrow keys turn gravity up and sideways",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "after up their middle is at height 111 of 960, after left at 152 of 1280"
+    },
+    {
+     "name": "Space gives resting balls a kick",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "1.95% of the picture moved before, 28.32% after"
+    },
+    {
+     "name": "C clears the balls and the counter",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "balls covered 6.2%, then 0.00%; the number went from 42 to 0"
+    }
+   ],
+   "checks_passed": 11,
+   "folder": "all/balls/jude-normal-1",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 59.5,
+   "shown": false
+  },
+  {
+   "prompt_id": "balls",
+   "arm": "jude-normal",
+   "label": "Jude Code normal mode",
+   "model": "Claude Sonnet 5.5",
+   "version": "0.2.0-alpha.1 bf13a4666a",
+   "wall_s": 236.342,
+   "usd": 0.374858,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 2,
+   "started_at": "2026-12-23T05:42:47+00:00",
+   "model_calls": 16,
+   "model_wait_s": 188.742,
+   "files": [
+    "11919 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "A click puts a ball at that spot, and it falls",
+     "pass": true,
+     "passed_goes": 2,
+     "note": "847 pixels lit near the click; three seconds later the ball is at height 940 of 960"
+    },
+    {
+     "name": "The counter goes up by one for a click",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "one click raised the number by 2"
+    },
+    {
+     "name": "Balls come in different sizes",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "widths of 72, 72, 68, 82, 32, 62, 60, 52, 40, 24, 72, 22 pixels"
+    },
+    {
+     "name": "Holding and dragging pours out many balls",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "three seconds of dragging made 100 balls"
+    },
+    {
+     "name": "Balls pile up instead of sinking into each other",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "100 balls cover 78% of what they cover side by side"
+    },
+    {
+     "name": "The arrow keys turn gravity up and sideways",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "after up their middle is at height 91 of 960, after left at 120 of 1280"
+    },
+    {
+     "name": "Space gives resting balls a kick",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "0.72% of the picture moved before, 24.01% after"
+    },
+    {
+     "name": "C clears the balls and the counter",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "balls covered 6.4%, then 0.00%; the number went from 40 to 0"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/balls/jude-normal-2",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 59.7,
+   "shown": true,
+   "shown_because": "middle time of 3 runs"
+  },
+  {
+   "prompt_id": "balls",
+   "arm": "jude-normal",
+   "label": "Jude Code normal mode",
+   "model": "Claude Sonnet 5.5",
+   "version": "0.2.0-alpha.1 bf13a4666a",
+   "wall_s": 292.461,
+   "usd": 0.4491,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 3,
+   "started_at": "2026-12-23T05:50:23+00:00",
+   "model_calls": 23,
+   "model_wait_s": 226.519,
+   "files": [
+    "12104 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "A click puts a ball at that spot, and it falls",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "1194 pixels lit near the click; three seconds later the ball is at height 933 of 960"
+    },
+    {
+     "name": "The counter goes up by one for a click",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "one click raised the number by 3"
+    },
+    {
+     "name": "Balls come in different sizes",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "widths of 118, 104, 32, 36, 22, 56, 24, 26, 58, 66, 52, 40, 28, 44, 38, 22, 24, 56, 46, 24, 56 pixels"
+    },
+    {
+     "name": "Holding and dragging pours out many balls",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "three seconds of dragging made 103 balls"
+    },
+    {
+     "name": "Balls pile up instead of sinking into each other",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "103 balls cover 87% of what they cover side by side"
+    },
+    {
+     "name": "The arrow keys turn gravity up and sideways",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "after up their middle is at height 77 of 960, after left at 106 of 1280"
+    },
+    {
+     "name": "Space gives resting balls a kick",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "1.13% of the picture moved before, 21.20% after"
+    },
+    {
+     "name": "C clears the balls and the counter",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "balls covered 6.4%, then 0.00%; the number went from 40 to 0"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/balls/jude-normal-3",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 60,
+   "shown": false
+  },
+  {
+   "prompt_id": "balls",
+   "arm": "claude-code",
+   "label": "Claude Code",
+   "model": "Claude Sonnet 5.5",
+   "version": "2.1.355",
+   "wall_s": 71.247,
+   "usd": 0.172819,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 1,
+   "started_at": "2026-12-23T05:34:29+00:00",
+   "model_calls": 3,
+   "model_wait_s": 70.993,
+   "files": [
+    "10789 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "A click puts a ball at that spot, and it falls",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "181 pixels lit near the click; three seconds later the ball is at height 944 of 960"
+    },
+    {
+     "name": "The counter goes up by one for a click",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "one click raised the number by 1"
+    },
+    {
+     "name": "Balls come in different sizes",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "widths of 40, 58, 56, 48, 34, 70, 24 pixels"
+    },
+    {
+     "name": "Holding and dragging pours out many balls",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "three seconds of dragging made 96 balls"
+    },
+    {
+     "name": "Balls pile up instead of sinking into each other",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "96 balls cover 110% of what they cover side by side"
+    },
+    {
+     "name": "The arrow keys turn gravity up and sideways",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "after up their middle is at height 94 of 960, after left at 124 of 1280"
+    },
+    {
+     "name": "Space gives resting balls a kick",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "0.41% of the picture moved before, 25.97% after"
+    },
+    {
+     "name": "C clears the balls and the counter",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "balls covered 6.6%, then 0.00%; the number went from 37 to 0"
+    }
+   ],
+   "checks_passed": 11,
+   "folder": "all/balls/claude-code-1",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 59.8,
+   "shown": false
+  },
+  {
+   "prompt_id": "balls",
+   "arm": "claude-code",
+   "label": "Claude Code",
+   "model": "Claude Sonnet 5.5",
+   "version": "2.1.355",
+   "wall_s": 50.272,
+   "usd": 0.14709,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 2,
+   "started_at": "2026-12-23T05:42:57+00:00",
+   "model_calls": 5,
+   "model_wait_s": 49.686,
+   "files": [
+    "8389 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "A click puts a ball at that spot, and it falls",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "459 pixels lit near the click; three seconds later the ball is at height 937 of 960"
+    },
+    {
+     "name": "The counter goes up by one for a click",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "one click raised the number by 2"
+    },
+    {
+     "name": "Balls come in different sizes",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "widths of 62, 64, 60, 60, 64, 28, 56, 66, 34, 40, 46 pixels"
+    },
+    {
+     "name": "Holding and dragging pours out many balls",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "three seconds of dragging made 67 balls"
+    },
+    {
+     "name": "Balls pile up instead of sinking into each other",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "67 balls cover 71% of what they cover side by side"
+    },
+    {
+     "name": "The arrow keys turn gravity up and sideways",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "after up their middle is at height 50 of 960, after left at 64 of 1280"
+    },
+    {
+     "name": "Space gives resting balls a kick",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "0.41% of the picture moved before, 11.57% after"
+    },
+    {
+     "name": "C clears the balls and the counter",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "balls covered 4.0%, then 0.00%; the number went from 27 to 0"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/balls/claude-code-2",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 60,
+   "shown": false
+  },
+  {
+   "prompt_id": "balls",
+   "arm": "claude-code",
+   "label": "Claude Code",
+   "model": "Claude Sonnet 5.5",
+   "version": "2.1.355",
+   "wall_s": 53.827,
+   "usd": 0.14658,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 3,
+   "started_at": "2026-12-23T05:50:16+00:00",
+   "model_calls": 2,
+   "model_wait_s": 53.586,
+   "files": [
+    "10509 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "A click puts a ball at that spot, and it falls",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "517 pixels lit near the click; three seconds later the ball is at height 937 of 960"
+    },
+    {
+     "name": "The counter goes up by one for a click",
+     "pass": false,
+     "passed_goes": 1,
+     "note": "one click raised the number by 2"
+    },
+    {
+     "name": "Balls come in different sizes",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "widths of 38, 48, 34, 18, 26, 20, 44, 24, 52, 22, 48, 50, 24, 32 pixels"
+    },
+    {
+     "name": "Holding and dragging pours out many balls",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "three seconds of dragging made 60 balls"
+    },
+    {
+     "name": "Balls pile up instead of sinking into each other",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "60 balls cover 108% of what they cover side by side"
+    },
+    {
+     "name": "The arrow keys turn gravity up and sideways",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "after up their middle is at height 34 of 960, after left at 47 of 1280"
+    },
+    {
+     "name": "Space gives resting balls a kick",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "0.06% of the picture moved before, 9.79% after"
+    },
+    {
+     "name": "C clears the balls and the counter",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "balls covered 2.2%, then 0.00%; the number went from 24 to 0"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/balls/claude-code-3",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 60,
+   "shown": true,
+   "shown_because": "middle time of 3 runs"
+  },
+  {
+   "prompt_id": "balls",
+   "arm": "codex",
+   "label": "Codex",
+   "model": "GPT-6.2 Sol",
+   "version": "0.179.0",
+   "wall_s": 28.348,
+   "usd": 0.074034,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 1,
+   "started_at": "2026-12-23T05:34:29+00:00",
+   "model_calls": 4,
+   "model_wait_s": 27.064,
+   "files": [
+    "8825 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "A click puts a ball at that spot, and it falls",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "292 pixels lit near the click; three seconds later the ball is at height 909 of 960"
+    },
+    {
+     "name": "The counter goes up by one for a click",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "one click raised the number by 1"
+    },
+    {
+     "name": "Balls come in different sizes",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "widths of 64, 64, 30, 28, 26, 40, 28, 62 pixels"
+    },
+    {
+     "name": "Holding and dragging pours out many balls",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "three seconds of dragging made 43 balls"
+    },
+    {
+     "name": "Balls pile up instead of sinking into each other",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "43 balls cover 69% of what they cover side by side"
+    },
+    {
+     "name": "The arrow keys turn gravity up and sideways",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "after up their middle is at height 37 of 960, after left at 47 of 1280"
+    },
+    {
+     "name": "Space gives resting balls a kick",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "0.17% of the picture moved before, 7.75% after"
+    },
+    {
+     "name": "C clears the balls and the counter",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "balls covered 2.0%, then 0.00%; the number went from 17 to 0"
+    }
+   ],
+   "checks_passed": 11,
+   "folder": "all/balls/codex-1",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 60,
+   "shown": true,
+   "shown_because": "middle time of 3 runs"
+  },
+  {
+   "prompt_id": "balls",
+   "arm": "codex",
+   "label": "Codex",
+   "model": "GPT-6.2 Sol",
+   "version": "0.179.0",
+   "wall_s": 26.846,
+   "usd": 0.071354,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 2,
+   "started_at": "2026-12-23T05:42:20+00:00",
+   "model_calls": 4,
+   "model_wait_s": 26.424,
+   "files": [
+    "8053 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "A click puts a ball at that spot, and it falls",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "438 pixels lit near the click; three seconds later the ball is at height 892 of 960"
+    },
+    {
+     "name": "The counter goes up by one for a click",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "one click raised the number by 1"
+    },
+    {
+     "name": "Balls come in different sizes",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "widths of 20, 20, 52, 28, 20, 32, 52, 40 pixels"
+    },
+    {
+     "name": "Holding and dragging pours out many balls",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "three seconds of dragging made 91 balls"
+    },
+    {
+     "name": "Balls pile up instead of sinking into each other",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "91 balls cover 111% of what they cover side by side"
+    },
+    {
+     "name": "The arrow keys turn gravity up and sideways",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "after up their middle is at height 47 of 960, after left at 71 of 1280"
+    },
+    {
+     "name": "Space gives resting balls a kick",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "1.47% of the picture moved before, 12.78% after"
+    },
+    {
+     "name": "C clears the balls and the counter",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "balls covered 3.5%, then 0.00%; the number went from 37 to 0"
+    }
+   ],
+   "checks_passed": 11,
+   "folder": "all/balls/codex-2",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 60,
+   "shown": false
+  },
+  {
+   "prompt_id": "balls",
+   "arm": "codex",
+   "label": "Codex",
+   "model": "GPT-6.2 Sol",
+   "version": "0.179.0",
+   "wall_s": 31.602,
+   "usd": 0.080478,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 3,
+   "started_at": "2026-12-23T05:49:51+00:00",
+   "model_calls": 4,
+   "model_wait_s": 31.201,
+   "files": [
+    "9785 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "A click puts a ball at that spot, and it falls",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "125 pixels lit near the click; three seconds later the ball is at height 896 of 960"
+    },
+    {
+     "name": "The counter goes up by one for a click",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "one click raised the number by 1"
+    },
+    {
+     "name": "Balls come in different sizes",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "widths of 36, 24, 36, 16, 26, 20, 32, 44 pixels"
+    },
+    {
+     "name": "Holding and dragging pours out many balls",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "three seconds of dragging made 57 balls"
+    },
+    {
+     "name": "Balls pile up instead of sinking into each other",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "57 balls cover 129% of what they cover side by side"
+    },
+    {
+     "name": "The arrow keys turn gravity up and sideways",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "after up their middle is at height 30 of 960, after left at 51 of 1280"
+    },
+    {
+     "name": "Space gives resting balls a kick",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "0.05% of the picture moved before, 8.55% after"
+    },
+    {
+     "name": "C clears the balls and the counter",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "balls covered 1.7%, then 0.00%; the number went from 23 to 0"
+    }
+   ],
+   "checks_passed": 11,
+   "folder": "all/balls/codex-3",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 60,
+   "shown": false
+  },
+  {
+   "prompt_id": "planets",
+   "arm": "jude-fast",
+   "label": "Jude Code fast mode",
+   "model": "Claude Sonnet 5.5",
+   "version": "0.2.0-alpha.1 bf13a4666a",
+   "wall_s": 55.23,
+   "usd": 0.103044,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 1,
+   "started_at": "2026-12-23T05:37:44+00:00",
+   "model_calls": 3,
+   "model_wait_s": 54.404,
+   "files": [
+    "7976 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "The planets move by themselves",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "2.60% of the picture changed in 2.5 seconds"
+    },
+    {
+     "name": "All eight planets are named",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Dragging turns the view",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "5.68% changed"
+    },
+    {
+     "name": "Scrolling zooms in and out",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the bright parts are 7.7 times as big near as far"
+    },
+    {
+     "name": "L turns the names off and on",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "0.22% changed with the names off, 0.02% with them on again"
+    },
+    {
+     "name": "Space pauses and continues",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "2.60% changed while running, 0.01% paused, 2.67% after"
+    }
+   ],
+   "checks_passed": 9,
+   "folder": "all/planets/jude-fast-1",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "picture by picture",
+   "film_pictures_per_s": null,
+   "shown": false
+  },
+  {
+   "prompt_id": "planets",
+   "arm": "jude-fast",
+   "label": "Jude Code fast mode",
+   "model": "Claude Sonnet 5.5",
+   "version": "0.2.0-alpha.1 bf13a4666a",
+   "wall_s": 44.166,
+   "usd": 0.084919,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 2,
+   "started_at": "2026-12-23T05:48:53+00:00",
+   "model_calls": 3,
+   "model_wait_s": 43.358,
+   "files": [
+    "6720 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "The planets move by themselves",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "1.09% of the picture changed in 2.5 seconds"
+    },
+    {
+     "name": "All eight planets are named",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Dragging turns the view",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "3.64% changed"
+    },
+    {
+     "name": "Scrolling zooms in and out",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the bright parts are 14.6 times as big near as far"
+    },
+    {
+     "name": "L turns the names off and on",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "0.22% changed with the names off, 0.02% with them on again"
+    },
+    {
+     "name": "Space pauses and continues",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "1.09% changed while running, 0.02% paused, 1.13% after"
+    }
+   ],
+   "checks_passed": 9,
+   "folder": "all/planets/jude-fast-2",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "picture by picture",
+   "film_pictures_per_s": null,
+   "shown": true,
+   "shown_because": "middle time of 3 runs"
+  },
+  {
+   "prompt_id": "planets",
+   "arm": "jude-fast",
+   "label": "Jude Code fast mode",
+   "model": "Claude Sonnet 5.5",
+   "version": "0.2.0-alpha.1 bf13a4666a",
+   "wall_s": 41.614,
+   "usd": 0.084272,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 3,
+   "started_at": "2026-12-23T05:55:17+00:00",
+   "model_calls": 3,
+   "model_wait_s": 40.793,
+   "files": [
+    "7137 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "The planets move by themselves",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "1.87% of the picture changed in 2.5 seconds"
+    },
+    {
+     "name": "All eight planets are named",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Dragging turns the view",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "5.14% changed"
+    },
+    {
+     "name": "Scrolling zooms in and out",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the bright parts are 9.2 times as big near as far"
+    },
+    {
+     "name": "L turns the names off and on",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "0.22% changed with the names off, 0.05% with them on again"
+    },
+    {
+     "name": "Space pauses and continues",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "1.87% changed while running, 0.02% paused, 2.10% after"
+    }
+   ],
+   "checks_passed": 9,
+   "folder": "all/planets/jude-fast-3",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "picture by picture",
+   "film_pictures_per_s": null,
+   "shown": false
+  },
+  {
+   "prompt_id": "planets",
+   "arm": "jude-normal",
+   "label": "Jude Code normal mode",
+   "model": "Claude Sonnet 5.5",
+   "version": "0.2.0-alpha.1 bf13a4666a",
+   "wall_s": 190.436,
+   "usd": 0.365187,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 1,
+   "started_at": "2026-12-23T05:37:35+00:00",
+   "model_calls": 4,
+   "model_wait_s": 189.545,
+   "files": [
+    "22377 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "The planets move by themselves",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "1.20% of the picture changed in 2.5 seconds"
+    },
+    {
+     "name": "All eight planets are named",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Dragging turns the view",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "5.52% changed"
+    },
+    {
+     "name": "Scrolling zooms in and out",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the bright parts are 13.4 times as big near as far"
+    },
+    {
+     "name": "L turns the names off and on",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "0.25% changed with the names off, 0.00% with them on again"
+    },
+    {
+     "name": "Space pauses and continues",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "1.20% changed while running, 0.00% paused, 1.24% after"
+    }
+   ],
+   "checks_passed": 9,
+   "folder": "all/planets/jude-normal-1",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "picture by picture",
+   "film_pictures_per_s": null,
+   "shown": false
+  },
+  {
+   "prompt_id": "planets",
+   "arm": "jude-normal",
+   "label": "Jude Code normal mode",
+   "model": "Claude Sonnet 5.5",
+   "version": "0.2.0-alpha.1 bf13a4666a",
+   "wall_s": 262.872,
+   "usd": 0.459575,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 2,
+   "started_at": "2026-12-23T05:47:47+00:00",
+   "model_calls": 5,
+   "model_wait_s": 241.901,
+   "files": [
+    "25877 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "The planets move by themselves",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "1.16% of the picture changed in 2.5 seconds"
+    },
+    {
+     "name": "All eight planets are named",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Dragging turns the view",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "4.21% changed"
+    },
+    {
+     "name": "Scrolling zooms in and out",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the bright parts are 8.6 times as big near as far"
+    },
+    {
+     "name": "L turns the names off and on",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "0.28% changed with the names off, 0.12% with them on again"
+    },
+    {
+     "name": "Space pauses and continues",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "1.16% changed while running, 0.01% paused, 1.14% after"
+    }
+   ],
+   "checks_passed": 9,
+   "folder": "all/planets/jude-normal-2",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "picture by picture",
+   "film_pictures_per_s": null,
+   "shown": false
+  },
+  {
+   "prompt_id": "planets",
+   "arm": "jude-normal",
+   "label": "Jude Code normal mode",
+   "model": "Claude Sonnet 5.5",
+   "version": "0.2.0-alpha.1 bf13a4666a",
+   "wall_s": 245.255,
+   "usd": 0.464799,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 3,
+   "started_at": "2026-12-23T05:55:59+00:00",
+   "model_calls": 5,
+   "model_wait_s": 244.28,
+   "files": [
+    "27489 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "The planets move by themselves",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "1.52% of the picture changed in 2.5 seconds"
+    },
+    {
+     "name": "All eight planets are named",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Dragging turns the view",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "4.70% changed"
+    },
+    {
+     "name": "Scrolling zooms in and out",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the bright parts are 8.1 times as big near as far"
+    },
+    {
+     "name": "L turns the names off and on",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "0.24% changed with the names off, 0.03% with them on again"
+    },
+    {
+     "name": "Space pauses and continues",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "1.52% changed while running, 0.05% paused, 1.52% after"
+    }
+   ],
+   "checks_passed": 9,
+   "folder": "all/planets/jude-normal-3",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "picture by picture",
+   "film_pictures_per_s": null,
+   "shown": true,
+   "shown_because": "middle time of 3 runs"
+  },
+  {
+   "prompt_id": "planets",
+   "arm": "claude-code",
+   "label": "Claude Code",
+   "model": "Claude Sonnet 5.5",
+   "version": "2.1.355",
+   "wall_s": 83.761,
+   "usd": 0.195891,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 1,
+   "started_at": "2026-12-23T05:38:40+00:00",
+   "model_calls": 3,
+   "model_wait_s": 83.49,
+   "files": [
+    "12462 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "The planets move by themselves",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "0.95% of the picture changed in 2.5 seconds"
+    },
+    {
+     "name": "All eight planets are named",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Dragging turns the view",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "2.91% changed"
+    },
+    {
+     "name": "Scrolling zooms in and out",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the bright parts are 13.1 times as big near as far"
+    },
+    {
+     "name": "L turns the names off and on",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "0.25% changed with the names off, 0.02% with them on again"
+    },
+    {
+     "name": "Space pauses and continues",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "0.95% changed while running, 0.01% paused, 0.98% after"
+    }
+   ],
+   "checks_passed": 9,
+   "folder": "all/planets/claude-code-1",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "picture by picture",
+   "film_pictures_per_s": null,
+   "shown": false
+  },
+  {
+   "prompt_id": "planets",
+   "arm": "claude-code",
+   "label": "Claude Code",
+   "model": "Claude Sonnet 5.5",
+   "version": "2.1.355",
+   "wall_s": 59.483,
+   "usd": 0.158256,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 2,
+   "started_at": "2026-12-23T05:48:51+00:00",
+   "model_calls": 2,
+   "model_wait_s": 59.232,
+   "files": [
+    "12067 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "The planets move by themselves",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "0.89% of the picture changed in 2.5 seconds"
+    },
+    {
+     "name": "All eight planets are named",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Dragging turns the view",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "3.19% changed"
+    },
+    {
+     "name": "Scrolling zooms in and out",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the bright parts are 13.6 times as big near as far"
+    },
+    {
+     "name": "L turns the names off and on",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "0.24% changed with the names off, 0.01% with them on again"
+    },
+    {
+     "name": "Space pauses and continues",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "0.89% changed while running, 0.01% paused, 0.82% after"
+    }
+   ],
+   "checks_passed": 9,
+   "folder": "all/planets/claude-code-2",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "picture by picture",
+   "film_pictures_per_s": null,
+   "shown": false
+  },
+  {
+   "prompt_id": "planets",
+   "arm": "claude-code",
+   "label": "Claude Code",
+   "model": "Claude Sonnet 5.5",
+   "version": "2.1.355",
+   "wall_s": 66.742,
+   "usd": 0.175478,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 3,
+   "started_at": "2026-12-23T05:55:51+00:00",
+   "model_calls": 3,
+   "model_wait_s": 66.503,
+   "files": [
+    "12842 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "The planets move by themselves",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "2.12% of the picture changed in 2.5 seconds"
+    },
+    {
+     "name": "All eight planets are named",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Dragging turns the view",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "5.23% changed"
+    },
+    {
+     "name": "Scrolling zooms in and out",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the bright parts are 16.5 times as big near as far"
+    },
+    {
+     "name": "L turns the names off and on",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "0.25% changed with the names off, 0.01% with them on again"
+    },
+    {
+     "name": "Space pauses and continues",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "2.12% changed while running, 0.02% paused, 2.17% after"
+    }
+   ],
+   "checks_passed": 9,
+   "folder": "all/planets/claude-code-3",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "picture by picture",
+   "film_pictures_per_s": null,
+   "shown": true,
+   "shown_because": "middle time of 3 runs"
+  },
+  {
+   "prompt_id": "planets",
+   "arm": "codex",
+   "label": "Codex",
+   "model": "GPT-6.2 Sol",
+   "version": "0.179.0",
+   "wall_s": 42.463,
+   "usd": 0.088877,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 1,
+   "started_at": "2026-12-23T05:36:52+00:00",
+   "model_calls": 4,
+   "model_wait_s": 41.808,
+   "files": [
+    "12173 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "The planets move by themselves",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "1.23% of the picture changed in 2.5 seconds"
+    },
+    {
+     "name": "All eight planets are named",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Dragging turns the view",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "4.12% changed"
+    },
+    {
+     "name": "Scrolling zooms in and out",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the bright parts are 3.8 times as big near as far"
+    },
+    {
+     "name": "L turns the names off and on",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "0.21% changed with the names off, 0.00% with them on again"
+    },
+    {
+     "name": "Space pauses and continues",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "1.23% changed while running, 0.00% paused, 1.21% after"
+    }
+   ],
+   "checks_passed": 9,
+   "folder": "all/planets/codex-1",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "picture by picture",
+   "film_pictures_per_s": null,
+   "shown": false
+  },
+  {
+   "prompt_id": "planets",
+   "arm": "codex",
+   "label": "Codex",
+   "model": "GPT-6.2 Sol",
+   "version": "0.179.0",
+   "wall_s": 34.954,
+   "usd": 0.083423,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 2,
+   "started_at": "2026-12-23T05:48:18+00:00",
+   "model_calls": 4,
+   "model_wait_s": 34.55,
+   "files": [
+    "10750 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "The planets move by themselves",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "2.17% of the picture changed in 2.5 seconds"
+    },
+    {
+     "name": "All eight planets are named",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Dragging turns the view",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "5.64% changed"
+    },
+    {
+     "name": "Scrolling zooms in and out",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the bright parts are 4.9 times as big near as far"
+    },
+    {
+     "name": "L turns the names off and on",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "0.23% changed with the names off, 0.00% with them on again"
+    },
+    {
+     "name": "Space pauses and continues",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "2.17% changed while running, 0.00% paused, 2.12% after"
+    }
+   ],
+   "checks_passed": 9,
+   "folder": "all/planets/codex-2",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "picture by picture",
+   "film_pictures_per_s": null,
+   "shown": false
+  },
+  {
+   "prompt_id": "planets",
+   "arm": "codex",
+   "label": "Codex",
+   "model": "GPT-6.2 Sol",
+   "version": "0.179.0",
+   "wall_s": 35.406,
+   "usd": 0.079146,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 3,
+   "started_at": "2026-12-23T05:55:51+00:00",
+   "model_calls": 4,
+   "model_wait_s": 34.874,
+   "files": [
+    "9368 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "The planets move by themselves",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "1.90% of the picture changed in 2.5 seconds"
+    },
+    {
+     "name": "All eight planets are named",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Dragging turns the view",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "3.14% changed"
+    },
+    {
+     "name": "Scrolling zooms in and out",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the bright parts are 5.7 times as big near as far"
+    },
+    {
+     "name": "L turns the names off and on",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "0.17% changed with the names off, 0.00% with them on again"
+    },
+    {
+     "name": "Space pauses and continues",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "1.90% changed while running, 0.00% paused, 1.95% after"
+    }
+   ],
+   "checks_passed": 9,
+   "folder": "all/planets/codex-3",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "picture by picture",
+   "film_pictures_per_s": null,
+   "shown": true,
+   "shown_because": "middle time of 3 runs"
+  },
+  {
+   "prompt_id": "dashboard",
+   "arm": "jude-fast",
+   "label": "Jude Code fast mode",
+   "model": "Claude Sonnet 5.5",
+   "version": "0.2.0-alpha.1 bf13a4666a",
+   "wall_s": 97.426,
+   "usd": 0.187332,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 1,
+   "started_at": "2026-12-23T05:35:14+00:00",
+   "model_calls": 5,
+   "model_wait_s": 96.514,
+   "files": [
+    "21005 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Shows total sales, orders, average order and the best-selling drink",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Names all three shops",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "The bar chart names at least four drinks",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "latte, cappuccino, flat white, cold brew, americano, mocha, chai, espresso, matcha, hot chocolate"
+    },
+    {
+     "name": "The heat map covers all seven days of the week",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "7, 30 and 90 days change the total, and more days sell more",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "total sales 23794, 98207, 283863"
+    },
+    {
+     "name": "Average order equals total sales divided by orders, for all three",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "off by 0.1%, 0.0%, 0.1%"
+    },
+    {
+     "name": "The line chart moves smoothly to the new numbers",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "11 pictures between the old and the new chart (17.4% of it changed)"
+    },
+    {
+     "name": "Pointing at the line chart shows that day's numbers",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "Sat, Dec 19 Harbor $1,515 Station $1,057 Park $1,676 Total $4,249 Orders 613"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/dashboard/jude-fast-1",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 60,
+   "shown": true,
+   "shown_because": "middle time of 3 runs"
+  },
+  {
+   "prompt_id": "dashboard",
+   "arm": "jude-fast",
+   "label": "Jude Code fast mode",
+   "model": "Claude Sonnet 5.5",
+   "version": "0.2.0-alpha.1 bf13a4666a",
+   "wall_s": 101.584,
+   "usd": 0.188871,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 2,
+   "started_at": "2026-12-23T05:46:05+00:00",
+   "model_calls": 4,
+   "model_wait_s": 100.698,
+   "files": [
+    "16944 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "Error: <circle> attribute cy: Expected length, \"-Infinity\"."
+    },
+    {
+     "name": "Shows total sales, orders, average order and the best-selling drink",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Names all three shops",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "The bar chart names at least four drinks",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "latte, cappuccino, flat white, americano, espresso, cold brew, mocha, matcha"
+    },
+    {
+     "name": "The heat map covers all seven days of the week",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "7, 30 and 90 days change the total, and more days sell more",
+     "pass": false,
+     "passed_goes": 1,
+     "note": "total sales 0, 0, 0"
+    },
+    {
+     "name": "Average order equals total sales divided by orders, for all three",
+     "pass": false,
+     "passed_goes": 1,
+     "note": "off by NaN%, NaN%, NaN%"
+    },
+    {
+     "name": "The line chart moves smoothly to the new numbers",
+     "pass": false,
+     "passed_goes": 1,
+     "note": "0 pictures between the old and the new chart (0.7% of it changed)"
+    },
+    {
+     "name": "Pointing at the line chart shows that day's numbers",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "Sat, Dec 19 Harbor $3,924 Station $1,113 Park $2,429 Total $7,466"
+    }
+   ],
+   "checks_passed": 6,
+   "folder": "all/dashboard/jude-fast-2",
+   "clean_openings": {
+    "clean": 0,
+    "of": 10,
+    "errors": [
+     "Error: <circle> attribute cy: Expected length, \"-Infinity\".",
+     "TypeError: Cannot read properties of undefined (reading '0')"
+    ]
+   },
+   "film": "real time",
+   "film_pictures_per_s": 60,
+   "shown": false
+  },
+  {
+   "prompt_id": "dashboard",
+   "arm": "jude-fast",
+   "label": "Jude Code fast mode",
+   "model": "Claude Sonnet 5.5",
+   "version": "0.2.0-alpha.1 bf13a4666a",
+   "wall_s": 91.973,
+   "usd": 0.184627,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 3,
+   "started_at": "2026-12-23T05:51:11+00:00",
+   "model_calls": 6,
+   "model_wait_s": 91.006,
+   "files": [
+    "19115 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "ReferenceError: Cannot access 'stops' before initialization"
+    },
+    {
+     "name": "Shows total sales, orders, average order and the best-selling drink",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Names all three shops",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "The bar chart names at least four drinks",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "latte, cold brew, cappuccino, flat white, americano, mocha, matcha, espresso"
+    },
+    {
+     "name": "The heat map covers all seven days of the week",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "not found: tue, wed, thu, fri, sat, sun"
+    },
+    {
+     "name": "7, 30 and 90 days change the total, and more days sell more",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "total sales 0, 0, 0"
+    },
+    {
+     "name": "Average order equals total sales divided by orders, for all three",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "off by NaN%, NaN%, NaN%"
+    },
+    {
+     "name": "The line chart moves smoothly to the new numbers",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "0 pictures between the old and the new chart (0.0% of it changed)"
+    },
+    {
+     "name": "Pointing at the line chart shows that day's numbers",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "nothing new was shown"
+    }
+   ],
+   "checks_passed": 4,
+   "folder": "all/dashboard/jude-fast-3",
+   "clean_openings": {
+    "clean": 0,
+    "of": 10,
+    "errors": [
+     "ReferenceError: Cannot access 'stops' before initialization",
+     "TypeError: Cannot read properties of undefined (reading 'sales')"
+    ]
+   },
+   "film": "real time",
+   "film_pictures_per_s": 60,
+   "shown": false
+  },
+  {
+   "prompt_id": "dashboard",
+   "arm": "jude-normal",
+   "label": "Jude Code normal mode",
+   "model": "Claude Sonnet 5.5",
+   "version": "0.2.0-alpha.1 bf13a4666a",
+   "wall_s": 335.109,
+   "usd": 0.548756,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 1,
+   "started_at": "2026-12-23T05:34:58+00:00",
+   "model_calls": 12,
+   "model_wait_s": 293.267,
+   "files": [
+    "29228 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Shows total sales, orders, average order and the best-selling drink",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Names all three shops",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "The bar chart names at least four drinks",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "latte, cappuccino, flat white, americano, espresso, mocha, chai, matcha, cold brew, hot chocolate"
+    },
+    {
+     "name": "The heat map covers all seven days of the week",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "7, 30 and 90 days change the total, and more days sell more",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "total sales 38185, 153331, 462216"
+    },
+    {
+     "name": "Average order equals total sales divided by orders, for all three",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "off by 0.1%, 0.0%, 0.1%"
+    },
+    {
+     "name": "The line chart moves smoothly to the new numbers",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "12 pictures between the old and the new chart (27.3% of it changed)"
+    },
+    {
+     "name": "Pointing at the line chart shows that day's numbers",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "Friday, Dec 18 Harbor $1,644 Station $2,953 Park $629 Total $5,225 Orders 709 Average order $7.37"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/dashboard/jude-normal-1",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 57.7,
+   "shown": false
+  },
+  {
+   "prompt_id": "dashboard",
+   "arm": "jude-normal",
+   "label": "Jude Code normal mode",
+   "model": "Claude Sonnet 5.5",
+   "version": "0.2.0-alpha.1 bf13a4666a",
+   "wall_s": 226.428,
+   "usd": 0.408292,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 2,
+   "started_at": "2026-12-23T05:46:44+00:00",
+   "model_calls": 4,
+   "model_wait_s": 225.454,
+   "files": [
+    "24887 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Shows total sales, orders, average order and the best-selling drink",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Names all three shops",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "The bar chart names at least four drinks",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "latte, cappuccino, flat white, americano, cold brew, iced, mocha, espresso"
+    },
+    {
+     "name": "The heat map covers all seven days of the week",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "7, 30 and 90 days change the total, and more days sell more",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "total sales 40449, 171873, 508614"
+    },
+    {
+     "name": "Average order equals total sales divided by orders, for all three",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "off by 0.0%, 0.1%, 0.0%"
+    },
+    {
+     "name": "The line chart moves smoothly to the new numbers",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "10 pictures between the old and the new chart (32.4% of it changed)"
+    },
+    {
+     "name": "Pointing at the line chart shows that day's numbers",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "Saturday, Dec Harbor $2,715 306 Station $1,596 206 orders Park $2,461 298 orders All $6,772 810 orders orders shops 19"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/dashboard/jude-normal-2",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 60,
+   "shown": false
+  },
+  {
+   "prompt_id": "dashboard",
+   "arm": "jude-normal",
+   "label": "Jude Code normal mode",
+   "model": "Claude Sonnet 5.5",
+   "version": "0.2.0-alpha.1 bf13a4666a",
+   "wall_s": 287.705,
+   "usd": 0.530857,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 3,
+   "started_at": "2026-12-23T05:52:10+00:00",
+   "model_calls": 6,
+   "model_wait_s": 286.614,
+   "files": [
+    "29505 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Shows total sales, orders, average order and the best-selling drink",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Names all three shops",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "The bar chart names at least four drinks",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "latte, cappuccino, flat white, americano, espresso, mocha, chai, matcha, cold brew, iced"
+    },
+    {
+     "name": "The heat map covers all seven days of the week",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "7, 30 and 90 days change the total, and more days sell more",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "total sales 46422, 190876, 569795"
+    },
+    {
+     "name": "Average order equals total sales divided by orders, for all three",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "off by 0.0%, 0.0%, 0.0%"
+    },
+    {
+     "name": "The line chart moves smoothly to the new numbers",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "12 pictures between the old and the new chart (33.0% of it changed)"
+    },
+    {
+     "name": "Pointing at the line chart shows that day's numbers",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "Friday, Dec Harbor $2,745 299 orders Station $2,264 246 orders Park $1,402 154 orders Total $6,411 699 orders \u00b7 $9.17 av"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/dashboard/jude-normal-3",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 58.6,
+   "shown": true,
+   "shown_because": "middle time of 3 runs"
+  },
+  {
+   "prompt_id": "dashboard",
+   "arm": "claude-code",
+   "label": "Claude Code",
+   "model": "Claude Sonnet 5.5",
+   "version": "2.1.355",
+   "wall_s": 161.602,
+   "usd": 0.344037,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 1,
+   "started_at": "2026-12-23T05:36:29+00:00",
+   "model_calls": 6,
+   "model_wait_s": 161.259,
+   "files": [
+    "21755 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 2,
+     "note": ""
+    },
+    {
+     "name": "Shows total sales, orders, average order and the best-selling drink",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Names all three shops",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "The bar chart names at least four drinks",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "latte, flat white, cappuccino, americano, cold brew, mocha, chai, matcha"
+    },
+    {
+     "name": "The heat map covers all seven days of the week",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "7, 30 and 90 days change the total, and more days sell more",
+     "pass": true,
+     "passed_goes": 2,
+     "note": "total sales 36477, 158676, 470554"
+    },
+    {
+     "name": "Average order equals total sales divided by orders, for all three",
+     "pass": true,
+     "passed_goes": 2,
+     "note": "off by 0.1%, 0.0%, 0.1%"
+    },
+    {
+     "name": "The line chart moves smoothly to the new numbers",
+     "pass": true,
+     "passed_goes": 2,
+     "note": "10 pictures between the old and the new chart (11.3% of it changed)"
+    },
+    {
+     "name": "Pointing at the line chart shows that day's numbers",
+     "pass": true,
+     "passed_goes": 2,
+     "note": "Sat, Dec 19 Harbor $2,158 Station $1,255 Park $1,980 Total $5,393 Orders 776"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/dashboard/claude-code-1",
+   "clean_openings": {
+    "clean": 6,
+    "of": 10,
+    "errors": [
+     "TypeError: Cannot read properties of undefined (reading 'map')"
+    ]
+   },
+   "film": "real time",
+   "film_pictures_per_s": 58.1,
+   "shown": true,
+   "shown_because": "middle time of 3 runs"
+  },
+  {
+   "prompt_id": "dashboard",
+   "arm": "claude-code",
+   "label": "Claude Code",
+   "model": "Claude Sonnet 5.5",
+   "version": "2.1.355",
+   "wall_s": 128.517,
+   "usd": 0.296376,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 2,
+   "started_at": "2026-12-23T05:46:42+00:00",
+   "model_calls": 6,
+   "model_wait_s": 128.147,
+   "files": [
+    "22146 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "Error: <line> attribute x1: Expected length, \"NaN\"."
+    },
+    {
+     "name": "Shows total sales, orders, average order and the best-selling drink",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Names all three shops",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "The bar chart names at least four drinks",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "latte, flat white, cappuccino, americano, cold brew, mocha, chai, espresso, matcha, hot chocolate"
+    },
+    {
+     "name": "The heat map covers all seven days of the week",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "7, 30 and 90 days change the total, and more days sell more",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "total sales 43196, 187784, 540204"
+    },
+    {
+     "name": "Average order equals total sales divided by orders, for all three",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "off by 0.0%, 0.0%, 0.0%"
+    },
+    {
+     "name": "The line chart moves smoothly to the new numbers",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "10 pictures between the old and the new chart (11.9% of it changed)"
+    },
+    {
+     "name": "Pointing at the line chart shows that day's numbers",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "Friday, Dec 18 Harbor $2,018 Station $2,400 Park $1,047 Total $5,466 Orders 736"
+    }
+   ],
+   "checks_passed": 9,
+   "folder": "all/dashboard/claude-code-2",
+   "clean_openings": {
+    "clean": 0,
+    "of": 10,
+    "errors": [
+     "Error: <line> attribute x1: Expected length, \"NaN\".",
+     "Error: <line> attribute x2: Expected length, \"NaN\".",
+     "Error: <line> attribute y2: Expected length, \"NaN\".",
+     "Error: <circle> attribute cx: Expected length, \"NaN\".",
+     "Error: <circle> attribute cy: Expected length, \"NaN\".",
+     "TypeError: Cannot read properties of undefined (reading 'sales')"
+    ]
+   },
+   "film": "real time",
+   "film_pictures_per_s": 59.5,
+   "shown": false
+  },
+  {
+   "prompt_id": "dashboard",
+   "arm": "claude-code",
+   "label": "Claude Code",
+   "model": "Claude Sonnet 5.5",
+   "version": "2.1.355",
+   "wall_s": 221.523,
+   "usd": 0.48635,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 3,
+   "started_at": "2026-12-23T05:50:31+00:00",
+   "model_calls": 8,
+   "model_wait_s": 220.897,
+   "files": [
+    "29885 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "TypeError: Cannot read properties of undefined (reading 'm')"
+    },
+    {
+     "name": "Shows total sales, orders, average order and the best-selling drink",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Names all three shops",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "The bar chart names at least four drinks",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "latte, flat white, cappuccino, cold brew, americano, espresso, mocha, matcha, chai, iced"
+    },
+    {
+     "name": "The heat map covers all seven days of the week",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "7, 30 and 90 days change the total, and more days sell more",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "total sales 30488, 129393, 381867"
+    },
+    {
+     "name": "Average order equals total sales divided by orders, for all three",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "off by 0.1%, 0.0%, 0.0%"
+    },
+    {
+     "name": "The line chart moves smoothly to the new numbers",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "11 pictures between the old and the new chart (10.7% of it changed)"
+    },
+    {
+     "name": "Pointing at the line chart shows that day's numbers",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "Sat, Dec 19, 2026 $1,715 Harbor $918 Station $1,741 Park Total $4,373 660 \u00b7 orders"
+    }
+   ],
+   "checks_passed": 9,
+   "folder": "all/dashboard/claude-code-3",
+   "clean_openings": {
+    "clean": 0,
+    "of": 10,
+    "errors": [
+     "TypeError: Cannot read properties of undefined (reading 'm')"
+    ]
+   },
+   "film": "real time",
+   "film_pictures_per_s": 59.8,
+   "shown": false
+  },
+  {
+   "prompt_id": "dashboard",
+   "arm": "codex",
+   "label": "Codex",
+   "model": "GPT-6.2 Sol",
+   "version": "0.179.0",
+   "wall_s": 47.37,
+   "usd": 0.105976,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 1,
+   "started_at": "2026-12-23T05:35:41+00:00",
+   "model_calls": 4,
+   "model_wait_s": 46.944,
+   "files": [
+    "17226 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Shows total sales, orders, average order and the best-selling drink",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Names all three shops",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "The bar chart names at least four drinks",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "latte, americano, cappuccino, cold brew, mocha, flat white"
+    },
+    {
+     "name": "The heat map covers all seven days of the week",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "7, 30 and 90 days change the total, and more days sell more",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "total sales 30890, 129326, 366234"
+    },
+    {
+     "name": "Average order equals total sales divided by orders, for all three",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "off by 0.1%, 0.0%, 0.0%"
+    },
+    {
+     "name": "The line chart moves smoothly to the new numbers",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "6 pictures between the old and the new chart (11.7% of it changed)"
+    },
+    {
+     "name": "Pointing at the line chart shows that day's numbers",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "18, 2026 $1,363.25 $1,898.00 $1,332.50 Total $4,593.75 Harbor Station Park Dec"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/dashboard/codex-1",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 60.1,
+   "shown": false
+  },
+  {
+   "prompt_id": "dashboard",
+   "arm": "codex",
+   "label": "Codex",
+   "model": "GPT-6.2 Sol",
+   "version": "0.179.0",
+   "wall_s": 40.961,
+   "usd": 0.097405,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 2,
+   "started_at": "2026-12-23T05:47:36+00:00",
+   "model_calls": 4,
+   "model_wait_s": 40.602,
+   "files": [
+    "15695 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Shows total sales, orders, average order and the best-selling drink",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Names all three shops",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "The bar chart names at least four drinks",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "latte, cappuccino, cold brew, americano, flat white"
+    },
+    {
+     "name": "The heat map covers all seven days of the week",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "7, 30 and 90 days change the total, and more days sell more",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "total sales 27512, 121151, 350295"
+    },
+    {
+     "name": "Average order equals total sales divided by orders, for all three",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "off by 0.0%, 0.0%, 0.0%"
+    },
+    {
+     "name": "The line chart moves smoothly to the new numbers",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "7 pictures between the old and the new chart (12.3% of it changed)"
+    },
+    {
+     "name": "Pointing at the line chart shows that day's numbers",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "Fri, $1,292.54 $1,477.22 $929.21 Total $3,698.97 Harbor Station Park 18 Dec"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/dashboard/codex-2",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 60,
+   "shown": false
+  },
+  {
+   "prompt_id": "dashboard",
+   "arm": "codex",
+   "label": "Codex",
+   "model": "GPT-6.2 Sol",
+   "version": "0.179.0",
+   "wall_s": 46.267,
+   "usd": 0.104992,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 3,
+   "started_at": "2026-12-23T05:52:43+00:00",
+   "model_calls": 6,
+   "model_wait_s": 45.461,
+   "files": [
+    "15830 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Shows total sales, orders, average order and the best-selling drink",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Names all three shops",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "The bar chart names at least four drinks",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "latte, cappuccino, cold brew, americano, mocha, matcha"
+    },
+    {
+     "name": "The heat map covers all seven days of the week",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "7, 30 and 90 days change the total, and more days sell more",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "total sales 29783, 123932, 353186"
+    },
+    {
+     "name": "Average order equals total sales divided by orders, for all three",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "off by 0.0%, 0.0%, 0.1%"
+    },
+    {
+     "name": "The line chart moves smoothly to the new numbers",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "6 pictures between the old and the new chart (11.0% of it changed)"
+    },
+    {
+     "name": "Pointing at the line chart shows that day's numbers",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "18, 2026 Harbor $1,395.05 Station $1,627.10 Park $1,045.35 Dec"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/dashboard/codex-3",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 60.1,
+   "shown": true,
+   "shown_because": "middle time of 3 runs"
+  },
+  {
+   "prompt_id": "kaleidoscope",
+   "arm": "jude-fast",
+   "label": "Jude Code fast mode",
+   "model": "Claude Sonnet 5.5",
+   "version": "0.2.0-alpha.1 bf13a4666a",
+   "wall_s": 16.083,
+   "usd": 0.037561,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 1,
+   "started_at": "2026-12-23T05:41:18+00:00",
+   "model_calls": 3,
+   "model_wait_s": 15.316,
+   "files": [
+    "4037 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "Draws where the mouse goes",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "ink at 4 of 4 points of the stroke"
+    },
+    {
+     "name": "A stroke is repeated all the way around the middle",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "100% of the ink lands on ink after a turn of 1/12"
+    },
+    {
+     "name": "The color changes along a long stroke",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "7 of 12 hues in a stroke of six seconds"
+    },
+    {
+     "name": "Up and down change the number of slices, and the number is shown",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "Up raised the number by 4 and the same stroke made 1.22 times the ink; Down took it from 16 to 12"
+    },
+    {
+     "name": "Z takes back only the last stroke",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the second stroke changed 21470 pixels, 96 still differ after Z"
+    },
+    {
+     "name": "C clears everything",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "20581 pixels drawn, 0 left"
+    },
+    {
+     "name": "S saves an image file",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "kaleidoscope.png"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/kaleidoscope/jude-fast-1",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "picture by picture",
+   "film_pictures_per_s": null,
+   "shown": false
+  },
+  {
+   "prompt_id": "kaleidoscope",
+   "arm": "jude-fast",
+   "label": "Jude Code fast mode",
+   "model": "Claude Sonnet 5.5",
+   "version": "0.2.0-alpha.1 bf13a4666a",
+   "wall_s": 14.332,
+   "usd": 0.034508,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 2,
+   "started_at": "2026-12-23T05:45:28+00:00",
+   "model_calls": 3,
+   "model_wait_s": 13.511,
+   "files": [
+    "3875 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "Draws where the mouse goes",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "ink at 4 of 4 points of the stroke"
+    },
+    {
+     "name": "A stroke is repeated all the way around the middle",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "100% of the ink lands on ink after a turn of 1/4"
+    },
+    {
+     "name": "The color changes along a long stroke",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "6 of 12 hues in a stroke of six seconds"
+    },
+    {
+     "name": "Up and down change the number of slices, and the number is shown",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "Up raised the number by 4 and the same stroke made 1.21 times the ink; Down took it from 12 to 8"
+    },
+    {
+     "name": "Z takes back only the last stroke",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the second stroke changed 12338 pixels, 0 still differ after Z"
+    },
+    {
+     "name": "C clears everything",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "13012 pixels drawn, 0 left"
+    },
+    {
+     "name": "S saves an image file",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "kaleidoscope.png"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/kaleidoscope/jude-fast-2",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "picture by picture",
+   "film_pictures_per_s": null,
+   "shown": false
+  },
+  {
+   "prompt_id": "kaleidoscope",
+   "arm": "jude-fast",
+   "label": "Jude Code fast mode",
+   "model": "Claude Sonnet 5.5",
+   "version": "0.2.0-alpha.1 bf13a4666a",
+   "wall_s": 15.232,
+   "usd": 0.035755,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 3,
+   "started_at": "2026-12-23T05:56:59+00:00",
+   "model_calls": 3,
+   "model_wait_s": 14.425,
+   "files": [
+    "4064 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "Draws where the mouse goes",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "ink at 4 of 4 points of the stroke"
+    },
+    {
+     "name": "A stroke is repeated all the way around the middle",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "100% of the ink lands on ink after a turn of 1/8"
+    },
+    {
+     "name": "The color changes along a long stroke",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "5 of 12 hues in a stroke of six seconds"
+    },
+    {
+     "name": "Up and down change the number of slices, and the number is shown",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "Up raised the number by 4 and the same stroke made 1.52 times the ink; Down took it from 12 to 8"
+    },
+    {
+     "name": "Z takes back only the last stroke",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the second stroke changed 11663 pixels, 48 still differ after Z"
+    },
+    {
+     "name": "C clears everything",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "9448 pixels drawn, 0 left"
+    },
+    {
+     "name": "S saves an image file",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "kaleidoscope.png"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/kaleidoscope/jude-fast-3",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "picture by picture",
+   "film_pictures_per_s": null,
+   "shown": true,
+   "shown_because": "middle time of 3 runs"
+  },
+  {
+   "prompt_id": "kaleidoscope",
+   "arm": "jude-normal",
+   "label": "Jude Code normal mode",
+   "model": "Claude Sonnet 5.5",
+   "version": "0.2.0-alpha.1 bf13a4666a",
+   "wall_s": 45.368,
+   "usd": 0.083792,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 1,
+   "started_at": "2026-12-23T05:40:57+00:00",
+   "model_calls": 4,
+   "model_wait_s": 44.495,
+   "files": [
+    "5768 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "Draws where the mouse goes",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "ink at 4 of 4 points of the stroke"
+    },
+    {
+     "name": "A stroke is repeated all the way around the middle",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "100% of the ink lands on ink after a turn of 1/8"
+    },
+    {
+     "name": "The color changes along a long stroke",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "12 of 12 hues in a stroke of six seconds"
+    },
+    {
+     "name": "Up and down change the number of slices, and the number is shown",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "Up raised the number by 4 and the same stroke made 1.45 times the ink; Down took it from 12 to 8"
+    },
+    {
+     "name": "Z takes back only the last stroke",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the second stroke changed 12450 pixels, 0 still differ after Z"
+    },
+    {
+     "name": "C clears everything",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "10902 pixels drawn, 0 left"
+    },
+    {
+     "name": "S saves an image file",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "kaleidoscope-1798008638255.png"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/kaleidoscope/jude-normal-1",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "picture by picture",
+   "film_pictures_per_s": null,
+   "shown": true,
+   "shown_because": "middle time of 3 runs"
+  },
+  {
+   "prompt_id": "kaleidoscope",
+   "arm": "jude-normal",
+   "label": "Jude Code normal mode",
+   "model": "Claude Sonnet 5.5",
+   "version": "0.2.0-alpha.1 bf13a4666a",
+   "wall_s": 35.255,
+   "usd": 0.069751,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 2,
+   "started_at": "2026-12-23T05:44:52+00:00",
+   "model_calls": 3,
+   "model_wait_s": 34.44,
+   "files": [
+    "5398 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "Draws where the mouse goes",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "ink at 4 of 4 points of the stroke"
+    },
+    {
+     "name": "A stroke is repeated all the way around the middle",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "100% of the ink lands on ink after a turn of 1/12"
+    },
+    {
+     "name": "The color changes along a long stroke",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "10 of 12 hues in a stroke of six seconds"
+    },
+    {
+     "name": "Up and down change the number of slices, and the number is shown",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "Up raised the number by 4 and the same stroke made 1.49 times the ink; Down took it from 16 to 12"
+    },
+    {
+     "name": "Z takes back only the last stroke",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the second stroke changed 16753 pixels, 0 still differ after Z"
+    },
+    {
+     "name": "C clears everything",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "17187 pixels drawn, 0 left"
+    },
+    {
+     "name": "S saves an image file",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "kaleidoscope-1798008666957.png"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/kaleidoscope/jude-normal-2",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "picture by picture",
+   "film_pictures_per_s": null,
+   "shown": false
+  },
+  {
+   "prompt_id": "kaleidoscope",
+   "arm": "jude-normal",
+   "label": "Jude Code normal mode",
+   "model": "Claude Sonnet 5.5",
+   "version": "0.2.0-alpha.1 bf13a4666a",
+   "wall_s": 45.618,
+   "usd": 0.084642,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 3,
+   "started_at": "2026-12-23T05:56:27+00:00",
+   "model_calls": 3,
+   "model_wait_s": 44.781,
+   "files": [
+    "5877 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "Draws where the mouse goes",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "ink at 4 of 4 points of the stroke"
+    },
+    {
+     "name": "A stroke is repeated all the way around the middle",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "100% of the ink lands on ink after a turn of 1/8"
+    },
+    {
+     "name": "The color changes along a long stroke",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "12 of 12 hues in a stroke of six seconds"
+    },
+    {
+     "name": "Up and down change the number of slices, and the number is shown",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "Up raised the number by 4 and the same stroke made 1.50 times the ink; Down took it from 12 to 8"
+    },
+    {
+     "name": "Z takes back only the last stroke",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the second stroke changed 11039 pixels, 1 still differ after Z"
+    },
+    {
+     "name": "C clears everything",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "14525 pixels drawn, 0 left"
+    },
+    {
+     "name": "S saves an image file",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "kaleidoscope-2026-12-23T06-51-07.png"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/kaleidoscope/jude-normal-3",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "picture by picture",
+   "film_pictures_per_s": null,
+   "shown": false
+  },
+  {
+   "prompt_id": "kaleidoscope",
+   "arm": "claude-code",
+   "label": "Claude Code",
+   "model": "Claude Sonnet 5.5",
+   "version": "2.1.355",
+   "wall_s": 24.693,
+   "usd": 0.089958,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 1,
+   "started_at": "2026-12-23T05:41:16+00:00",
+   "model_calls": 2,
+   "model_wait_s": 24.408,
+   "files": [
+    "5134 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "Draws where the mouse goes",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "ink at 4 of 4 points of the stroke"
+    },
+    {
+     "name": "A stroke is repeated all the way around the middle",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "100% of the ink lands on ink after a turn of 1/8"
+    },
+    {
+     "name": "The color changes along a long stroke",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "12 of 12 hues in a stroke of six seconds"
+    },
+    {
+     "name": "Up and down change the number of slices, and the number is shown",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "Up raised the number by 4 and the same stroke made 1.45 times the ink; Down took it from 12 to 8"
+    },
+    {
+     "name": "Z takes back only the last stroke",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the second stroke changed 11371 pixels, 48 still differ after Z"
+    },
+    {
+     "name": "C clears everything",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "12743 pixels drawn, 0 left"
+    },
+    {
+     "name": "S saves an image file",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "kaleidoscope.png"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/kaleidoscope/claude-code-1",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "picture by picture",
+   "film_pictures_per_s": null,
+   "shown": true,
+   "shown_because": "middle time of 3 runs"
+  },
+  {
+   "prompt_id": "kaleidoscope",
+   "arm": "claude-code",
+   "label": "Claude Code",
+   "model": "Claude Sonnet 5.5",
+   "version": "2.1.355",
+   "wall_s": 28.196,
+   "usd": 0.096053,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 2,
+   "started_at": "2026-12-23T05:44:39+00:00",
+   "model_calls": 2,
+   "model_wait_s": 27.935,
+   "files": [
+    "5430 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "Draws where the mouse goes",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "ink at 4 of 4 points of the stroke"
+    },
+    {
+     "name": "A stroke is repeated all the way around the middle",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "100% of the ink lands on ink after a turn of 1/8"
+    },
+    {
+     "name": "The color changes along a long stroke",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "11 of 12 hues in a stroke of six seconds"
+    },
+    {
+     "name": "Up and down change the number of slices, and the number is shown",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "Up raised the number by 4 and the same stroke made 1.72 times the ink; Down took it from 12 to 8"
+    },
+    {
+     "name": "Z takes back only the last stroke",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the second stroke changed 8359 pixels, 153 still differ after Z"
+    },
+    {
+     "name": "C clears everything",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "7077 pixels drawn, 0 left"
+    },
+    {
+     "name": "S saves an image file",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "kaleidoscope-1798008582908.png"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/kaleidoscope/claude-code-2",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "picture by picture",
+   "film_pictures_per_s": null,
+   "shown": false
+  },
+  {
+   "prompt_id": "kaleidoscope",
+   "arm": "claude-code",
+   "label": "Claude Code",
+   "model": "Claude Sonnet 5.5",
+   "version": "2.1.355",
+   "wall_s": 15.081,
+   "usd": 0.075988,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 3,
+   "started_at": "2026-12-23T05:56:59+00:00",
+   "model_calls": 2,
+   "model_wait_s": 14.824,
+   "files": [
+    "4484 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "Draws where the mouse goes",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "ink at 4 of 4 points of the stroke"
+    },
+    {
+     "name": "A stroke is repeated all the way around the middle",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "100% of the ink lands on ink after a turn of 1/12"
+    },
+    {
+     "name": "The color changes along a long stroke",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "7 of 12 hues in a stroke of six seconds"
+    },
+    {
+     "name": "Up and down change the number of slices, and the number is shown",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "Up raised the number by 4 and the same stroke made 1.21 times the ink; Down took it from 16 to 12"
+    },
+    {
+     "name": "Z takes back only the last stroke",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the second stroke changed 18576 pixels, 96 still differ after Z"
+    },
+    {
+     "name": "C clears everything",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "18230 pixels drawn, 0 left"
+    },
+    {
+     "name": "S saves an image file",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "kaleidoscope.png"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/kaleidoscope/claude-code-3",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "picture by picture",
+   "film_pictures_per_s": null,
+   "shown": false
+  },
+  {
+   "prompt_id": "kaleidoscope",
+   "arm": "codex",
+   "label": "Codex",
+   "model": "GPT-6.2 Sol",
+   "version": "0.179.0",
+   "wall_s": 28.898,
+   "usd": 0.073429,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 1,
+   "started_at": "2026-12-23T05:40:47+00:00",
+   "model_calls": 4,
+   "model_wait_s": 28.519,
+   "files": [
+    "8584 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "Draws where the mouse goes",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "ink at 4 of 4 points of the stroke"
+    },
+    {
+     "name": "A stroke is repeated all the way around the middle",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "97% of the ink lands on ink after a turn of 1/6"
+    },
+    {
+     "name": "The color changes along a long stroke",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "12 of 12 hues in a stroke of six seconds"
+    },
+    {
+     "name": "Up and down change the number of slices, and the number is shown",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "Up raised the number by 8 and the same stroke made 1.90 times the ink; Down took it from 20 to 12"
+    },
+    {
+     "name": "Z takes back only the last stroke",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the second stroke changed 8383 pixels, 0 still differ after Z"
+    },
+    {
+     "name": "C clears everything",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "9316 pixels drawn, 0 left"
+    },
+    {
+     "name": "S saves an image file",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "afterglow.png"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/kaleidoscope/codex-1",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "picture by picture",
+   "film_pictures_per_s": null,
+   "shown": false
+  },
+  {
+   "prompt_id": "kaleidoscope",
+   "arm": "codex",
+   "label": "Codex",
+   "model": "GPT-6.2 Sol",
+   "version": "0.179.0",
+   "wall_s": 19.287,
+   "usd": 0.058069,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 2,
+   "started_at": "2026-12-23T05:45:08+00:00",
+   "model_calls": 4,
+   "model_wait_s": 18.901,
+   "files": [
+    "6471 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "Draws where the mouse goes",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "ink at 4 of 4 points of the stroke"
+    },
+    {
+     "name": "A stroke is repeated all the way around the middle",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "97% of the ink lands on ink after a turn of 1/8"
+    },
+    {
+     "name": "The color changes along a long stroke",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "12 of 12 hues in a stroke of six seconds"
+    },
+    {
+     "name": "Up and down change the number of slices, and the number is shown",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "Up raised the number by 4 and the same stroke made 2.78 times the ink; Down took it from 12 to 8"
+    },
+    {
+     "name": "Z takes back only the last stroke",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the second stroke changed 6833 pixels, 0 still differ after Z"
+    },
+    {
+     "name": "C clears everything",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "5576 pixels drawn, 0 left"
+    },
+    {
+     "name": "S saves an image file",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "kaleidoscope.png"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/kaleidoscope/codex-2",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "picture by picture",
+   "film_pictures_per_s": null,
+   "shown": false
+  },
+  {
+   "prompt_id": "kaleidoscope",
+   "arm": "codex",
+   "label": "Codex",
+   "model": "GPT-6.2 Sol",
+   "version": "0.179.0",
+   "wall_s": 25.344,
+   "usd": 0.068553,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 3,
+   "started_at": "2026-12-23T05:57:13+00:00",
+   "model_calls": 4,
+   "model_wait_s": 24.957,
+   "files": [
+    "6949 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Fills the whole window",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the picture covers 100% of the width and 100% of the height"
+    },
+    {
+     "name": "Draws where the mouse goes",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "ink at 4 of 4 points of the stroke"
+    },
+    {
+     "name": "A stroke is repeated all the way around the middle",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "96% of the ink lands on ink after a turn of 1/4"
+    },
+    {
+     "name": "The color changes along a long stroke",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "12 of 12 hues in a stroke of six seconds"
+    },
+    {
+     "name": "Up and down change the number of slices, and the number is shown",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "Up raised the number by 8 and the same stroke made 1.87 times the ink; Down took it from 16 to 8"
+    },
+    {
+     "name": "Z takes back only the last stroke",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the second stroke changed 3544 pixels, 0 still differ after Z"
+    },
+    {
+     "name": "C clears everything",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "4486 pixels drawn, 0 left"
+    },
+    {
+     "name": "S saves an image file",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "kaleidoscope.png"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/kaleidoscope/codex-3",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "picture by picture",
+   "film_pictures_per_s": null,
+   "shown": true,
+   "shown_because": "middle time of 3 runs"
+  },
+  {
+   "prompt_id": "bakery",
+   "arm": "jude-fast",
+   "label": "Jude Code fast mode",
+   "model": "Claude Sonnet 5.5",
+   "version": "0.2.0-alpha.1 bf13a4666a",
+   "wall_s": 34.904,
+   "usd": 0.070646,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 1,
+   "started_at": "2026-12-23T05:41:43+00:00",
+   "model_calls": 3,
+   "model_wait_s": 34.101,
+   "files": [
+    "9315 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Something moves in the opening section by itself",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "0.30% of the picture changed"
+    },
+    {
+     "name": "The menu has at least six prices",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "14 prices"
+    },
+    {
+     "name": "The cake form asks for name, date and message",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Sending the form says thank you",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "The open note is right on a Thursday morning and at night",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "by day \"We're open right now! Open until 18:00 today.\", at night \"We're closed right now. We open today at 07:00.\""
+    },
+    {
+     "name": "A link at the top glides to its section",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "\"Menu\" passed 18 positions and ended 64 pixels from its section"
+    },
+    {
+     "name": "Things fade in on scrolling, and nothing stays hidden",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "16 things below the opening section were faint on the way down, 0 still are at the end"
+    },
+    {
+     "name": "Nothing sticks out sideways on a phone",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the page is 390 pixels wide on a screen of 390"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/bakery/jude-fast-1",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 58.6,
+   "shown": true,
+   "shown_because": "middle time of 3 runs"
+  },
+  {
+   "prompt_id": "bakery",
+   "arm": "jude-fast",
+   "label": "Jude Code fast mode",
+   "model": "Claude Sonnet 5.5",
+   "version": "0.2.0-alpha.1 bf13a4666a",
+   "wall_s": 34.005,
+   "usd": 0.07112,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 2,
+   "started_at": "2026-12-23T05:45:28+00:00",
+   "model_calls": 3,
+   "model_wait_s": 33.159,
+   "files": [
+    "9567 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Something moves in the opening section by itself",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "0.20% of the picture changed"
+    },
+    {
+     "name": "The menu has at least six prices",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "15 prices"
+    },
+    {
+     "name": "The cake form asks for name, date and message",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Sending the form says thank you",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "The open note is right on a Thursday morning and at night",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "by day \"We're open right now! Come in until 6pm.\", at night \"Sorry, we're closed right now. We open today at 7am.\""
+    },
+    {
+     "name": "A link at the top glides to its section",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "\"Menu\" passed 11 positions and ended 36 pixels from its section"
+    },
+    {
+     "name": "Things fade in on scrolling, and nothing stays hidden",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "4 things below the opening section were faint on the way down, 0 still are at the end"
+    },
+    {
+     "name": "Nothing sticks out sideways on a phone",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the page is 390 pixels wide on a screen of 390"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/bakery/jude-fast-2",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 58.4,
+   "shown": false
+  },
+  {
+   "prompt_id": "bakery",
+   "arm": "jude-fast",
+   "label": "Jude Code fast mode",
+   "model": "Claude Sonnet 5.5",
+   "version": "0.2.0-alpha.1 bf13a4666a",
+   "wall_s": 36.908,
+   "usd": 0.077608,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 3,
+   "started_at": "2026-12-23T05:53:30+00:00",
+   "model_calls": 3,
+   "model_wait_s": 36.124,
+   "files": [
+    "10527 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Something moves in the opening section by itself",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "0.19% of the picture changed"
+    },
+    {
+     "name": "The menu has at least six prices",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "14 prices"
+    },
+    {
+     "name": "The cake form asks for name, date and message",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Sending the form says thank you",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "The open note is right on a Thursday morning and at night",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "by day \"We're open right now! Come in until 18:00.\", at night \"Sorry, we're closed right now. We open today at 7:00.\""
+    },
+    {
+     "name": "A link at the top glides to its section",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "\"Menu\" passed 18 positions and ended 70 pixels from its section"
+    },
+    {
+     "name": "Things fade in on scrolling, and nothing stays hidden",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "15 things below the opening section were faint on the way down, 0 still are at the end"
+    },
+    {
+     "name": "Nothing sticks out sideways on a phone",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the page is 390 pixels wide on a screen of 390"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/bakery/jude-fast-3",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 59.2,
+   "shown": false
+  },
+  {
+   "prompt_id": "bakery",
+   "arm": "jude-normal",
+   "label": "Jude Code normal mode",
+   "model": "Claude Sonnet 5.5",
+   "version": "0.2.0-alpha.1 bf13a4666a",
+   "wall_s": 81.559,
+   "usd": 0.166557,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 1,
+   "started_at": "2026-12-23T05:41:35+00:00",
+   "model_calls": 6,
+   "model_wait_s": 80.628,
+   "files": [
+    "22485 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Something moves in the opening section by itself",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "0.51% of the picture changed"
+    },
+    {
+     "name": "The menu has at least six prices",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "14 prices"
+    },
+    {
+     "name": "The cake form asks for name, date and message",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Sending the form says thank you",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "The open note is right on a Thursday morning and at night",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "by day \"Yes, we're open right now! We close at 6:00 pm.\", at night \"Sorry, we're closed right now. We open today at 7:00 am.\""
+    },
+    {
+     "name": "A link at the top glides to its section",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "\"Menu\" passed 16 positions and ended 64 pixels from its section"
+    },
+    {
+     "name": "Things fade in on scrolling, and nothing stays hidden",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "18 things below the opening section were faint on the way down, 0 still are at the end"
+    },
+    {
+     "name": "Nothing sticks out sideways on a phone",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the page is 390 pixels wide on a screen of 390"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/bakery/jude-normal-1",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 58.5,
+   "shown": false
+  },
+  {
+   "prompt_id": "bakery",
+   "arm": "jude-normal",
+   "label": "Jude Code normal mode",
+   "model": "Claude Sonnet 5.5",
+   "version": "0.2.0-alpha.1 bf13a4666a",
+   "wall_s": 92.422,
+   "usd": 0.187094,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 2,
+   "started_at": "2026-12-23T05:46:03+00:00",
+   "model_calls": 5,
+   "model_wait_s": 91.485,
+   "files": [
+    "24764 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Something moves in the opening section by itself",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "1.23% of the picture changed"
+    },
+    {
+     "name": "The menu has at least six prices",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "9 prices"
+    },
+    {
+     "name": "The cake form asks for name, date and message",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Sending the form says thank you",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "The open note is right on a Thursday morning and at night",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "by day \"Yes, we're open right now! We close at 6 pm today.\", at night \"Sorry, we're closed right now. We open today at 7 am.\""
+    },
+    {
+     "name": "A link at the top glides to its section",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "\"Menu\" passed 9 positions and ended 72 pixels from its section"
+    },
+    {
+     "name": "Things fade in on scrolling, and nothing stays hidden",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "20 things below the opening section were faint on the way down, 0 still are at the end"
+    },
+    {
+     "name": "Nothing sticks out sideways on a phone",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the page is 390 pixels wide on a screen of 390"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/bakery/jude-normal-2",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 58.6,
+   "shown": true,
+   "shown_because": "middle time of 3 runs"
+  },
+  {
+   "prompt_id": "bakery",
+   "arm": "jude-normal",
+   "label": "Jude Code normal mode",
+   "model": "Claude Sonnet 5.5",
+   "version": "0.2.0-alpha.1 bf13a4666a",
+   "wall_s": 96.878,
+   "usd": 0.202539,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 3,
+   "started_at": "2026-12-23T05:54:14+00:00",
+   "model_calls": 5,
+   "model_wait_s": 95.973,
+   "files": [
+    "29194 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Something moves in the opening section by itself",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "0.27% of the picture changed"
+    },
+    {
+     "name": "The menu has at least six prices",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "9 prices"
+    },
+    {
+     "name": "The cake form asks for name, date and message",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Sending the form says thank you",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "The open note is right on a Thursday morning and at night",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "by day \"Yes, we're open right now! | We close today at 5 pm.\", at night \"Sorry, we're closed right now. | We open today at 7 am.\""
+    },
+    {
+     "name": "A link at the top glides to its section",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "\"Menu\" passed 17 positions and ended 72 pixels from its section"
+    },
+    {
+     "name": "Things fade in on scrolling, and nothing stays hidden",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "23 things below the opening section were faint on the way down, 0 still are at the end"
+    },
+    {
+     "name": "Nothing sticks out sideways on a phone",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the page is 390 pixels wide on a screen of 390"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/bakery/jude-normal-3",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 58.7,
+   "shown": false
+  },
+  {
+   "prompt_id": "bakery",
+   "arm": "claude-code",
+   "label": "Claude Code",
+   "model": "Claude Sonnet 5.5",
+   "version": "2.1.355",
+   "wall_s": 72.848,
+   "usd": 0.193525,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 1,
+   "started_at": "2026-12-23T05:42:19+00:00",
+   "model_calls": 2,
+   "model_wait_s": 72.599,
+   "files": [
+    "24085 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Something moves in the opening section by itself",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "1.51% of the picture changed"
+    },
+    {
+     "name": "The menu has at least six prices",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "15 prices"
+    },
+    {
+     "name": "The cake form asks for name, date and message",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Sending the form says thank you",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "The open note is right on a Thursday morning and at night",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "by day \"Yes, we're open right now! Come on in until 5:00 pm.\", at night \"Sorry, we're closed right now. We open today at 7:00 am.\""
+    },
+    {
+     "name": "A link at the top glides to its section",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "\"Menu\" passed 17 positions and ended 72 pixels from its section"
+    },
+    {
+     "name": "Things fade in on scrolling, and nothing stays hidden",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "14 things below the opening section were faint on the way down, 0 still are at the end"
+    },
+    {
+     "name": "Nothing sticks out sideways on a phone",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the page is 390 pixels wide on a screen of 390"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/bakery/claude-code-1",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 59.4,
+   "shown": false
+  },
+  {
+   "prompt_id": "bakery",
+   "arm": "claude-code",
+   "label": "Claude Code",
+   "model": "Claude Sonnet 5.5",
+   "version": "2.1.355",
+   "wall_s": 57.834,
+   "usd": 0.156247,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 2,
+   "started_at": "2026-12-23T05:45:43+00:00",
+   "model_calls": 2,
+   "model_wait_s": 57.59,
+   "files": [
+    "17492 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Something moves in the opening section by itself",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "0.60% of the picture changed"
+    },
+    {
+     "name": "The menu has at least six prices",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "14 prices"
+    },
+    {
+     "name": "The cake form asks for name, date and message",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Sending the form says thank you",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "The open note is right on a Thursday morning and at night",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "by day \"Yes, we're open right now! We close at 5:00 pm today.\", at night \"Sorry, we're closed right now. We open today at 7:00 am.\""
+    },
+    {
+     "name": "A link at the top glides to its section",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "\"Menu\" passed 19 positions and ended 70 pixels from its section"
+    },
+    {
+     "name": "Things fade in on scrolling, and nothing stays hidden",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "17 things below the opening section were faint on the way down, 0 still are at the end"
+    },
+    {
+     "name": "Nothing sticks out sideways on a phone",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the page is 390 pixels wide on a screen of 390"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/bakery/claude-code-2",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 58.8,
+   "shown": false
+  },
+  {
+   "prompt_id": "bakery",
+   "arm": "claude-code",
+   "label": "Claude Code",
+   "model": "Claude Sonnet 5.5",
+   "version": "2.1.355",
+   "wall_s": 67.843,
+   "usd": 0.179256,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 3,
+   "started_at": "2026-12-23T05:54:08+00:00",
+   "model_calls": 3,
+   "model_wait_s": 67.576,
+   "files": [
+    "20221 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Something moves in the opening section by itself",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "1.10% of the picture changed"
+    },
+    {
+     "name": "The menu has at least six prices",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "15 prices"
+    },
+    {
+     "name": "The cake form asks for name, date and message",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Sending the form says thank you",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "The open note is right on a Thursday morning and at night",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "by day \"Yes, we're open right now! We close at 5 pm.\", at night \"Sorry, we're closed right now. We open today at 7 am.\""
+    },
+    {
+     "name": "A link at the top glides to its section",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "\"Menu\" passed 19 positions and ended 72 pixels from its section"
+    },
+    {
+     "name": "Things fade in on scrolling, and nothing stays hidden",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "15 things below the opening section were faint on the way down, 0 still are at the end"
+    },
+    {
+     "name": "Nothing sticks out sideways on a phone",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the page is 390 pixels wide on a screen of 390"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/bakery/claude-code-3",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 59,
+   "shown": true,
+   "shown_because": "middle time of 3 runs"
+  },
+  {
+   "prompt_id": "bakery",
+   "arm": "codex",
+   "label": "Codex",
+   "model": "GPT-6.2 Sol",
+   "version": "0.179.0",
+   "wall_s": 37.058,
+   "usd": 0.080282,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 1,
+   "started_at": "2026-12-23T05:41:42+00:00",
+   "model_calls": 3,
+   "model_wait_s": 36.688,
+   "files": [
+    "11762 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Something moves in the opening section by itself",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "0.00% of the picture changed"
+    },
+    {
+     "name": "The menu has at least six prices",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "7 prices"
+    },
+    {
+     "name": "The cake form asks for name, date and message",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Sending the form says thank you",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "The open note is right on a Thursday morning and at night",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "by day \"Open right now\", at night \"Closed right now\""
+    },
+    {
+     "name": "A link at the top glides to its section",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "\"Menu\" passed 25 positions and ended 24 pixels from its section"
+    },
+    {
+     "name": "Things fade in on scrolling, and nothing stays hidden",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "4 things below the opening section were faint on the way down, 0 still are at the end"
+    },
+    {
+     "name": "Nothing sticks out sideways on a phone",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the page is 390 pixels wide on a screen of 390"
+    }
+   ],
+   "checks_passed": 9,
+   "folder": "all/bakery/codex-1",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 59.7,
+   "shown": false
+  },
+  {
+   "prompt_id": "bakery",
+   "arm": "codex",
+   "label": "Codex",
+   "model": "GPT-6.2 Sol",
+   "version": "0.179.0",
+   "wall_s": 35.557,
+   "usd": 0.078862,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 2,
+   "started_at": "2026-12-23T05:45:29+00:00",
+   "model_calls": 3,
+   "model_wait_s": 35.207,
+   "files": [
+    "11483 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Something moves in the opening section by itself",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "0.25% of the picture changed"
+    },
+    {
+     "name": "The menu has at least six prices",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "7 prices"
+    },
+    {
+     "name": "The cake form asks for name, date and message",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Sending the form says thank you",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "The open note is right on a Thursday morning and at night",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "by day \"Open now\", at night \"Closed now\""
+    },
+    {
+     "name": "A link at the top glides to its section",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "\"Menu\" passed 21 positions and ended 110 pixels from its section"
+    },
+    {
+     "name": "Things fade in on scrolling, and nothing stays hidden",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "3 things below the opening section were faint on the way down, 0 still are at the end"
+    },
+    {
+     "name": "Nothing sticks out sideways on a phone",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the page is 390 pixels wide on a screen of 390"
+    }
+   ],
+   "checks_passed": 10,
+   "folder": "all/bakery/codex-2",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 59.3,
+   "shown": true,
+   "shown_because": "middle time of 3 runs"
+  },
+  {
+   "prompt_id": "bakery",
+   "arm": "codex",
+   "label": "Codex",
+   "model": "GPT-6.2 Sol",
+   "version": "0.179.0",
+   "wall_s": 34.103,
+   "usd": 0.077897,
+   "exit_code": 0,
+   "status": "done",
+   "run_index": 3,
+   "started_at": "2026-12-23T05:55:16+00:00",
+   "model_calls": 3,
+   "model_wait_s": 33.732,
+   "files": [
+    "11764 index.html"
+   ],
+   "checks": [
+    {
+     "name": "Works from the one file and loads nothing else",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "No script error",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Something moves in the opening section by itself",
+     "pass": false,
+     "passed_goes": 0,
+     "note": "0.00% of the picture changed"
+    },
+    {
+     "name": "The menu has at least six prices",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "7 prices"
+    },
+    {
+     "name": "The cake form asks for name, date and message",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "Sending the form says thank you",
+     "pass": true,
+     "passed_goes": 3,
+     "note": ""
+    },
+    {
+     "name": "The open note is right on a Thursday morning and at night",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "by day \"\u25cf Open now\", at night \"\u25cf Closed now\""
+    },
+    {
+     "name": "A link at the top glides to its section",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "\"Menu\" passed 26 positions and ended 24 pixels from its section"
+    },
+    {
+     "name": "Things fade in on scrolling, and nothing stays hidden",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "3 things below the opening section were faint on the way down, 0 still are at the end"
+    },
+    {
+     "name": "Nothing sticks out sideways on a phone",
+     "pass": true,
+     "passed_goes": 3,
+     "note": "the page is 390 pixels wide on a screen of 390"
+    }
+   ],
+   "checks_passed": 9,
+   "folder": "all/bakery/codex-3",
+   "clean_openings": {
+    "clean": 10,
+    "of": 10,
+    "errors": []
+   },
+   "film": "real time",
+   "film_pictures_per_s": 59.1,
+   "shown": false
+  }
+ ]
+}

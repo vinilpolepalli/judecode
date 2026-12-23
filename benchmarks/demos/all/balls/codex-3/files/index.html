@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gravity Lab</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#f0f1ea;--muted:#a3a8ad;--line:#343940;--accent:#d9fa78}
+body{margin:0;overflow:hidden;background:#15181d;color:var(--ink);font-family:Arial,sans-serif}
+canvas{display:block;width:100vw;height:100dvh;touch-action:none;cursor:crosshair;background:radial-gradient(circle at 52% 52%,#22272e,transparent 72%),#15181d}
+header,footer{position:fixed;left:32px;right:32px;display:flex;justify-content:space-between;gap:14px;pointer-events:none}
+header{top:28px;align-items:flex-start}
+footer{bottom:24px;align-items:flex-end}
+.brand{display:flex;align-items:center;gap:14px}
+.mark{width:44px;height:44px;display:grid;place-items:center;border:1px solid #485044;border-radius:12px;background:#222922;color:var(--accent);font-size:26px}
+h1{margin:0;font-size:25px;letter-spacing:-.9px}
+p{margin:5px 0 0;color:var(--muted);font-size:13px}
+.panel{display:flex;align-items:center;background:#191d23;border:1px solid var(--line);border-radius:12px}
+.stat{padding:11px 15px;min-width:88px}
+.stat+.stat{border-left:1px solid var(--line)}
+.label{display:block;color:var(--muted);font:10px ui-monospace,monospace;letter-spacing:1.4px;text-transform:uppercase;margin-bottom:5px}
+output{font:600 18px ui-monospace,monospace;color:var(--accent)}
+.controls{padding:10px 12px;gap:16px;flex-wrap:wrap}
+.control{display:flex;align-items:center;gap:6px;font-size:12px;color:#c7cbd0;white-space:nowrap}
+kbd{font:11px ui-monospace,monospace;border:1px solid #414750;background:#262b33;border-radius:4px;padding:4px 6px;color:var(--ink)}
+.hint span{color:var(--accent);margin-right:6px}
+@media(max-width:640px){
+header,footer{left:12px;right:12px}header{top:14px}footer{bottom:12px}
+.mark{display:none}h1{font-size:22px}p{font-size:11px}
+.stat{min-width:0;padding:8px}.label{letter-spacing:.5px;font-size:9px}
+.controls{gap:8px;padding:8px}
+}
+</style>
+</head>
+<body>
+<canvas aria-label="Ball sandbox. Click or touch to add balls. Hold and drag to pour."></canvas>
+<header>
+  <div class="brand"><div class="mark" aria-hidden="true">↯</div><div><h1>Gravity Lab</h1><p>Click to drop · Hold and drag to pour</p></div></div>
+  <div class="panel">
+    <div class="stat"><span class="label">Balls</span><output id="count">0</output></div>
+    <div class="stat"><span class="label">Gravity</span><output id="direction">↓</output></div>
+  </div>
+</header>
+<footer>
+  <div class="panel controls">
+    <div class="control"><kbd>↑ ← ↓ →</kbd> Gravity</div>
+    <div class="control"><kbd>Space</kbd> Kick</div>
+    <div class="control"><kbd>C</kbd> Clear</div>
+  </div>
+</footer>
+<script>
+'use strict';
+const canvas = document.querySelector('canvas');
+const ctx = canvas.getContext('2d');
+const count = document.querySelector('#count');
+const direction = document.querySelector('#direction');
+const balls = [];
+const palette = ['#d9fa78','#ff827b','#83afff','#faa85e','#bc9aff','#71e1bc','#f9d872'];
+const gravity = {x:0,y:1};
+const step = 1/120;
+let width, height, grid, pointer, pourAt, previous, elapsed = 0;
+let colorIndex = 0;
+
+function resize() {
+  width = canvas.clientWidth;
+  height = canvas.clientHeight;
+  const scale = Math.min(devicePixelRatio || 1, 2);
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  ctx.setTransform(scale,0,0,scale,0,0);
+  grid = document.createElement('canvas');
+  grid.width = grid.height = 24;
+  const dots = grid.getContext('2d');
+  dots.fillStyle = '#ffffff24';
+  dots.fillRect(11,11,1,1);
+  grid = ctx.createPattern(grid,'repeat');
+  for (const ball of balls) {
+    ball.r = Math.min(ball.r, width/2, height/2);
+    ball.inverseMass = 1/(ball.r * ball.r);
+    walls(ball);
+  }
+}
+
+function add(x,y,vx=0,vy=0,r=7 + Math.random()*19) {
+  r = Math.min(r,width/2,height/2);
+  if (r <= 0) return;
+  balls.push({
+    x:Math.max(r,Math.min(width-r,x)),
+    y:Math.max(r,Math.min(height-r,y)),
+    vx,vy,r,inverseMass:1/(r*r),angle:Math.random()*6.28,spin:0,
+    color:palette[colorIndex++ % palette.length]
+  });
+  count.value = balls.length;
+}
+
+function walls(b) {
+  if (b.x <= b.r || b.x >= width-b.r) {
+    const side = b.x <= b.r ? -1 : 1;
+    b.x = side < 0 ? b.r : width-b.r;
+    if (b.vx*side > 0) {
+      const friction = (b.vy-side*b.spin*b.r)*.09;
+      b.vy -= friction;
+      b.spin += side*friction/b.r;
+      b.vx *= Math.abs(b.vx)>45 ? -.62 : 0;
+    }
+  }
+  if (b.y <= b.r || b.y >= height-b.r) {
+    const side = b.y <= b.r ? -1 : 1;
+    b.y = side < 0 ? b.r : height-b.r;
+    if (b.vy*side > 0) {
+      const friction = (b.vx+side*b.spin*b.r)*.09;
+      b.vx -= friction;
+      b.spin -= side*friction/b.r;
+      b.vy *= Math.abs(b.vy)>45 ? -.62 : 0;
+    }
+  }
+}
+
+function collide(a,b) {
+  const dx=b.x-a.x, dy=b.y-a.y, reach=a.r+b.r;
+  const squared=dx*dx+dy*dy;
+  if (squared>=reach*reach) return;
+  const distance=Math.sqrt(squared);
+  const nx=distance ? dx/distance : 1;
+  const ny=distance ? dy/distance : 0;
+  const mass=a.inverseMass+b.inverseMass;
+  const correction=Math.max(0,reach-distance-.03)*.75/mass;
+  a.x-=correction*a.inverseMass*nx;
+  a.y-=correction*a.inverseMass*ny;
+  b.x+=correction*b.inverseMass*nx;
+  b.y+=correction*b.inverseMass*ny;
+  const rvx=b.vx-a.vx, rvy=b.vy-a.vy;
+  const normal=rvx*nx+rvy*ny;
+  if (normal>=0) return;
+  const impulse=-normal*(normal < -55 ? 1.62 : 1)/mass;
+  const tangent=-rvx*ny+rvy*nx-a.spin*a.r-b.spin*b.r;
+  const friction=Math.max(-impulse*.32,Math.min(impulse*.32,-tangent/(3*mass)));
+  const ix=impulse*nx-friction*ny, iy=impulse*ny+friction*nx;
+  a.vx-=ix*a.inverseMass;
+  a.vy-=iy*a.inverseMass;
+  b.vx+=ix*b.inverseMass;
+  b.vy+=iy*b.inverseMass;
+  a.spin-=2*friction*a.inverseMass/a.r;
+  b.spin-=2*friction*b.inverseMass/b.r;
+}
+
+function simulate() {
+  for (const b of balls) {
+    b.vx=(b.vx+gravity.x*970*step)*.999;
+    b.vy=(b.vy+gravity.y*970*step)*.999;
+    b.x+=b.vx*step;
+    b.y+=b.vy*step;
+    b.spin*=.997;
+    b.angle+=b.spin*step;
+    walls(b);
+  }
+  // Each cell is wider than the largest diameter, so only neighbors can touch.
+  const columns=Math.ceil(width/56)+2;
+  const buckets=new Map();
+  for (let i=0;i<balls.length;i++) {
+    const b=balls[i];
+    const key=Math.floor(b.x/56)+Math.floor(b.y/56)*columns;
+    if (!buckets.has(key)) buckets.set(key,[]);
+    buckets.get(key).push(i);
+  }
+  const offsets=[0,1,columns-1,columns,columns+1];
+  const pairs=[];
+  for (const [key,indices] of buckets) {
+    for (const offset of offsets) {
+      const neighbors=buckets.get(key+offset);
+      if (!neighbors) continue;
+      for (let i=0;i<indices.length;i++) {
+        for (let j=offset ? 0 : i+1;j<neighbors.length;j++) {
+          pairs.push(balls[indices[i]],balls[neighbors[j]]);
+        }
+      }
+    }
+  }
+  for (let pass=0;pass<6;pass++) {
+    for (let i=0;i<pairs.length;i+=2) collide(pairs[i],pairs[i+1]);
+    for (const b of balls) walls(b);
+  }
+}
+
+function draw() {
+  ctx.clearRect(0,0,width,height);
+  ctx.fillStyle=grid;
+  ctx.fillRect(0,0,width,height);
+  for (const b of balls) {
+    ctx.save();
+    ctx.translate(b.x,b.y);
+    const shade=ctx.createRadialGradient(-b.r*.33,-b.r*.4,0,0,0,b.r);
+    shade.addColorStop(0,b.color);
+    shade.addColorStop(.62,b.color);
+    shade.addColorStop(1,b.color+'a0');
+    ctx.fillStyle=shade;
+    ctx.beginPath();
+    ctx.arc(0,0,b.r,0,Math.PI*2);
+    ctx.fill();
+    ctx.strokeStyle='#ffffff48';
+    ctx.stroke();
+    ctx.rotate(b.angle);
+    ctx.beginPath();
+    ctx.arc(0,0,b.r*.68,-1.4,-.7);
+    ctx.strokeStyle='#ffffff65';
+    ctx.lineWidth=Math.max(1,b.r*.09);
+    ctx.lineCap='round';
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function frame(now) {
+  elapsed+=Math.min(.05,(now-(previous ?? now))/1000);
+  previous=now;
+  if (pointer && now>=pourAt) {
+    add(pointer.x,pointer.y,(Math.random()-.5)*160,(Math.random()-.5)*160);
+    pourAt=now+48;
+  }
+  while (elapsed>=step) {
+    simulate();
+    elapsed-=step;
+  }
+  draw();
+  requestAnimationFrame(frame);
+}
+
+canvas.addEventListener('pointerdown',event=>{
+  if (event.button!==0 || pointer) return;
+  canvas.setPointerCapture(event.pointerId);
+  pointer={id:event.pointerId,x:event.clientX,y:event.clientY};
+  add(pointer.x,pointer.y);
+  pourAt=performance.now()+135;
+});
+canvas.addEventListener('pointermove',event=>{
+  if (pointer?.id!==event.pointerId) return;
+  pointer.x=event.clientX;
+  pointer.y=event.clientY;
+});
+for (const type of ['pointerup','pointercancel','lostpointercapture']) {
+  canvas.addEventListener(type,event=>{
+    if (pointer?.id===event.pointerId) pointer=null;
+  });
+}
+window.addEventListener('blur',()=>{pointer=null;});
+const directions={
+  ArrowUp:[0,-1,'↑','Up'],ArrowDown:[0,1,'↓','Down'],
+  ArrowLeft:[-1,0,'←','Left'],ArrowRight:[1,0,'→','Right']
+};
+window.addEventListener('keydown',event=>{
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  if (Object.hasOwn(directions,event.key)) {
+    event.preventDefault();
+    const [x,y,arrow,label]=directions[event.key];
+    gravity.x=x;
+    gravity.y=y;
+    direction.value=arrow;
+    direction.setAttribute('aria-label',label);
+  } else if (event.code==='Space') {
+    event.preventDefault();
+    if (event.repeat) return;
+    for (const b of balls) {
+      const spread=(Math.random()-.5)*760;
+      const strength=440+Math.random()*370;
+      b.vx+=-gravity.x*strength+gravity.y*spread;
+      b.vy+=-gravity.y*strength-gravity.x*spread;
+      b.spin+=(Math.random()-.5)*32;
+    }
+  } else if (event.key.toLowerCase()==='c') {
+    balls.length=0;
+    count.value=0;
+    pointer=null;
+  }
+});
+window.addEventListener('resize',resize);
+resize();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

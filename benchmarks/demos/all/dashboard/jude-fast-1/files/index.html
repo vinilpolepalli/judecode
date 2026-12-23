@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harbor · Station · Park — Sales Dashboard</title>
+<style>
+  :root {
+    --bg: #0d0f14; --card: #161a22; --card2: #1b2029; --line: #262c38;
+    --text: #e8ebf1; --muted: #8b93a5;
+    --harbor: #4cc9f0; --station: #f7a644; --park: #7ee081;
+    --accent: #f7a644;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; color: var(--text); background:
+      radial-gradient(1200px 600px at 10% -10%, #1a2233 0%, transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, #2a1d17 0%, transparent 55%), var(--bg);
+    font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+  }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 28px 24px 48px; }
+  header { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+  h1 { margin: 0; font-size: 24px; letter-spacing: -.01em; }
+  h1 small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); margin-top: 2px; letter-spacing: 0; }
+  .seg { display: inline-flex; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 4px; gap: 2px; }
+  .seg button {
+    background: none; border: 0; color: var(--muted); font: inherit; font-weight: 600; padding: 8px 18px;
+    border-radius: 9px; cursor: pointer; transition: color .2s, background .2s;
+  }
+  .seg button:hover { color: var(--text); }
+  .seg button.on { background: var(--accent); color: #1a1208; }
+  .seg button:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 16px; }
+  .card { background: linear-gradient(180deg, var(--card2), var(--card)); border: 1px solid var(--line); border-radius: 16px; padding: 20px 22px; box-shadow: 0 8px 30px rgba(0,0,0,.25); }
+  .kpi .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .09em; }
+  .kpi .value { font-size: 40px; font-weight: 700; letter-spacing: -.02em; margin-top: 6px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kpi .sub { color: var(--muted); font-size: 13px; margin-top: 2px; min-height: 18px; }
+  .kpi:nth-child(1) .value { color: #fff; }
+  .kpi:nth-child(4) .value { color: var(--accent); }
+  .card h2 { margin: 0 0 14px; font-size: 16px; font-weight: 600; }
+  .head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .legend { display: flex; gap: 16px; color: var(--muted); font-size: 13px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1.25fr; gap: 16px; margin-top: 16px; }
+  #chart { position: relative; }
+  svg { display: block; width: 100%; height: 340px; overflow: visible; }
+  svg text { fill: var(--muted); font-size: 11px; }
+  .tip {
+    position: absolute; pointer-events: none; background: rgba(10,12,17,.94); border: 1px solid #343c4c;
+    border-radius: 10px; padding: 10px 12px; font-size: 13px; min-width: 150px; opacity: 0; transition: opacity .12s;
+    box-shadow: 0 10px 30px rgba(0,0,0,.5); z-index: 5; white-space: nowrap;
+  }
+  .tip b { display: block; margin-bottom: 6px; }
+  .tip div { display: flex; justify-content: space-between; gap: 18px; font-variant-numeric: tabular-nums; }
+  .tip i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; }
+  .tip .tot { border-top: 1px solid #343c4c; margin-top: 6px; padding-top: 6px; font-weight: 600; }
+  /* bars */
+  #bars { position: relative; height: 380px; }
+  .row { position: absolute; left: 0; right: 0; height: 30px; display: flex; align-items: center; gap: 10px; }
+  .row .n { width: 104px; font-size: 13px; text-align: right; color: var(--text); flex: none; }
+  .row .track { flex: 1; height: 20px; position: relative; }
+  .row .bar { height: 100%; border-radius: 0 6px 6px 0; background: linear-gradient(90deg, #b5651d, var(--accent)); min-width: 2px; }
+  .row .v { position: absolute; top: 50%; transform: translateY(-50%); margin-left: 8px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .row:first-child .bar { box-shadow: 0 0 16px rgba(247,166,68,.4); }
+  /* heat */
+  #heat { display: grid; grid-template-columns: 38px repeat(13, 1fr); gap: 3px; }
+  #heat .lab { font-size: 11px; color: var(--muted); display: flex; align-items: center; justify-content: center; }
+  #heat .lab.r { justify-content: flex-start; }
+  #heat .c { aspect-ratio: 1 / 0.82; border-radius: 5px; min-height: 26px; }
+  #heat .c:hover { outline: 2px solid #fff; outline-offset: -1px; }
+  .scale { display: flex; align-items: center; gap: 8px; margin-top: 14px; color: var(--muted); font-size: 12px; }
+  .scale span.g { flex: 0 0 140px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #1b2230, #5b3a1c, #c9741a, #ffd27a); }
+  footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: center; }
+  @media (max-width: 960px) { .kpis { grid-template-columns: repeat(2, 1fr); } .grid2 { grid-template-columns: 1fr; } }
+  @media (max-width: 480px) { .kpi .value { font-size: 30px; } svg { height: 260px; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Coffee Sales<small id="period"></small></h1>
+    <div class="seg" id="seg">
+      <button data-d="7">7 days</button>
+      <button data-d="30">30 days</button>
+      <button data-d="90" class="on">90 days</button>
+    </div>
+  </header>
+
+  <section class="kpis">
+    <div class="card kpi"><div class="label">Total sales</div><div class="value" id="k-sales">–</div><div class="sub">All three shops</div></div>
+    <div class="card kpi"><div class="label">Orders</div><div class="value" id="k-orders">–</div><div class="sub" id="k-perday"></div></div>
+    <div class="card kpi"><div class="label">Average order</div><div class="value" id="k-avg">–</div><div class="sub">Per order, incl. food</div></div>
+    <div class="card kpi"><div class="label">Best-selling drink</div><div class="value" id="k-best">–</div><div class="sub" id="k-best-sub"></div></div>
+  </section>
+
+  <section class="card">
+    <div class="head">
+      <h2>Sales per day</h2>
+      <div class="legend">
+        <span><i style="background:var(--harbor)"></i>Harbor</span>
+        <span><i style="background:var(--station)"></i>Station</span>
+        <span><i style="background:var(--park)"></i>Park</span>
+      </div>
+    </div>
+    <div id="chart">
+      <svg id="line"><g id="grid"></g><g id="lines"></g><g id="hover"></g><rect id="hit" fill="transparent"/></svg>
+      <div class="tip" id="tip"></div>
+    </div>
+  </section>
+
+  <section class="grid2">
+    <div class="card"><h2>Best-selling drinks <span style="color:var(--muted);font-weight:400;font-size:13px">· cups sold</span></h2><div id="bars"></div></div>
+    <div class="card">
+      <h2>Busiest hours of the week <span style="color:var(--muted);font-weight:400;font-size:13px">· avg orders per hour, all shops</span></h2>
+      <div id="heat"></div>
+      <div class="scale">Quiet <span class="g"></span> Busy</div>
+    </div>
+  </section>
+  <footer>Sample data generated in your browser — not real sales.</footer>
+</div>
+<div class="tip" id="htip" style="position:fixed"></div>
+
+<script>
+(() => {
+  "use strict";
+  // ---------- data generation (seeded so numbers are stable) ----------
+  let seed = 20261223;
+  const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const gauss = () => { let u = 0; for (let i = 0; i < 6; i++) u += rnd(); return (u - 3) / 0.7071; };
+
+  const SHOPS = [
+    { name: "Harbor",  color: "#4cc9f0", base: 150, we: 1.25, peak: [[8.5,1.6,.9],[13,2.2,1.0],[16,2,.45]] },
+    { name: "Station", color: "#f7a644", base: 175, we: 0.7,  peak: [[7.8,1.1,1.7],[12.7,1.4,.7],[17.5,1.2,.8]] },
+    { name: "Park",    color: "#7ee081", base: 120, we: 1.6,  peak: [[9.5,1.8,.6],[12.5,2.2,.9],[15.5,2.3,.8]] },
+  ];
+  const DRINKS = [
+    ["Latte",4.8,22],["Cappuccino",4.2,15],["Flat White",4.5,12],["Cold Brew",4.9,10],["Americano",3.5,10],
+    ["Mocha",5.2,7],["Chai Latte",4.6,6],["Espresso",3.0,6],["Matcha Latte",5.4,5],["Hot Chocolate",4.0,5],
+  ];
+  const DTOT = DRINKS.reduce((a, d) => a + d[2], 0);
+  const pickDrink = () => { let r = rnd() * DTOT; for (let i = 0; i < DRINKS.length; i++) { r -= DRINKS[i][2]; if (r <= 0) return i; } return 0; };
+  const H0 = 7, H1 = 19, NH = H1 - H0 + 1, DAYS = 90;
+  const DOW = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+
+  const today = new Date(); today.setHours(0,0,0,0);
+  const days = [];
+  for (let i = 0; i < DAYS; i++) {
+    const d = new Date(today); d.setDate(today.getDate() - (DAYS - 1 - i));
+    days.push({ date: d, dow: (d.getDay() + 6) % 7,
+      sales: [0,0,0], orders: [0,0,0], drinks: new Array(DRINKS.length).fill(0), hours: new Array(NH).fill(0) });
+  }
+  days.forEach((day, di) => {
+    const weekend = day.dow >= 5;
+    const weather = Math.max(.6, 1 + gauss() * .1 - (rnd() < .12 ? .22 : 0));
+    const trend = 0.92 + 0.14 * di / DAYS;
+    const fri = day.dow === 4 ? 1.06 : 1;
+    SHOPS.forEach((s, si) => {
+      const dayF = (weekend ? s.we : (day.dow === 0 ? .95 : 1)) * weather * trend * fri * (1 + gauss() * .05);
+      const prof = []; let psum = 0;
+      for (let h = 0; h < NH; h++) {
+        const hh = H0 + h + .5; let v = .08;
+        for (const [m, sd, w] of s.peak) v += w * Math.exp(-((hh - m) ** 2) / (2 * sd * sd));
+        if (weekend) v *= (hh < 9 ? .55 : 1.05);
+        prof.push(v); psum += v;
+      }
+      for (let h = 0; h < NH; h++) {
+        const n = Math.max(0, Math.round(s.base * dayF * prof[h] / psum * (1 + gauss() * .12)));
+        day.orders[si] += n; day.hours[h] += n;
+        for (let o = 0; o < n; o++) {
+          let total = 0; const items = rnd() < .7 ? 1 : 2;
+          for (let k = 0; k < items; k++) { const di2 = pickDrink(); day.drinks[di2]++; total += DRINKS[di2][1]; }
+          if (rnd() < (h < 5 ? .4 : .25)) total += 2.8 + rnd() * 2.2;
+          day.sales[si] += total;
+        }
+      }
+    });
+  });
+
+  // ---------- aggregate for a range ----------
+  function aggregate(n) {
+    const sl = days.slice(-n);
+    const series = SHOPS.map((_, si) => sl.map(d => d.sales[si]));
+    let sales = 0, orders = 0;
+    const units = new Array(DRINKS.length).fill(0);
+    const heatSum = new Array(7 * NH).fill(0), heatCnt = new Array(7).fill(0);
+    sl.forEach(d => {
+      for (let s = 0; s < 3; s++) { sales += d.sales[s]; orders += d.orders[s]; }
+      d.drinks.forEach((u, i) => units[i] += u);
+      heatCnt[d.dow]++;
+      for (let h = 0; h < NH; h++) heatSum[d.dow * NH + h] += d.hours[h];
+    });
+    const heat = heatSum.map((v, i) => { const c = heatCnt[Math.floor(i / NH)]; return c ? v / c : 0; });
+    const order = units.map((u, i) => i).sort((a, b) => units[b] - units[a]);
+    const bars = DRINKS.map((_, i) => [units[i], order.indexOf(i)]);
+    const rawMax = Math.max(...series.flat());
+    return { n, sl, units, order, rawMax,
+      view: { series, ymax: niceMax(rawMax), sales, orders, avg: sales / orders, bars, heat, hmax: Math.max(...heat, 1), umax: Math.max(...units, 1) } };
+  }
+  function niceMax(v) { const p = 10 ** Math.floor(Math.log10(v)); for (const m of [1,1.5,2,2.5,3,4,5,6,8,10]) if (m * p >= v * 1.05) return m * p; return v; }
+
+  // ---------- tween ----------
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const mix = (a, b, t) => typeof b === "number" ? lerp(a, b, t) : b.map((x, i) => mix(a[i], x, t));
+  const mixView = (a, b, t) => { const o = {}; for (const k in b) o[k] = mix(a[k], b[k], t); return o; };
+  function resample(arr, n) {
+    if (arr.length === n) return arr.slice();
+    return Array.from({ length: n }, (_, i) => {
+      const p = n === 1 ? 0 : i / (n - 1) * (arr.length - 1), j = Math.floor(p), f = p - j;
+      return lerp(arr[j], arr[Math.min(j + 1, arr.length - 1)], f);
+    });
+  }
+  const ease = t => t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
+
+  // ---------- DOM ----------
+  const $ = id => document.getElementById(id);
+  const fmt$ = v => "$" + Math.round(v).toLocaleString("en-US");
+  const fmtN = v => Math.round(v).toLocaleString("en-US");
+  const fmtD = d => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const fmtDL = d => d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  const svg = $("line"), gGrid = $("grid"), gLines = $("lines"), gHover = $("hover"), hit = $("hit"), tip = $("tip");
+  const PAD = { l: 52, r: 14, t: 12, b: 28 };
+
+  // bars
+  const barsEl = $("bars"), rowEls = DRINKS.map(d => {
+    const r = document.createElement("div"); r.className = "row";
+    r.innerHTML = `<div class="n">${d[0]}</div><div class="track"><div class="bar"></div><div class="v"></div></div>`;
+    barsEl.appendChild(r); return { r, bar: r.querySelector(".bar"), v: r.querySelector(".v") };
+  });
+  // heat
+  const heatEl = $("heat"), cells = [];
+  heatEl.appendChild(document.createElement("div"));
+  for (let h = 0; h < NH; h++) {
+    const l = document.createElement("div"); l.className = "lab";
+    const hr = H0 + h; l.textContent = (hr % 12 || 12) + (hr < 12 ? "a" : "p"); heatEl.appendChild(l);
+  }
+  for (let d = 0; d < 7; d++) {
+    const l = document.createElement("div"); l.className = "lab r"; l.textContent = DOW[d]; heatEl.appendChild(l);
+    for (let h = 0; h < NH; h++) {
+      const c = document.createElement("div"); c.className = "c"; c.dataset.i = d * NH + h; heatEl.appendChild(c); cells.push(c);
+    }
+  }
+  const stops = [[0,[27,34,48]],[.35,[91,58,28]],[.7,[201,116,26]],[1,[255,210,122]]];
+  function heatColor(t) {
+    t = Math.max(0, Math.min(1, t));
+    for (let i = 1; i < stops.length; i++) if (t <= stops[i][0]) {
+      const [t0, c0] = stops[i-1], [t1, c1] = stops[i], f = (t - t0) / (t1 - t0);
+      return `rgb(${c0.map((x, k) => Math.round(lerp(x, c1[k], f))).join(",")})`;
+    }
+  }
+
+  // ---------- state & rendering ----------
+  let target = aggregate(90), cur = null, raf = 0;
+
+  function smoothPath(pts) {
+    if (pts.length < 2) return "";
+    let d = `M${pts[0][0]},${pts[0][1]}`;
+    for (let i = 1; i < pts.length; i++) {
+      const p0 = pts[Math.max(0, i - 2)], p1 = pts[i - 1], p2 = pts[i], p3 = pts[Math.min(pts.length - 1, i + 1)];
+      const k = 0.16;
+      d += `C${p1[0] + (p2[0] - p0[0]) * k},${p1[1] + (p2[1] - p0[1]) * k} ${p2[0] - (p3[0] - p1[0]) * k},${p2[1] - (p3[1] - p1[1]) * k} ${p2[0]},${p2[1]}`;
+    }
+    return d;
+  }
+  const geom = () => { const W = svg.clientWidth, H = svg.clientHeight; return { W, H, iw: W - PAD.l - PAD.r, ih: H - PAD.t - PAD.b }; };
+  const xAt = (i, n, g) => PAD.l + (n === 1 ? g.iw / 2 : i / (n - 1) * g.iw);
+
+  function render() {
+    const v = cur, g = geom(), n = target.n;
+    const y = val => PAD.t + g.ih * (1 - val / v.ymax);
+    // grid ticks (positions from the target scale, mapped through the animated axis)
+    const step = target.view.ymax / 4; let gs = "";
+    for (let i = 0; i <= 4; i++) {
+      const val = step * i, yy = y(val);
+      gs += `<line x1="${PAD.l}" x2="${PAD.l + g.iw}" y1="${yy}" y2="${yy}" stroke="#262c38" stroke-dasharray="${i ? "3 4" : ""}"/>` +
+            `<text x="${PAD.l - 8}" y="${yy + 4}" text-anchor="end">$${val >= 1000 ? (val / 1000).toFixed(val % 1000 ? 1 : 0) + "k" : Math.round(val)}</text>`;
+    }
+    const nl = n <= 7 ? n : 6;
+    for (let k = 0; k < nl; k++) {
+      const i = nl === n ? k : Math.round(k * (n - 1) / (nl - 1));
+      gs += `<text x="${xAt(i, n, g)}" y="${g.H - 6}" text-anchor="middle">${fmtD(target.sl[i].date)}</text>`;
+    }
+    gGrid.innerHTML = gs;
+    let ls = "";
+    v.series.forEach((s, si) => {
+      const pts = s.map((val, i) => [xAt(i, n, g), y(val)]);
+      const path = smoothPath(pts);
+      ls += `<path d="${path}" fill="none" stroke="${SHOPS[si].color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 5px ${SHOPS[si].color}66)"/>`;
+    });
+    gLines.innerHTML = ls;
+    hit.setAttribute("x", PAD.l); hit.setAttribute("y", PAD.t); hit.setAttribute("width", g.iw); hit.setAttribute("height", g.ih);
+    if (hoverI >= 0) drawHover();
+
+    $("k-sales").textContent = fmt$(v.sales);
+    $("k-orders").textContent = fmtN(v.orders);
+    $("k-avg").textContent = "$" + v.avg.toFixed(2);
+
+    DRINKS.forEach((d, i) => {
+      const [u, pos] = v.bars[i], e = rowEls[i];
+      e.r.style.transform = `translateY(${pos * 36}px)`;
+      e.bar.style.width = (u / v.umax * 100 * 0.82) + "%";
+      e.v.style.left = (u / v.umax * 100 * 0.82) + "%";
+      e.v.textContent = fmtN(u);
+    });
+    for (let i = 0; i < cells.length; i++) cells[i].style.background = heatColor(v.heat[i] / v.hmax);
+  }
+
+  // hover
+  let hoverI = -1;
+  function drawHover() {
+    const g = geom(), n = target.n, v = cur, i = hoverI;
+    const x = xAt(i, n, g); let s = `<line x1="${x}" x2="${x}" y1="${PAD.t}" y2="${PAD.t + g.ih}" stroke="#ffffff55" stroke-dasharray="3 3"/>`;
+    SHOPS.forEach((sh, si) => { const yy = PAD.t + g.ih * (1 - v.series[si][i] / v.ymax); s += `<circle cx="${x}" cy="${yy}" r="5" fill="${sh.color}" stroke="#0d0f14" stroke-width="2"/>`; });
+    gHover.innerHTML = s;
+  }
+  function showTip(i) {
+    const d = target.sl[i], vals = target.view.series.map(s => s[i]), tot = vals.reduce((a, b) => a + b, 0);
+    const ord = target.sl[i].orders.reduce((a, b) => a + b, 0);
+    tip.innerHTML = `<b>${fmtDL(d.date)}</b>` + SHOPS.map((s, k) => `<div><span><i style="background:${s.color}"></i>${s.name}</span><span>${fmt$(vals[k])}</span></div>`).join("") +
+      `<div class="tot"><span>Total</span><span>${fmt$(tot)}</span></div><div style="color:var(--muted)"><span>Orders</span><span>${fmtN(ord)}</span></div>`;
+    const g = geom(), x = xAt(i, target.n, g);
+    const w = tip.offsetWidth, left = x + 16 + w > g.W ? x - 16 - w : x + 16;
+    tip.style.left = Math.max(0, left) + "px"; tip.style.top = "10px"; tip.style.opacity = 1;
+  }
+  hit.addEventListener("mousemove", e => {
+    const g = geom(), r = svg.getBoundingClientRect(), px = e.clientX - r.left - PAD.l;
+    const i = Math.max(0, Math.min(target.n - 1, Math.round(px / g.iw * (target.n - 1))));
+    hoverI = i; drawHover(); showTip(i);
+  });
+  hit.addEventListener("mouseleave", () => { hoverI = -1; gHover.innerHTML = ""; tip.style.opacity = 0; });
+
+  // heat tooltip
+  const htip = $("htip");
+  heatEl.addEventListener("mousemove", e => {
+    const c = e.target.closest(".c"); if (!c) { htip.style.opacity = 0; return; }
+    const i = +c.dataset.i, d = Math.floor(i / NH), h = H0 + i % NH, val = target.view.heat[i];
+    htip.innerHTML = `<b>${DOW[d]} ${h % 12 || 12}${h < 12 ? "am" : "pm"}</b><div><span>Avg orders</span><span>${val.toFixed(1)}</span></div>`;
+    htip.style.left = Math.min(innerWidth - 190, e.clientX + 14) + "px"; htip.style.top = (e.clientY + 14) + "px"; htip.style.opacity = 1;
+  });
+  heatEl.addEventListener("mouseleave", () => htip.style.opacity = 0);
+
+  function setText() {
+    const t = target, best = t.order[0];
+    $("k-best").textContent = DRINKS[best][0];
+    $("k-best-sub").textContent = fmtN(t.units[best]) + " cups sold";
+    $("k-perday").textContent = fmtN(t.view.orders / t.n) + " per day";
+    $("period").textContent = `Harbor · Station · Park — ${fmtD(t.sl[0].date)} to ${fmtD(t.sl[t.n - 1].date)}`;
+  }
+
+  function go(n, instant) {
+    cancelAnimationFrame(raf);
+    target = aggregate(n); setText();
+    const tv = target.view;
+    const from = cur ? { ...cur, series: cur.series.map(s => resample(s, n)) } : null;
+    if (!from) { cur = tv; render(); return; }
+    if (instant) { cur = tv; render(); return; }
+    const t0 = performance.now(), dur = 750;
+    const step = now => {
+      const t = Math.min(1, (now - t0) / dur);
+      cur = mixView(from, tv, ease(t)); render();
+      if (t < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+  }
+
+  $("seg").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    document.querySelectorAll("#seg button").forEach(x => x.classList.toggle("on", x === b));
+    hoverI = -1; gHover.innerHTML = ""; tip.style.opacity = 0;
+    go(+b.dataset.d);
+  });
+  addEventListener("resize", () => cur && render());
+
+  // initial: animate in from zero
+  target = aggregate(90); setText();
+  const zero = o => typeof o === "number" ? 0 : o.map(zero);
+  const z = {}; for (const k in target.view) z[k] = zero(target.view[k]);
+  z.ymax = target.view.ymax; z.hmax = target.view.hmax; z.umax = target.view.umax;
+  cur = z;
+  go(90);
+})();
+</script>
+</body>
+</html>

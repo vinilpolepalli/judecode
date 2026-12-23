@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fff8e9">
+<title>Hearth &amp; Crumb · Neighborhood Bakery</title>
+<style>
+:root{--paper:#fff8e9;--blue:#223e6d;--red:#9f3726;--peach:#f6c7aa;--line:#dac9af}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--blue);font:1rem/1.55 system-ui,sans-serif}
+a{color:inherit}
+.wrap{width:min(1120px,90%);margin-inline:auto}
+header{position:sticky;top:0;z-index:2;background:var(--paper);border-bottom:1px solid var(--line)}
+nav{min-height:73px;display:flex;align-items:center;justify-content:space-between;gap:14px}
+nav ul{display:flex;gap:clamp(12px,3vw,34px);padding:0;margin:0;list-style:none;align-items:center}
+nav a{text-decoration:none;font-size:.9rem;font-weight:650;white-space:nowrap}
+nav a:hover{text-decoration:underline}
+.brand{font:bold 1.35rem Georgia,serif}
+section{scroll-margin-top:110px}
+.hero{background:var(--peach);overflow:hidden;border-bottom:1px solid var(--line)}
+.hero-inner{min-height:520px;display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:24px;padding-block:56px}
+.kicker{font-size:.73rem;font-weight:800;letter-spacing:.18em;text-transform:uppercase;margin:0 0 13px}
+h1,h2,h3{font-family:Georgia,serif;line-height:1.03;margin:0}
+h1{font-size:clamp(3.5rem,7.6vw,7.15rem);letter-spacing:-.075em}
+h1 em{color:var(--red);font-weight:normal}
+h2{font-size:clamp(2.6rem,5vw,4.6rem);letter-spacing:-.06em}
+.hero p:not(.kicker){max-width:31ch;margin:22px 0 27px}
+.button{display:inline-block;background:var(--blue);color:white;border:1px solid transparent;border-radius:4px;padding:12px 19px;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}
+.button:hover{background:#142b51}
+:focus-visible{outline:3px solid var(--red);outline-offset:4px}
+.hero svg{display:block;width:100%;height:auto}
+.menu{padding-block:70px 85px}
+.menu-head{text-align:center;margin-bottom:33px}
+.menu-head .kicker{color:var(--red)}
+.menu-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:55px}
+.item{display:grid;grid-template-columns:1fr auto;gap:5px 10px;padding:18px 0;border-top:1px solid var(--line)}
+.item h3{font-size:1.3rem}
+.item strong{color:var(--red)}
+.item p{grid-column:1/-1;margin:0;color:#505468;font-size:.92rem}
+.about{background:#f3e7d2;padding-block:70px}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:clamp(30px,8vw,108px)}
+.about p{max-width:48ch}
+.hours{border-left:1px solid #c8b79d;padding-left:34px}
+.hours h2{font-size:clamp(2.1rem,4vw,3.2rem)}
+dl{margin:17px 0}
+dl div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #c8b79d;padding:8px 0}
+dd{margin:0;text-align:right}
+.status{display:inline-flex;align-items:center;gap:8px;font-weight:750}
+.status::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--red)}
+.status[data-open="true"]::before{background:#287141}
+.cakes{padding-block:76px}
+form{display:grid;gap:13px}
+label{display:grid;gap:5px;font-weight:650}
+input,textarea{width:100%;min-width:0;border:1px solid #aa9b86;border-radius:4px;padding:10px;background:#fffdf7;color:var(--blue);font:inherit}
+textarea{resize:vertical}
+form button{justify-self:start}
+#confirmation{margin:0;font-weight:650}
+#confirmation:empty{display:none}
+footer{background:var(--blue);color:var(--paper);padding-block:22px}
+.footer-inner{display:flex;justify-content:space-between;align-items:center;gap:15px;flex-wrap:wrap}
+@media(max-width:670px){
+ nav{flex-direction:column;justify-content:center;padding:11px 0;gap:6px}
+ .hero-inner,.split,.menu-grid{grid-template-columns:1fr}
+ .hero-inner{padding-block:40px 24px;gap:18px}
+ .hero svg{width:min(100%,390px);margin-inline:auto}
+ .menu,.about,.cakes{padding-block:49px}
+ .hours{border-left:0;border-top:1px solid #c8b79d;padding:25px 0 0}
+}
+@media(prefers-reduced-motion:no-preference){
+ .reveal{transition:opacity .65s ease,transform .65s ease}
+ .reveal.pending{opacity:0;transform:translateY(16px)}
+ .steam{animation:drift 4s ease-in-out infinite;transform-origin:center}
+ @keyframes drift{50%{transform:translateY(-6px);opacity:.55}}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header>
+<nav class="wrap" aria-label="Main navigation">
+<a class="brand" href="#home">Hearth &amp; Crumb</a>
+<ul><li><a href="#menu">Menu</a></li><li><a href="#story">Our story</a></li><li><a href="#hours">Hours</a></li><li><a href="#cakes">Order a cake</a></li></ul>
+</nav>
+</header>
+<main>
+<section class="hero" id="home">
+<div class="wrap hero-inner">
+<div>
+<p class="kicker">Your neighborhood bakery</p>
+<h1>Hearth <em>&amp;</em><br> Crumb</h1>
+<p>Crackly loaves, buttery pastries, and a little something sweet. Baked fresh around the corner.</p>
+<a class="button" href="#menu">Explore the menu <span aria-hidden="true">↓</span></a>
+</div>
+<svg viewBox="0 0 510 390" role="img" aria-labelledby="bread-title">
+<title id="bread-title">A hand-drawn golden loaf with steam curling above it</title>
+<ellipse cx="257" cy="223" rx="171" ry="156" fill="#ffdfbd"/>
+<g fill="none" stroke="#9f3726" stroke-width="3" stroke-linecap="round" class="steam">
+<path d="M208 142c-40-27 31-35 1-62-11-10-11-21-2-30"/>
+<path d="M252 125c-38-29 35-43 6-72-11-11-13-22-3-35"/>
+<path d="M296 141c-24-21 27-28 13-52-6-10-10-16-5-28"/>
+</g>
+<ellipse cx="254" cy="322" rx="204" ry="31" fill="#e5a480" stroke="#223e6d" stroke-width="3"/>
+<ellipse cx="254" cy="317" rx="182" ry="20" fill="none" stroke="#223e6d" stroke-width="2"/>
+<path d="M73 291c-7-24 15-58 48-82 39-28 93-50 150-53 64-3 125 28 145 62 15 25 13 52-11 73-21 19-62 31-133 34-82 4-183 1-199-34Z" fill="#ce723e" stroke="#223e6d" stroke-width="4" stroke-linejoin="round"/>
+<path d="M77 267c13-34 58-65 109-84 58-22 120-31 175-3 26 13 48 31 58 54-20 38-87 55-155 62-75 8-158 1-187-29Z" fill="#e99a53"/>
+<g fill="#ffe0a0" stroke="#9b492c" stroke-width="2.5" stroke-linejoin="round">
+<path d="M140 233c14-22 36-37 58-42-8 9-10 20-20 27-10 8-27 9-38 15Z"/>
+<path d="M196 245c12-29 42-51 69-57-11 9-13 23-26 34-12 11-29 13-43 23Z"/>
+<path d="M263 255c11-28 38-50 68-56-11 9-16 25-27 34-13 10-27 14-41 22Z"/>
+<path d="M332 257c9-20 24-34 46-41-8 10-8 18-17 26-9 7-20 9-29 15Z"/>
+</g>
+<g fill="none" stroke="#9b492c" stroke-width="2.5" stroke-linecap="round">
+<path d="M108 258l8-4m12 18l10 2m15-23l5-3m12 26l8 1m23-12l7-3m21 18l10-1m10-20l5-3m31 21l8-2m24-13l7-3m24 7l9-2m24-15l7-4"/>
+<path d="M91 292c41 23 140 23 225 10"/>
+</g>
+<g stroke="#9f3726" stroke-width="2.5" stroke-linecap="round"><path d="M102 158v24m-12-12h24m291-42v30m-15-15h30m26 36v14m-7-7h14" /></g>
+</svg>
+</div>
+</section>
+<section class="wrap menu" id="menu">
+<div class="menu-head reveal"><p class="kicker">From the oven</p><h2>The bakery menu</h2></div>
+<div class="menu-grid reveal">
+<article class="item"><h3>Country Sourdough</h3><strong>$8.00</strong><p>Slow-fermented with a deep, golden crust.</p></article>
+<article class="item"><h3>Butter Croissant</h3><strong>$3.75</strong><p>Flaky layers and a soft, buttery center.</p></article>
+<article class="item"><h3>Rosemary Focaccia</h3><strong>$5.00</strong><p>Olive oil, fresh rosemary, and flaky sea salt.</p></article>
+<article class="item"><h3>Cinnamon Morning Bun</h3><strong>$4.25</strong><p>Rolled in cinnamon sugar with a little orange zest.</p></article>
+<article class="item"><h3>Chocolate Chip Cookie</h3><strong>$3.25</strong><p>Dark chocolate, brown butter, and sea salt.</p></article>
+<article class="item"><h3>Lemon Poppy Seed Loaf</h3><strong>$4.50</strong><p>A sunny slice finished with tart lemon glaze.</p></article>
+</div>
+</section>
+<div class="about">
+<div class="wrap split">
+<section class="reveal" id="story">
+<p class="kicker">Our story</p><h2>It started with a loaf.</h2>
+<p>We used to bake sourdough in our home kitchen and leave extra loaves on the porch for neighbors. Soon they were bringing back empty bread bags and asking what was in the oven next.</p>
+<p>Hearth &amp; Crumb grew out of those porch visits. We still bake in small batches and love seeing a familiar face come through the door.</p>
+</section>
+<section class="hours reveal" id="hours">
+<h2>Opening hours</h2>
+<dl><div><dt>Monday</dt><dd>Closed</dd></div><div><dt>Tuesday–Friday</dt><dd>7 am–4 pm</dd></div><div><dt>Saturday–Sunday</dt><dd>8 am–2 pm</dd></div></dl>
+<p class="status" id="status">Checking opening hours…</p>
+</section>
+</div>
+</div>
+<section class="wrap split cakes reveal" id="cakes">
+<div><p class="kicker">Made to order</p><h2>Order a cake</h2><p>Tell us the date, your favorite flavors, and what you’re celebrating.</p><p>This offline form saves your request on this device.</p></div>
+<form id="cake-form">
+<label>Your name<input name="name" autocomplete="name" required maxlength="120"></label>
+<label>Pickup date<input type="date" name="date" required></label>
+<label>Message<textarea name="message" rows="4" required maxlength="2000"></textarea></label>
+<button class="button" type="submit">Submit cake request</button>
+<p id="confirmation" role="status"></p>
+</form>
+</section>
+</main>
+<footer><div class="wrap footer-inner"><span class="brand">Hearth &amp; Crumb</span><a href="#home">Back to top ↑</a></div></footer>
+<script>
+const status = document.querySelector('#status');
+function updateHours() {
+  const now = new Date();
+  const day = now.getDay();
+  const weekend = day === 0 || day === 6;
+  const hour = now.getHours();
+  const open = day !== 1 && hour >= (weekend ? 8 : 7) && hour < (weekend ? 14 : 16);
+  status.dataset.open = open;
+  status.textContent = open ? 'Open now' : 'Closed now';
+}
+updateHours();
+setInterval(updateHours, 15000);
+
+const form = document.querySelector('#cake-form');
+const confirmation = document.querySelector('#confirmation');
+function updateEarliestDate() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  form.elements.date.min = year + '-' + month + '-' + day;
+}
+updateEarliestDate();
+form.addEventListener('focusin', updateEarliestDate);
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  updateEarliestDate();
+  if (!form.reportValidity()) return;
+  const request = Object.fromEntries(new FormData(form));
+  try {
+    const requests = JSON.parse(localStorage.getItem('hearth-crumb-cake-requests') || '[]');
+    requests.push(request);
+    localStorage.setItem('hearth-crumb-cake-requests', JSON.stringify(requests));
+  } catch {
+    confirmation.textContent = 'Your browser could not save the request. Your details are still in the form.';
+    return;
+  }
+  confirmation.textContent = 'Thank you, ' + request.name.trim() + '! Your cake request was saved on this device.';
+  form.reset();
+});
+
+if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const observer = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) {
+        entry.target.classList.remove('pending');
+        observer.unobserve(entry.target);
+      }
+    }
+  }, { threshold: 0.12 });
+  document.querySelectorAll('.reveal').forEach(element => {
+    if (element.getBoundingClientRect().top >= window.innerHeight) {
+      element.classList.add('pending');
+      observer.observe(element);
+    }
+  });
+}
+</script>
+</body>
+</html>

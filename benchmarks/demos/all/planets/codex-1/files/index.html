@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solar System Explorer</title>
+<style>
+:root{color-scheme:dark;--muted:#a2a7bb;--line:#26293a;--accent:#f7c382}
+*{box-sizing:border-box}
+body{margin:0;background:#060810;color:#f4f2f7;font:14px system-ui,sans-serif;overflow:hidden}
+canvas{width:100%;height:100%;position:fixed;inset:0;cursor:grab;touch-action:none}
+canvas:active{cursor:grabbing}
+header{position:absolute;top:5.8%;left:4.4%;pointer-events:none}
+.eyebrow{color:var(--accent);text-transform:uppercase;letter-spacing:.26em;font-size:10px;font-weight:700;display:flex;align-items:center;gap:10px}
+.eyebrow::before{content:"";width:18px;height:1px;background:var(--accent)}
+h1{font:clamp(44px,6vw,86px)/.95 Georgia,serif;letter-spacing:-.075em;margin:12px 0 11px;font-weight:400}
+header p{color:var(--muted);margin:0;font-size:13px}
+.controls{position:absolute;top:6%;right:4.4%;display:flex;gap:8px}
+button{font:inherit;color:inherit;cursor:pointer}
+.controls button{background:#101321e8;border:1px solid var(--line);border-radius:8px;padding:9px 11px;display:flex;align-items:center;gap:8px}
+button:hover,button:focus-visible{border-color:#b38e66;outline:none}
+kbd{font:10px ui-monospace,monospace;color:#b9bed1;background:#222638;border-radius:4px;padding:3px 5px}
+footer{position:absolute;left:4.4%;right:4.4%;bottom:4%;pointer-events:none}
+.legend{display:flex;flex-wrap:wrap;gap:10px 21px;padding:13px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.legend span{display:flex;gap:7px;align-items:center;color:#e1e2ec;font-size:11px}
+.legend i{width:8px;height:8px;border-radius:50%;background:var(--planet);box-shadow:0 0 8px color-mix(in srgb,var(--planet) 55%,transparent)}
+.meta{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font:10px ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;margin-top:13px}
+@media(max-width:600px){header{top:4%}.controls{top:calc(4% + 108px);left:4.4%;right:auto}.legend{gap:8px 13px}.meta{font-size:8px}}
+</style>
+</head>
+<body>
+<canvas id="space" aria-label="Interactive three-dimensional solar system"></canvas>
+<header>
+<div class="eyebrow">Interactive orbit viewer</div>
+<h1>Solar System</h1>
+<p>Eight planets in motion around the Sun.</p>
+</header>
+<div class="controls" aria-label="View controls">
+<button id="labels" aria-pressed="true"><span>Labels</span><kbd>L</kbd></button>
+<button id="pause" aria-pressed="false"><span>Pause</span><kbd>Space</kbd></button>
+</div>
+<footer>
+<div class="legend" id="legend" aria-label="Planets in orbital order"></div>
+<div class="meta"><span>Drag to orbit · Scroll to zoom</span><span>Sizes and distances stylized</span></div>
+</footer>
+<script>
+'use strict';
+const canvas = document.querySelector('#space');
+const ctx = canvas.getContext('2d');
+const labelsButton = document.querySelector('#labels');
+const pauseButton = document.querySelector('#pause');
+const planets = [
+  ['Mercury', '#b3aaa2', 87, 4.6, 0.95, 2.5],
+  ['Venus', '#e6b377', 125, 7.3, 0.69, 4.75],
+  ['Earth', '#68adf3', 169, 8.6, 0.52, 0.49],
+  ['Mars', '#db7856', 216, 6.3, 0.41, 3.6],
+  ['Jupiter', '#e3b596', 281, 21, 0.25, 5.43],
+  ['Saturn', '#efd094', 355, 16, 0.18, 2.35],
+  ['Uranus', '#8ddbdc', 431, 11.5, 0.13, 4.24],
+  ['Neptune', '#6c91fa', 510, 11, 0.095, 0.55]
+].map(([name,color,orbit,radius,speed,angle], index) => ({name,color,orbit,radius,speed,angle,index}));
+document.querySelector('#legend').innerHTML = planets.map(p =>
+  '<span><i style="--planet:'+p.color+'"></i>'+p.name+'</span>').join('');
+
+let seed = 1729;
+function random() {
+  seed = (Math.imul(seed,1664525) + 1013904223) >>> 0;
+  return seed / 4294967296;
+}
+const stars = Array.from({length:1450}, () => ({
+  x:random(), y:random(), size:0.35+random()**4*1.4, alpha:0.15+random()**2*0.72,
+  tint:random()
+}));
+const background = document.createElement('canvas');
+let width, height, ratio, centerX, centerY, scale;
+let yaw = 0.13, pitch = 0.53, zoom = 1, labels = true, paused = false;
+
+function resize() {
+  width = innerWidth;
+  height = innerHeight;
+  ratio = Math.min(devicePixelRatio || 1, 2);
+  canvas.width = background.width = Math.round(width*ratio);
+  canvas.height = background.height = Math.round(height*ratio);
+  centerX = width/2;
+  centerY = height*(width < 600 ? 0.56 : 0.53);
+  scale = Math.min(width/1160,height/750);
+  const sky = background.getContext('2d');
+  sky.scale(ratio,ratio);
+  sky.fillStyle = '#060810';
+  sky.fillRect(0,0,width,height);
+  function haze(x,y,r,color) {
+    const glow = sky.createRadialGradient(x,y,0,x,y,r);
+    glow.addColorStop(0,color);
+    glow.addColorStop(1,'transparent');
+    sky.fillStyle = glow;
+    sky.fillRect(0,0,width,height);
+  }
+  haze(width*.57,height*.44,width*.53,'#171a36');
+  haze(width*.23,height*.69,width*.40,'#191329');
+  haze(width*.78,height*.38,width*.28,'#171e35');
+  for (const star of stars) {
+    sky.globalAlpha = star.alpha;
+    sky.fillStyle = star.tint < .23 ? '#a9baff' : star.tint > .9 ? '#ffd9b4' : '#eef0ff';
+    sky.beginPath();
+    sky.arc(star.x*width,star.y*height,star.size,0,Math.PI*2);
+    sky.fill();
+  }
+}
+addEventListener('resize',resize);
+resize();
+
+function project(x,y,z) {
+  const side = x*Math.cos(yaw)-z*Math.sin(yaw);
+  const forward = x*Math.sin(yaw)+z*Math.cos(yaw);
+  const vertical = y*Math.cos(pitch)-forward*Math.sin(pitch);
+  const depth = y*Math.sin(pitch)+forward*Math.cos(pitch);
+  const perspective = 1/(1-depth/1550);
+  const factor = scale*zoom*perspective;
+  return {x:centerX+side*factor,y:centerY-vertical*factor,depth,factor};
+}
+
+function orbit(radius) {
+  ctx.beginPath();
+  for(let i=0;i<=128;i++) {
+    const a=i*Math.PI/64;
+    const p=project(Math.cos(a)*radius,0,Math.sin(a)*radius);
+    if(i===0) ctx.moveTo(p.x,p.y);
+    else ctx.lineTo(p.x,p.y);
+  }
+  ctx.strokeStyle='rgba(169,179,225,.24)';
+  ctx.lineWidth=.75;
+  ctx.stroke();
+}
+
+function texture(planet) {
+  const map = document.createElement('canvas');
+  map.width = map.height = 128;
+  const draw = map.getContext('2d');
+  const pixels = draw.createImageData(128,128);
+  const rgb = planet.color.slice(1).match(/../g).map(value => parseInt(value,16));
+  for(let y=0;y<128;y++) for(let x=0;x<128;x++) {
+    const u=(x-63.5)/63.5, v=(y-63.5)/63.5;
+    const r2=u*u+v*v;
+    if(r2>1) continue;
+    const normal=Math.sqrt(1-r2);
+    const longitude=Math.atan2(u,normal);
+    const latitude=Math.asin(v);
+    const clouds=Math.sin(longitude*10+latitude*7)+.55*Math.cos(longitude*23-latitude*18)+.3*Math.sin(longitude*42+latitude*31);
+    let color=rgb;
+    let brightness=.93+clouds*.08+(random()-.5)*.12;
+    if(planet.index===2) {
+      if(clouds+.42*Math.cos(latitude*12)>.47) color=[101,145,97];
+      if(Math.sin(longitude*14+latitude*25+clouds*1.8)>.91 || Math.abs(v)>.9) color=[215,229,239];
+    }
+    if(planet.index>=4) brightness+=Math.sin(latitude*(planet.index===4?24:34)+clouds*.32)*(planet.index===4?.19:.085);
+    if(planet.index===4 && ((u-.38)/.22)**2+((v-.29)/.085)**2<1) color=[204,115,78];
+    if(planet.index===8) brightness=1+clouds*.15+(random()-.5)*.26;
+    const pixel=(y*128+x)*4;
+    for(let channel=0;channel<3;channel++) pixels.data[pixel+channel]=color[channel]*brightness;
+    pixels.data[pixel+3]=Math.min(255,(1-Math.sqrt(r2))*9000);
+  }
+  draw.putImageData(pixels,0,0);
+  return map;
+}
+const sun={name:'Sun',color:'#ffbb56',radius:35,index:8};
+for(const body of [...planets,sun]) body.texture=texture(body);
+
+function disc(x,y,r) {
+  ctx.beginPath();
+  ctx.arc(x,y,r,0,Math.PI*2);
+}
+
+function rings(body,front) {
+  const bands=[[1.31,1.48,'#b79b74'],[1.51,1.82,'#e7c998'],[1.86,2.08,'#9f896f'],[2.11,2.2,'#d0b48b']];
+  const tilt=.43;
+  const depthCos=Math.sin(yaw)*Math.cos(pitch);
+  const depthSin=Math.sin(tilt)*Math.sin(pitch)+Math.cos(tilt)*Math.cos(yaw)*Math.cos(pitch);
+  const start=Math.atan2(depthSin,depthCos)-Math.PI/2+(front?0:Math.PI);
+  for(const [inner,outer,color] of bands) {
+    ctx.beginPath();
+    for(const [radius,reverse] of [[outer,false],[inner,true]]) {
+      for(let i=0;i<=48;i++) {
+        const a=start+(reverse?48-i:i)*Math.PI/48;
+        const distance=radius*body.radius;
+        const p=project(body.wx+distance*Math.cos(a),distance*Math.sin(a)*Math.sin(tilt),body.wz+distance*Math.sin(a)*Math.cos(tilt));
+        if(i===0 && !reverse) ctx.moveTo(p.x,p.y);
+        else ctx.lineTo(p.x,p.y);
+      }
+    }
+    ctx.closePath();
+    ctx.fillStyle=color;
+    ctx.globalAlpha=.77;
+    ctx.fill();
+  }
+  ctx.globalAlpha=1;
+}
+
+function drawBody(body) {
+  const {x,y,factor}=body.point;
+  const r=body.radius*factor;
+  if(body.index===8) {
+    const halo=ctx.createRadialGradient(x,y,r*.4,x,y,r*3.8);
+    halo.addColorStop(0,'#ffba57');
+    halo.addColorStop(.21,'#ff922f90');
+    halo.addColorStop(.47,'#ee692f29');
+    halo.addColorStop(1,'#ff782000');
+    disc(x,y,r*3.8);
+    ctx.fillStyle=halo;
+    ctx.fill();
+  }
+  if(body.index===5) rings(body,false);
+  ctx.drawImage(body.texture,x-r,y-r,r*2,r*2);
+  if(body.index!==8) {
+    const direction=Math.atan2(centerY-y,centerX-x);
+    const dx=Math.cos(direction)*r, dy=Math.sin(direction)*r;
+    const shade=ctx.createLinearGradient(x+dx,y+dy,x-dx,y-dy);
+    shade.addColorStop(0,'#fff5cf40');
+    shade.addColorStop(.37,'#08091400');
+    shade.addColorStop(.76,'#08091481');
+    shade.addColorStop(1,'#050610ed');
+    disc(x,y,r);
+    ctx.fillStyle=shade;
+    ctx.fill();
+  }
+  if(body.index===5) rings(body,true);
+}
+
+function frame(now) {
+  const elapsed=Math.min((now-(frame.last ?? now))/1000,.05);
+  frame.last=now;
+  ctx.setTransform(ratio,0,0,ratio,0,0);
+  ctx.drawImage(background,0,0,width,height);
+  for(const planet of planets) {
+    orbit(planet.orbit);
+    if(!paused) planet.angle=(planet.angle+elapsed*planet.speed*.36)%(2*Math.PI);
+    planet.wx=Math.cos(planet.angle)*planet.orbit;
+    planet.wz=Math.sin(planet.angle)*planet.orbit;
+    planet.point=project(planet.wx,0,planet.wz);
+  }
+  sun.point=project(0,0,0);
+  const bodies=[sun,...planets].sort((a,b)=>a.point.depth-b.point.depth);
+  for(const body of bodies) drawBody(body);
+  if(labels) {
+    ctx.font='500 12px system-ui, sans-serif';
+    ctx.textBaseline='middle';
+    ctx.lineWidth=3;
+    ctx.strokeStyle='#090b15';
+    ctx.lineJoin='round';
+    for(const body of bodies) {
+      const {x,y,factor}=body.point;
+      const offset=body.radius*factor*(body.index===5?2.15:1);
+      const labelX=x+offset+8;
+      ctx.fillStyle=body.index===8?'#ffd39a':'#edf0fc';
+      ctx.strokeText(body.name,labelX,y);
+      ctx.fillText(body.name,labelX,y);
+    }
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+function toggleLabels() {
+  labels=!labels;
+  labelsButton.setAttribute('aria-pressed',labels);
+}
+function togglePause() {
+  paused=!paused;
+  pauseButton.setAttribute('aria-pressed',paused);
+  pauseButton.firstElementChild.textContent=paused?'Resume':'Pause';
+}
+labelsButton.addEventListener('click',toggleLabels);
+pauseButton.addEventListener('click',togglePause);
+addEventListener('keydown',event=>{
+  if(event.ctrlKey || event.metaKey || event.altKey) return;
+  if(event.key.toLowerCase()==='l' && !event.repeat) toggleLabels();
+  if(event.code==='Space') {
+    event.preventDefault();
+    if(!event.repeat) togglePause();
+  }
+});
+let pointer;
+canvas.addEventListener('pointerdown',event=>{
+  if(pointer || event.button!==0) return;
+  pointer={id:event.pointerId,x:event.clientX,y:event.clientY};
+  canvas.setPointerCapture(pointer.id);
+});
+canvas.addEventListener('pointermove',event=>{
+  if(pointer?.id!==event.pointerId) return;
+  yaw=(yaw+(event.clientX-pointer.x)*.007)%(2*Math.PI);
+  pitch=(pitch+(event.clientY-pointer.y)*.007)%(2*Math.PI);
+  pointer.x=event.clientX;
+  pointer.y=event.clientY;
+});
+canvas.addEventListener('lostpointercapture',event=>{
+  if(pointer?.id===event.pointerId) pointer=undefined;
+});
+canvas.addEventListener('wheel',event=>{
+  event.preventDefault();
+  const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?height:1);
+  zoom=Math.max(.38,Math.min(4,zoom*Math.exp(-delta*.0014)));
+},{passive:false});
+</script>
+</body>
+</html>

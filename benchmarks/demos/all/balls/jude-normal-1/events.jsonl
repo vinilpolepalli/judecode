@@ -1,0 +1,54 @@
+{"t": 99.63, "kind": "edit", "text": "Wrote index.html", "usd": 0.1518}
+{"t": 99.63, "kind": "command", "text": "which chromium chromium-browser google-chrome firefox node bun; ls ~/.cache/ms-playwright 2>/dev/null", "usd": 0.1518}
+{"t": 108.61, "kind": "edit", "text": "Wrote /tmp/jude-code/t.js", "usd": 0.1975}
+{"t": 108.61, "kind": "command", "text": "node /tmp/jude-code/t.js", "usd": 0.1975}
+{"t": 111.54, "kind": "command", "text": "read /tmp/jude-code/t.js", "usd": 0.204}
+{"t": 111.54, "kind": "edit", "text": "Wrote /tmp/jude-code/t.js", "usd": 0.204}
+{"t": 111.54, "kind": "command", "text": "node /tmp/jude-code/t.js", "usd": 0.204}
+{"t": 114.85, "kind": "command", "text": "read /tmp/jude-code/t.js", "usd": 0.2097}
+{"t": 114.85, "kind": "edit", "text": "Wrote /tmp/jude-code/t.js", "usd": 0.2097}
+{"t": 114.85, "kind": "command", "text": "node /tmp/jude-code/t.js", "usd": 0.2097}
+{"t": 122.24, "kind": "command", "text": "read ~/demo/index.html", "usd": 0.22}
+{"t": 122.24, "kind": "edit", "text": "Wrote index.html", "usd": 0.22}
+{"t": 122.24, "kind": "command", "text": "node /tmp/jude-code/t.js", "usd": 0.22}
+{"t": 132.69, "kind": "command", "text": "read /tmp/jude-code/t.js", "usd": 0.2275}
+{"t": 132.69, "kind": "edit", "text": "Wrote /tmp/jude-code/t2.js", "usd": 0.2275}
+{"t": 132.69, "kind": "command", "text": "node /tmp/jude-code/t2.js", "usd": 0.2275}
+{"t": 140.39, "kind": "command", "text": "read ~/demo/index.html", "usd": 0.2387}
+{"t": 140.39, "kind": "edit", "text": "Wrote index.html", "usd": 0.2387}
+{"t": 140.39, "kind": "command", "text": "read /tmp/jude-code/t2.js", "usd": 0.2387}
+{"t": 140.39, "kind": "edit", "text": "Wrote /tmp/jude-code/t2.js", "usd": 0.2387}
+{"t": 140.39, "kind": "command", "text": "node /tmp/jude-code/t2.js", "usd": 0.2387}
+{"t": 146.57, "kind": "command", "text": "read /tmp/jude-code/t2.js", "usd": 0.247}
+{"t": 146.57, "kind": "edit", "text": "Wrote /tmp/jude-code/t3.js", "usd": 0.247}
+{"t": 146.57, "kind": "command", "text": "node /tmp/jude-code/t3.js", "usd": 0.247}
+{"t": 164.79, "kind": "command", "text": "read /tmp/jude-code/t3.js", "usd": 0.2621}
+{"t": 164.79, "kind": "edit", "text": "Wrote /tmp/jude-code/t3.js", "usd": 0.2621}
+{"t": 164.79, "kind": "command", "text": "read ~/demo/index.html", "usd": 0.2621}
+{"t": 164.79, "kind": "edit", "text": "Wrote /tmp/jude-code/variant.html", "usd": 0.2621}
+{"t": 164.79, "kind": "command", "text": "read /tmp/jude-code/t3.js", "usd": 0.2621}
+{"t": 164.79, "kind": "edit", "text": "Wrote /tmp/jude-code/t3v.js", "usd": 0.2621}
+{"t": 164.79, "kind": "command", "text": "node /tmp/jude-code/t3v.js | tail -5", "usd": 0.2621}
+{"t": 164.79, "kind": "command", "text": "read ~/demo/index.html", "usd": 0.2621}
+{"t": 164.79, "kind": "edit", "text": "Wrote /tmp/jude-code/variant.html", "usd": 0.2621}
+{"t": 164.79, "kind": "command", "text": "read /tmp/jude-code/t3.js", "usd": 0.2621}
+{"t": 164.79, "kind": "edit", "text": "Wrote /tmp/jude-code/t3v.js", "usd": 0.2621}
+{"t": 164.79, "kind": "command", "text": "node /tmp/jude-code/t3v.js | tail -5", "usd": 0.2621}
+{"t": 164.79, "kind": "command", "text": "read ~/demo/index.html", "usd": 0.2621}
+{"t": 164.79, "kind": "edit", "text": "Wrote /tmp/jude-code/variant.html", "usd": 0.2621}
+{"t": 164.79, "kind": "command", "text": "read /tmp/jude-code/t3.js", "usd": 0.2621}
+{"t": 164.79, "kind": "edit", "text": "Wrote /tmp/jude-code/t3v.js", "usd": 0.2621}
+{"t": 164.79, "kind": "command", "text": "node /tmp/jude-code/t3v.js | tail -5", "usd": 0.2621}
+{"t": 176.8, "kind": "command", "text": "read ~/demo/index.html", "usd": 0.2812}
+{"t": 176.8, "kind": "edit", "text": "Wrote /tmp/jude-code/variant2.html", "usd": 0.2812}
+{"t": 176.8, "kind": "command", "text": "read /tmp/jude-code/t3.js", "usd": 0.2812}
+{"t": 176.8, "kind": "edit", "text": "Wrote /tmp/jude-code/t3w.js", "usd": 0.2812}
+{"t": 176.8, "kind": "command", "text": "node /tmp/jude-code/t3w.js | tail -8", "usd": 0.2812}
+{"t": 183.38, "kind": "command", "text": "read /tmp/jude-code/variant2.html", "usd": 0.2915}
+{"t": 183.38, "kind": "edit", "text": "Wrote index.html", "usd": 0.2915}
+{"t": 183.38, "kind": "command", "text": "node /tmp/jude-code/t.js; node /tmp/jude-code/t3.js | tail -6; grep -n 'cacheNext' ~/demo/index.html", "usd": 0.2915}
+{"t": 188.18, "kind": "command", "text": "read ~/demo/index.html", "usd": 0.3006}
+{"t": 188.18, "kind": "edit", "text": "Wrote index.html", "usd": 0.3006}
+{"t": 188.18, "kind": "command", "text": "node /tmp/jude-code/t.js | tail -3; grep -c 'http' ~/demo/index.html", "usd": 0.3006}
+{"t": 193.86, "kind": "say", "text": "I wrote the toy to `~/demo/index.html`. It's a single file with no libraries and nothing loaded from the internet. I couldn't open it in a browser here, because none is installed. I only ran the physics in Node with the page stubbed out, so the mouse, keyboard and drawing are untested.\n\nIn those Node runs, about 100 balls settled into a stable pile. Around 600 balls stacked with only small overlaps and stayed inside the window, and a kick caused no errors. The physics cost about 4 ms per frame with ~600 balls.\n\n**Controls**\n- **Click:** drops one ball at that spot, each a different size and color.\n- **Hold and drag:** pours a stream of balls from the pointer, and your drag motion throws them a little. The stream starts once you move more than a few pixels or hold for about 0.2 s. Touch works too.\n- **Arrow keys:** change which way gravity pulls, and holding two at once gives a diagonal. The arrow in the top-right corner shows the current direction.\n- **Space:** kicks every ball with a random push, plus a shove against gravity, and adds some spin.\n- **C:** clears all balls.\n- **Ball count:** shown in the top-left corner.\n\n**Physics**\n- Balls bounce off the window edges and off each other. They spin and roll, and each one has a mark that turns so you can see it.\n- Rolling and contact damping make balls stop eventually, so they settle into a pile.\n\n**Ball cap:** the number of balls is capped by window size, roughly one per 3,200 px² (about 590 at 1900×1000, with a floor of 150). Past the cap the oldest balls are removed, and the counter says \"(max…)\". I did this because a full screen of balls gets squashy and slow.\n\nI added a small hint line in the bottom-left that dims after your first action. The window can be resized, and balls stay inside it.", "usd": 0.3107}
+{"t": 193.94, "kind": "done", "text": "Finished", "usd": 0.3107}

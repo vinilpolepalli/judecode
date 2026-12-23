@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#263a31">
+<title>Golden Crumb Bakery</title>
+<style>
+:root{--paper:#f8f1e3;--ink:#263a31;--rust:#a3462c;--gold:#f1bb70;--rule:#d9cbb6}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:1rem/1.6 system-ui,sans-serif}
+a{color:inherit}
+.wrap{width:min(1120px,90%);margin:auto}
+header .wrap{min-height:79px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brand{font:bold 1.45rem Georgia,serif;text-decoration:none;white-space:nowrap}
+.brand span{color:var(--rust);margin-right:.35rem}
+nav{display:flex;flex-wrap:wrap;gap:clamp(12px,3vw,35px);font-size:.875rem;align-items:center}
+nav a{text-decoration:none}
+nav a:hover{text-decoration:underline}
+nav a:last-child{border:1px solid var(--ink);border-radius:30px;padding:.45em .95em}
+.hero{background:var(--ink);color:var(--paper);overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:1fr 1fr;align-items:center;min-height:555px;padding:56px 0;gap:24px}
+.eyebrow{font-size:.73rem;font-weight:750;letter-spacing:.19em;text-transform:uppercase;color:var(--rust);margin:0 0 12px}
+.hero .eyebrow{color:var(--gold)}
+h1,h2,h3{font-family:Georgia,serif;line-height:1.04;margin:0;font-weight:normal}
+h1{font-size:clamp(3.4rem,7.25vw,7rem);letter-spacing:-.065em}
+h1 em{color:var(--gold)}
+h2{font-size:clamp(2.65rem,5.5vw,4.4rem);letter-spacing:-.055em}
+.hero p:not(.eyebrow){max-width:350px;color:#eee3ce;margin:22px 0 27px}
+.button{display:inline-block;background:var(--gold);color:var(--ink);padding:.75em 1.35em;border:0;border-radius:40px;text-decoration:none;font:700 .9rem/1.5 system-ui,sans-serif;cursor:pointer}
+.button:hover{background:#ffd398}
+.art{display:block;width:100%;height:auto}
+section[id]{scroll-margin-top:24px}
+.menu{padding:76px 0 84px}
+.menu-heading{text-align:center;margin-bottom:35px}
+.menu-list{display:grid;grid-template-columns:1fr 1fr;column-gap:64px;list-style:none;padding:0;margin:0}
+.menu-list li{border-top:1px solid var(--rule);padding:18px 0}
+.menu-list li:nth-last-child(-n+2){border-bottom:1px solid var(--rule)}
+.item{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.item h3{font-size:1.48rem}
+.item strong{color:var(--rust);white-space:nowrap}
+.menu-list p{margin:5px 0 0;color:#515d51;font-size:.9rem}
+.details{background:#efe3cf;padding:72px 0}
+.details .wrap,.cake .wrap{display:grid;grid-template-columns:1fr 1fr;gap:clamp(30px,8vw,110px);align-items:start}
+.details p:not(.eyebrow){max-width:44ch}
+.hours{margin:17px 0}
+.hours div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--rule);padding:8px 0}
+.hours dd{margin:0;text-align:right}
+.status{display:inline-block;border:1px solid currentColor;border-radius:24px;padding:4px 12px;font-size:.82rem;font-weight:700;color:var(--rust)}
+.status.open{color:var(--ink)}
+.cake{padding:75px 0}
+form{display:grid;gap:12px}
+form label{display:grid;gap:4px;font-size:.9rem;font-weight:700}
+input,textarea{width:100%;padding:10px 12px;border:1px solid #857d6d;border-radius:5px;background:#fffaf1;color:var(--ink);font:inherit}
+textarea{resize:vertical}
+form button{justify-self:start}
+#thanks{margin:0;font-weight:700}
+footer{background:var(--ink);color:var(--paper);padding:22px 0;font-size:.9rem}
+footer .wrap{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+:focus-visible{outline:2px solid currentColor;outline-offset:4px}
+@media(max-width:690px){
+header .wrap{flex-wrap:wrap;justify-content:center;padding:13px 0;gap:8px 18px}
+.hero .wrap,.details .wrap,.cake .wrap,.menu-list{grid-template-columns:1fr}
+.hero .wrap{padding:44px 0 24px;gap:10px}
+.art{max-width:420px;margin:auto}
+.menu,.details,.cake{padding:52px 0}
+.menu-list li:nth-last-child(2){border-bottom:0}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body id="top">
+<header><div class="wrap">
+<a class="brand" href="#top"><span aria-hidden="true">✦</span>Golden Crumb</a>
+<nav aria-label="Main navigation"><a href="#menu">Menu</a><a href="#story">Our story</a><a href="#hours">Hours</a><a href="#cake">Order a cake</a></nav>
+</div></header>
+<main>
+<section class="hero" aria-labelledby="hero-title"><div class="wrap">
+<div><p class="eyebrow">Your neighborhood bakery</p><h1 id="hero-title">Good bread.<br><em>Warm hearts.</em></h1><p>Slow-fermented loaves, flaky pastries, and a little something sweet. Baked fresh around the corner.</p><a class="button" href="#menu">Explore the menu <span aria-hidden="true">↓</span></a></div>
+<svg class="art" viewBox="0 0 560 435" role="img" aria-labelledby="bread-title">
+<title id="bread-title">A golden, flour-dusted loaf with three curls of steam rising above it</title>
+<defs>
+<linearGradient id="crust" x2=".28" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#f8c886"/><stop offset=".53" stop-color="#d9813d"/><stop offset="1" stop-color="#8d4126"/></linearGradient>
+<pattern id="flour" width="31" height="27" patternUnits="userSpaceOnUse"><circle cx="3" cy="6" r="1.2" fill="#ffe0a9"/><circle cx="18" cy="18" r=".9" fill="#ffe0a9"/><path d="M25 5l3 1M8 21l3 2" stroke="#ffe0a9" opacity=".65"/></pattern>
+<path id="loaf" d="M68 304C65 262 124 206 199 185C281 160 385 176 449 226C482 252 504 289 494 321C482 358 393 373 287 372C180 372 79 351 68 304Z"/>
+</defs>
+<circle cx="289" cy="218" r="186" fill="#30473b" stroke="#60715a" stroke-dasharray="2 7"/>
+<g fill="none" stroke="#f1bb70" stroke-width="3" stroke-linecap="round">
+<path d="M222 152c-29-30 29-37 7-71M290 151c-36-33 30-47 3-89M353 157c-25-27 27-37 12-65"/>
+<path d="M92 178v20m-10-10h20m361-15v22m-11-11h22M123 124v12m-6-6h12m301-8v12m-6-6h12" opacity=".8"/>
+</g>
+<ellipse cx="282" cy="361" rx="235" ry="29" fill="#192b23" opacity=".7"/>
+<use href="#loaf" fill="url(#crust)" stroke="#552e20" stroke-width="4"/>
+<use href="#loaf" fill="url(#flour)" opacity=".65"/>
+<path d="M74 318c63 39 313 66 414-1M89 333c104 42 309 49 378 3M103 279c21-22 39-35 66-47m256 30c20 11 39 28 49 42" fill="none" stroke="#713d28" stroke-width="2" opacity=".68" stroke-linecap="round"/>
+<g fill="#9f4b29" stroke="#ffd693" stroke-width="4" stroke-linejoin="round">
+<path d="M143 280c18-35 56-70 90-87-19 24-36 61-90 87Z"/>
+<path d="M209 304c14-36 64-88 100-112-16 28-40 83-100 112Z"/>
+<path d="M287 313c15-36 58-81 98-105-18 26-43 81-98 105Z"/>
+<path d="M364 317c10-28 45-62 71-75-13 24-33 57-71 75Z"/>
+</g>
+<g fill="none" stroke="#e8b56d" stroke-width="2" stroke-linecap="round"><path d="M58 372c18 2 37 11 48 22m-25-11c-1-8-5-13-10-16m17 19c-8 2-15 1-21-2m392 8c13-15 31-22 45-27m-24 12c3-9 7-13 12-16m-20 25c9 1 17-1 23-6"/><path d="m145 387 5 2m267 0 5-2m-290-12 4 1m302 3 4-2"/></g>
+</svg>
+</div></section>
+
+<section class="menu wrap" id="menu">
+<div class="menu-heading" data-reveal><p class="eyebrow">From the oven</p><h2>The bakery menu</h2></div>
+<ul class="menu-list" data-reveal>
+<li><div class="item"><h3>Country Sourdough</h3><strong>$8.00</strong></div><p>A crackly crust and a soft, tangy center.</p></li>
+<li><div class="item"><h3>Butter Croissant</h3><strong>$3.75</strong></div><p>Golden layers folded with cultured butter.</p></li>
+<li><div class="item"><h3>Rosemary Focaccia</h3><strong>$5.00</strong></div><p>Olive oil, fresh rosemary, and flaky sea salt.</p></li>
+<li><div class="item"><h3>Chocolate Babka</h3><strong>$4.50</strong></div><p>A slice of buttery brioche swirled with dark chocolate.</p></li>
+<li><div class="item"><h3>Cinnamon Morning Bun</h3><strong>$4.25</strong></div><p>A flaky spiral with cinnamon sugar and orange zest.</p></li>
+<li><div class="item"><h3>Lemon Poppy Seed Loaf</h3><strong>$4.00</strong></div><p>A thick slice with a tart lemon glaze.</p></li>
+</ul>
+</section>
+
+<div class="details"><div class="wrap">
+<section id="story" data-reveal><p class="eyebrow">Our story</p><h2>It started with a loaf.</h2><p>We used to leave extra sourdough on our neighbors’ doorsteps. Soon they were knocking to ask when the next batch would be ready. Golden Crumb grew from that little routine. We still mix our dough by hand and bake in small batches every morning we’re open.</p></section>
+<section id="hours" data-reveal><p class="eyebrow">Come by</p><h2>Opening hours</h2>
+<dl class="hours"><div><dt>Tuesday–Friday</dt><dd>7 am–4 pm</dd></div><div><dt>Saturday–Sunday</dt><dd>8 am–2 pm</dd></div><div><dt>Monday</dt><dd>Closed</dd></div></dl>
+<p class="status" id="status" aria-live="polite"></p>
+</section>
+</div></div>
+
+<section class="cake" id="cake"><div class="wrap">
+<div data-reveal><p class="eyebrow">Made for your table</p><h2>Order a cake</h2><p>Tell us when you need it and what you’d like written on top.</p><p>This offline form saves your request on this device.</p></div>
+<form id="cake-form" data-reveal>
+<label>Your name<input name="name" autocomplete="name" maxlength="120" required></label>
+<label>Pickup date<input type="date" name="date" required></label>
+<label>Message<textarea name="message" rows="4" maxlength="1000" placeholder="Happy birthday, Sam!" required></textarea></label>
+<button type="submit" class="button">Save cake request <span aria-hidden="true">→</span></button>
+<p id="thanks" role="status"></p>
+</form>
+</div></section>
+</main>
+<footer><div class="wrap"><span>✦ Golden Crumb Bakery</span><a href="#top">Back to top ↑</a></div></footer>
+<script>
+const statusNote = document.querySelector('#status')
+const form = document.querySelector('#cake-form')
+const feedback = document.querySelector('#thanks')
+
+function updateHours() {
+  const now = new Date()
+  const day = now.getDay()
+  const weekend = day === 0 || day === 6
+  const hour = now.getHours()
+  const open = day !== 1 && hour >= (weekend ? 8 : 7) && hour < (weekend ? 14 : 16)
+  const label = open ? 'Open right now' : 'Closed right now'
+  if (statusNote.textContent !== label) statusNote.textContent = label
+  statusNote.classList.toggle('open', open)
+  form.elements.date.min = [
+    now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'),
+    String(now.getDate()).padStart(2, '0')
+  ].join('-')
+}
+updateHours()
+setInterval(updateHours, 15000)
+document.addEventListener('visibilitychange', updateHours)
+
+form.addEventListener('submit', event => {
+  event.preventDefault()
+  const request = Object.fromEntries(new FormData(form))
+  request.name = request.name.trim()
+  request.message = request.message.trim()
+  if (!request.name || !request.message) {
+    feedback.textContent = 'Please enter your name and a message.'
+    form.elements[request.name ? 'message' : 'name'].focus()
+    return
+  }
+  try {
+    localStorage.setItem('golden-crumb-cake-' + Date.now(), JSON.stringify(request))
+    feedback.textContent = 'Thank you, ' + request.name + '! Your cake request was saved on this device.'
+    form.reset()
+  } catch {
+    feedback.textContent = 'This browser could not save your request. Your details are still in the form.'
+  }
+})
+
+const motion = matchMedia('(prefers-reduced-motion: reduce)')
+if ('IntersectionObserver' in window && 'animate' in Element.prototype) {
+  const observer = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue
+      if (!motion.matches) {
+        entry.target.animate(
+          [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'translateY(0)' }],
+          { duration: 550, easing: 'ease-out' }
+        )
+      }
+      observer.unobserve(entry.target)
+    }
+  }, { threshold: 0.08 })
+  document.querySelectorAll('[data-reveal]').forEach(section => observer.observe(section))
+}
+</script>
+</body>
+</html>

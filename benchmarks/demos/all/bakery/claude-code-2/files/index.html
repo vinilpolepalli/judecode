@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crumb &amp; Ember Bakery — Fresh bread, baked on your corner</title>
+<meta name="description" content="Crumb & Ember, a small neighborhood bakery. Fresh bread, pastries and custom cakes.">
+<style>
+  :root{
+    --cream:#fff8ec; --paper:#fdf0da; --crust:#b9692b; --dark:#4a2c17;
+    --ember:#d9552b; --gold:#e8a94a; --ink:#3a2616; --muted:#7a5f48;
+    --radius:18px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth;scroll-padding-top:70px}
+  @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+  body{font-family:Georgia,"Times New Roman",serif;background:var(--cream);color:var(--ink);line-height:1.6;-webkit-text-size-adjust:100%}
+  h1,h2,h3{font-weight:700;line-height:1.15}
+  a{color:inherit}
+  .wrap{width:min(1080px,92%);margin-inline:auto}
+
+  /* NAV */
+  header{position:fixed;top:0;left:0;right:0;z-index:50;background:rgba(74,44,23,.94);backdrop-filter:blur(6px);color:var(--cream)}
+  nav{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;flex-wrap:wrap}
+  .logo{font-size:1.25rem;font-weight:700;text-decoration:none;letter-spacing:.5px;white-space:nowrap}
+  .logo span{color:var(--gold)}
+  nav ul{display:flex;gap:4px;list-style:none;flex-wrap:wrap}
+  nav ul a{display:block;padding:6px 12px;border-radius:999px;text-decoration:none;font-size:.95rem;font-family:system-ui,sans-serif}
+  nav ul a:hover,nav ul a:focus-visible{background:var(--gold);color:var(--dark);outline:none}
+
+  /* HERO */
+  .hero{min-height:100svh;display:flex;align-items:center;text-align:center;color:var(--cream);padding:110px 0 60px;
+    background:radial-gradient(ellipse at 50% 85%,#8a4a22 0,transparent 60%),linear-gradient(180deg,#3b2112 0%,#6b3a1d 100%)}
+  .hero h1{font-size:clamp(2.4rem,8vw,4.8rem);letter-spacing:.5px}
+  .hero h1 span{color:var(--gold)}
+  .hero p.tag{font-size:clamp(1.05rem,3vw,1.35rem);opacity:.9;margin:10px auto 22px;max-width:30ch}
+  .bread-art{width:min(440px,86vw);height:auto;display:block;margin:0 auto 10px;overflow:visible}
+  .steam path{fill:none;stroke:#fff;stroke-width:5;stroke-linecap:round;opacity:0;animation:rise 4s ease-in infinite}
+  .steam path:nth-child(2){animation-delay:1.1s}
+  .steam path:nth-child(3){animation-delay:2.2s}
+  .steam path:nth-child(4){animation-delay:.6s}
+  .steam path:nth-child(5){animation-delay:1.7s}
+  @keyframes rise{
+    0%{opacity:0;transform:translateY(24px) scaleX(1)}
+    25%{opacity:.7}
+    100%{opacity:0;transform:translateY(-46px) scaleX(1.25)}
+  }
+  .btn{display:inline-block;background:var(--ember);color:#fff;text-decoration:none;border:0;cursor:pointer;
+    padding:14px 28px;border-radius:999px;font:700 1rem system-ui,sans-serif;transition:transform .2s,background .2s}
+  .btn:hover,.btn:focus-visible{background:#f06a3c;transform:translateY(-2px);outline:none}
+
+  /* SECTIONS */
+  section{padding:84px 0}
+  section h2{font-size:clamp(1.9rem,5vw,2.8rem);text-align:center;margin-bottom:10px;color:var(--dark)}
+  .sub{text-align:center;color:var(--muted);margin-bottom:44px}
+  .alt{background:var(--paper)}
+
+  /* MENU */
+  .menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+  .item{background:#fff;border-radius:var(--radius);padding:22px;box-shadow:0 4px 16px rgba(74,44,23,.08);display:flex;flex-direction:column;gap:6px;transition:transform .25s,box-shadow .25s}
+  .item:hover{transform:translateY(-4px);box-shadow:0 10px 24px rgba(74,44,23,.15)}
+  .item .row{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+  .item h3{font-size:1.2rem}
+  .price{color:var(--ember);font-weight:700;font-family:system-ui,sans-serif;white-space:nowrap}
+  .item p{color:var(--muted);font-size:.95rem}
+  .emoji{font-size:1.8rem}
+
+  /* STORY */
+  .story{display:grid;gap:34px;align-items:center;grid-template-columns:1fr 1fr}
+  .story p{margin-bottom:14px;font-size:1.08rem}
+  .story-art{background:linear-gradient(135deg,var(--gold),var(--crust));border-radius:var(--radius);aspect-ratio:1;display:grid;place-items:center;box-shadow:0 8px 24px rgba(74,44,23,.2)}
+  .story-art svg{width:70%;height:auto}
+  .story h2{text-align:left}
+
+  /* HOURS */
+  .hours-box{max-width:520px;margin:0 auto;background:#fff;border-radius:var(--radius);padding:26px;box-shadow:0 4px 16px rgba(74,44,23,.08)}
+  .status{display:flex;align-items:center;gap:10px;justify-content:center;padding:12px 16px;border-radius:999px;font:700 1rem system-ui,sans-serif;margin-bottom:20px;background:#eee}
+  .status i{width:12px;height:12px;border-radius:50%;background:#999;flex:none}
+  .status.open{background:#e3f5e1;color:#1d5a1d}.status.open i{background:#2fa52f;box-shadow:0 0 0 4px rgba(47,165,47,.25)}
+  .status.closed{background:#fde4dc;color:#8a2a10}.status.closed i{background:var(--ember)}
+  table{width:100%;border-collapse:collapse}
+  td{padding:10px 8px;border-bottom:1px dashed #e3d2b8}
+  td:last-child{text-align:right;font-family:system-ui,sans-serif}
+  tr:last-child td{border-bottom:0}
+  tr.today{font-weight:700;color:var(--ember)}
+
+  /* FORM */
+  form{max-width:560px;margin:0 auto;background:#fff;border-radius:var(--radius);padding:28px;box-shadow:0 4px 16px rgba(74,44,23,.08)}
+  label{display:block;font:600 .95rem system-ui,sans-serif;margin-bottom:6px}
+  input,textarea{width:100%;font:inherit;font-size:1rem;padding:12px 14px;border:2px solid #e3d2b8;border-radius:12px;background:var(--cream);color:var(--ink);margin-bottom:18px}
+  input:focus,textarea:focus{outline:none;border-color:var(--ember)}
+  textarea{min-height:120px;resize:vertical}
+  form .btn{width:100%}
+  .thanks{display:none;text-align:center;padding:30px 10px}
+  .thanks .big{font-size:3rem}
+  .thanks h3{font-size:1.8rem;margin:8px 0;color:var(--dark)}
+  form.sent .fields{display:none}
+  form.sent .thanks{display:block}
+
+  footer{background:var(--dark);color:#e9d6bb;text-align:center;padding:34px 0;font-family:system-ui,sans-serif;font-size:.95rem}
+
+  /* FADE IN */
+  .reveal{opacity:0;transform:translateY(28px);transition:opacity .8s ease,transform .8s ease}
+  .reveal.in{opacity:1;transform:none}
+  .no-js .reveal{opacity:1;transform:none}
+  @media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}.steam path{animation:none;opacity:.4}}
+
+  @media (max-width:760px){
+    nav{justify-content:center}
+    nav ul{justify-content:center}
+    nav ul a{padding:5px 10px;font-size:.88rem}
+    section{padding:64px 0}
+    .story{grid-template-columns:1fr}
+    .story h2{text-align:center}
+    .story-art{max-width:260px;margin:0 auto;order:-1}
+    html{scroll-padding-top:100px}
+    form,.hours-box{padding:20px}
+  }
+</style>
+</head>
+<body class="no-js">
+
+<header>
+  <nav class="wrap">
+    <a class="logo" href="#top">Crumb <span>&amp;</span> Ember</a>
+    <ul>
+      <li><a href="#menu">Menu</a></li>
+      <li><a href="#story">Our Story</a></li>
+      <li><a href="#hours">Hours</a></li>
+      <li><a href="#order">Order a Cake</a></li>
+    </ul>
+  </nav>
+</header>
+
+<main id="top">
+  <!-- HERO -->
+  <section class="hero">
+    <div class="wrap">
+      <svg class="bread-art" viewBox="0 0 400 300" role="img" aria-label="Drawing of a fresh loaf of bread with steam rising from it">
+        <!-- steam -->
+        <g class="steam">
+          <path d="M140 120 C120 95 160 80 140 50 C128 32 150 20 146 8"/>
+          <path d="M175 115 C155 90 195 72 175 42 C163 24 185 12 181 0"/>
+          <path d="M215 118 C195 92 235 75 215 45 C203 27 225 15 221 3"/>
+          <path d="M255 115 C235 92 275 78 255 50 C243 32 265 22 261 10"/>
+          <path d="M195 125 C180 105 210 95 196 72"/>
+        </g>
+        <!-- plate shadow -->
+        <ellipse cx="200" cy="265" rx="170" ry="22" fill="#000" opacity=".25"/>
+        <!-- board -->
+        <rect x="40" y="238" width="320" height="26" rx="13" fill="#c08a52"/>
+        <rect x="40" y="238" width="320" height="9" rx="4.5" fill="#d9a56d"/>
+        <!-- loaf -->
+        <path d="M62 232 C40 160 100 112 200 112 C300 112 360 160 338 232 Z" fill="#c8741f"/>
+        <path d="M62 232 C40 160 100 112 200 112 C300 112 360 160 338 232 Z" fill="url(#g)"/>
+        <defs>
+          <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#f0b45a" stop-opacity=".9"/>
+            <stop offset=".6" stop-color="#c8741f" stop-opacity="0"/>
+            <stop offset="1" stop-color="#7a3d0e" stop-opacity=".55"/>
+          </linearGradient>
+        </defs>
+        <!-- scoring -->
+        <g fill="none" stroke="#fbe0a6" stroke-width="9" stroke-linecap="round">
+          <path d="M115 150 C130 170 140 185 148 205"/>
+          <path d="M170 135 C185 160 192 185 196 212"/>
+          <path d="M228 135 C238 160 244 185 244 212"/>
+          <path d="M282 150 C288 170 290 188 288 205"/>
+        </g>
+        <!-- highlight -->
+        <path d="M95 160 C120 128 170 120 200 120" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".35"/>
+      </svg>
+      <h1>Crumb <span>&amp;</span> Ember</h1>
+      <p class="tag">Warm bread, flaky pastry and cakes made with love, right on your corner.</p>
+      <a class="btn" href="#menu">See what's baking</a>
+    </div>
+  </section>
+
+  <!-- MENU -->
+  <section id="menu">
+    <div class="wrap">
+      <h2 class="reveal">Today's Menu</h2>
+      <p class="sub reveal">Baked fresh every morning. When it's gone, it's gone.</p>
+      <div class="menu">
+        <article class="item reveal"><span class="emoji">🥖</span><div class="row"><h3>Country Sourdough</h3><span class="price">$7.50</span></div><p>Crackly crust, tangy crumb, 36-hour ferment.</p></article>
+        <article class="item reveal"><span class="emoji">🥐</span><div class="row"><h3>Butter Croissant</h3><span class="price">$3.75</span></div><p>Dozens of golden layers, real French butter.</p></article>
+        <article class="item reveal"><span class="emoji">🍞</span><div class="row"><h3>Honey Oat Loaf</h3><span class="price">$6.50</span></div><p>Soft, wholesome sandwich bread with local honey.</p></article>
+        <article class="item reveal"><span class="emoji">🥧</span><div class="row"><h3>Apple Cinnamon Pie</h3><span class="price">$18.00</span></div><p>Tart apples, warm spice, a lattice top.</p></article>
+        <article class="item reveal"><span class="emoji">🍪</span><div class="row"><h3>Chocolate Chip Cookie</h3><span class="price">$2.75</span></div><p>Chewy middle, crisp edges, sea salt on top.</p></article>
+        <article class="item reveal"><span class="emoji">🧁</span><div class="row"><h3>Vanilla Bean Cupcake</h3><span class="price">$4.25</span></div><p>Fluffy sponge with swirled buttercream.</p></article>
+        <article class="item reveal"><span class="emoji">🥯</span><div class="row"><h3>Everything Bagel</h3><span class="price">$3.25</span></div><p>Boiled, then baked. Best with cream cheese.</p></article>
+        <article class="item reveal"><span class="emoji">☕</span><div class="row"><h3>Drip Coffee</h3><span class="price">$2.50</span></div><p>Locally roasted, refills are on us.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <!-- STORY -->
+  <section id="story" class="alt">
+    <div class="wrap story">
+      <div class="reveal">
+        <h2>Our Story</h2>
+        <p>Crumb &amp; Ember began in 2014 with one secondhand oven, a jar of sourdough starter named Gertrude, and a dream of feeding our street.</p>
+        <p>We still get up before the sun to mix, shape and bake everything by hand, using flour from nearby mills and butter from farms down the road.</p>
+        <p>Come in, say hello, and take home something warm. We probably know your name already, or we will soon.</p>
+      </div>
+      <div class="story-art reveal" aria-hidden="true">
+        <svg viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="40" fill="#fff8ec" opacity=".9"/>
+          <path d="M30 60 C26 42 40 34 50 34 C60 34 74 42 70 60 Z" fill="#c8741f"/>
+          <path d="M40 44 L44 56 M50 42 L52 57 M60 44 L60 56" stroke="#fbe0a6" stroke-width="3" stroke-linecap="round"/>
+          <rect x="26" y="60" width="48" height="6" rx="3" fill="#8a4a22"/>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOURS -->
+  <section id="hours">
+    <div class="wrap">
+      <h2 class="reveal">Opening Hours</h2>
+      <p class="sub reveal">Come by and say hi.</p>
+      <div class="hours-box reveal">
+        <div id="status" class="status" role="status"><i></i><span>Checking…</span></div>
+        <table>
+          <tbody id="hoursTable">
+            <tr data-day="1"><td>Monday</td><td>Closed</td></tr>
+            <tr data-day="2"><td>Tuesday</td><td>7:00 am – 5:00 pm</td></tr>
+            <tr data-day="3"><td>Wednesday</td><td>7:00 am – 5:00 pm</td></tr>
+            <tr data-day="4"><td>Thursday</td><td>7:00 am – 5:00 pm</td></tr>
+            <tr data-day="5"><td>Friday</td><td>7:00 am – 6:00 pm</td></tr>
+            <tr data-day="6"><td>Saturday</td><td>8:00 am – 6:00 pm</td></tr>
+            <tr data-day="0"><td>Sunday</td><td>8:00 am – 2:00 pm</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ORDER -->
+  <section id="order" class="alt">
+    <div class="wrap">
+      <h2 class="reveal">Order a Cake</h2>
+      <p class="sub reveal">Tell us what you need and when. Please give us at least 3 days.</p>
+      <form id="cakeForm" class="reveal">
+        <div class="fields">
+          <label for="name">Your name</label>
+          <input id="name" name="name" type="text" required autocomplete="name" placeholder="Jane Baker">
+
+          <label for="date">Date needed</label>
+          <input id="date" name="date" type="date" required>
+
+          <label for="msg">Message / cake details</label>
+          <textarea id="msg" name="message" required placeholder="Chocolate cake for 10 people, “Happy Birthday Sam!”"></textarea>
+
+          <button class="btn" type="submit">Send my order</button>
+        </div>
+        <div class="thanks" role="status" aria-live="polite">
+          <div class="big">🎂</div>
+          <h3>Thank you, <span id="thanksName">friend</span>!</h3>
+          <p>We got your cake request for <strong id="thanksDate"></strong>. We'll be in touch soon to confirm.</p>
+          <p style="margin-top:18px"><button class="btn" type="button" id="again">Order another</button></p>
+        </div>
+      </form>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">© <span id="yr"></span> Crumb &amp; Ember Bakery · Baked with love on the corner</div>
+</footer>
+
+<script>
+(function(){
+  document.body.classList.remove('no-js');
+
+  /* Fade in on scroll */
+  var els=document.querySelectorAll('.reveal');
+  if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(entries){
+      entries.forEach(function(e){
+        if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}
+      });
+    },{threshold:.12,rootMargin:'0px 0px -40px 0px'});
+    els.forEach(function(el,i){
+      el.style.transitionDelay=(i%4)*70+'ms';
+      io.observe(el);
+    });
+  }else{els.forEach(function(el){el.classList.add('in');});}
+
+  /* Hours: [openMinute, closeMinute] by weekday (0=Sun); null = closed */
+  var H={0:[480,840],1:null,2:[420,1020],3:[420,1020],4:[420,1020],5:[420,1080],6:[480,1080]};
+  var names=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  function fmt(m){var h=Math.floor(m/60),mm=m%60,ap=h>=12?'pm':'am';h=h%12||12;return h+(mm?':'+(mm<10?'0':'')+mm:':00')+' '+ap;}
+  function updateStatus(){
+    var now=new Date(),d=now.getDay(),mins=now.getHours()*60+now.getMinutes();
+    var box=document.getElementById('status'),txt=box.querySelector('span');
+    document.querySelectorAll('#hoursTable tr').forEach(function(r){
+      r.classList.toggle('today',+r.dataset.day===d);
+    });
+    var t=H[d],open=t&&mins>=t[0]&&mins<t[1];
+    box.className='status '+(open?'open':'closed');
+    if(open){
+      txt.textContent="Yes, we're open right now! We close at "+fmt(t[1])+" today.";
+    }else{
+      var next,label;
+      if(t&&mins<t[0]){next=t[0];label='today';}
+      else{
+        for(var i=1;i<=7;i++){
+          var nd=(d+i)%7;
+          if(H[nd]){next=H[nd][0];label=i===1?'tomorrow':names[nd];break;}
+        }
+      }
+      txt.textContent="Sorry, we're closed right now. We open "+label+" at "+fmt(next)+".";
+    }
+  }
+  updateStatus();setInterval(updateStatus,60000);
+
+  /* Form */
+  var form=document.getElementById('cakeForm'),dateEl=document.getElementById('date');
+  function localISO(dt){var m=dt.getMonth()+1,day=dt.getDate();return dt.getFullYear()+'-'+(m<10?'0':'')+m+'-'+(day<10?'0':'')+day;}
+  dateEl.min=localISO(new Date());
+  form.addEventListener('submit',function(e){
+    e.preventDefault();
+    if(!form.reportValidity())return;
+    var p=dateEl.value.split('-');
+    var nice=new Date(+p[0],p[1]-1,+p[2]).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
+    document.getElementById('thanksName').textContent=document.getElementById('name').value.trim();
+    document.getElementById('thanksDate').textContent=nice;
+    form.classList.add('sent');
+  });
+  document.getElementById('again').addEventListener('click',function(){
+    form.reset();form.classList.remove('sent');
+  });
+
+  document.getElementById('yr').textContent=new Date().getFullYear();
+})();
+</script>
+</body>
+</html>

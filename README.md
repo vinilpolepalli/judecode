@@ -193,6 +193,10 @@ All of them ran Claude Sonnet 5.5 on Amazon Bedrock, except Codex, which only ru
 Sol, which has the same list price. Each agent ran as it ships, apart from the effort where the name says so. Cost is
 at list price, and cost and time are averages over all runs. Square brackets below are 95% intervals.
 
+![Bar chart of the average cost per short coding task, with the share of tasks solved. pi 2.6¢, 78.3%; Jude Code fast 2.6¢, 78.7%; Jude Code normal 3.6¢, 84.0%; mini-swe-agent 4.3¢, 87.7%; Codex 5.4¢, 77.3%; OpenCode 5.8¢, 85.0%; Claude Code 7.1¢, 79.0%. 150 SWE-bench Verified tasks, 2 runs each, all on Claude Sonnet 5.5 except Codex, on GPT-6.2 Sol.](benchmarks/graphs/cost.png)
+
+![Bar chart of the time on a typical short coding task (geometric mean), then the average time and the share solved. Jude Code fast 9.8 s, 13 s, 78.7%; OpenCode, medium effort 10.9 s, 21 s, 78.7%; pi 10.9 s, 14 s, 78.3%; Claude Code 12.3 s, 21 s, 79.0%; Codex 14.6 s, 17 s, 77.3%; Jude Code normal 15.0 s, 31 s, 84.0%; OpenCode 16.0 s, 34 s, 85.0%. Fast mode runs at medium effort, which is most of its lead over OpenCode. 150 SWE-bench Verified tasks, 2 runs each, all on Claude Sonnet 5.5 except Codex, on GPT-6.2 Sol.](benchmarks/graphs/speed.png)
+
 - **Normal mode costs less. It is not faster.** A task cost 0.51 of what it cost with Claude Code, 0.67 of Codex and
   0.62 of OpenCode. Normal mode solved 1.0 point fewer than OpenCode, the best of the three [-4.0, +1.7]. A typical
   task took 1.22 times as long as with Claude Code, 1.03 times Codex and 0.94 of OpenCode; all tasks together took
@@ -215,6 +219,14 @@ was cheaper or faster than Codex: in total, normal mode cost 1.81 times as much 
 typical task took 2.25 and 1.92 times as long. Normal mode was not clearly cheaper than Claude Code, 1.04
 [0.76, 1.32], or OpenCode, 0.96 [0.76, 1.19], either. Fast mode did cost less than those two (0.62 and 0.58), but it
 was not clearly faster than Claude Code. 41 tasks with one run each cannot rank agents.
+
+![Two bar charts for longer tasks, average cost and time on a typical task (geometric mean). Jude Code did not beat Codex on either. Codex: 7.7¢, 24.3 s typical, 67 s average, 31 of 41 solved. Jude Code fast: 8.4¢, 46.6 s typical, 184 s average, 35 of 41 solved. Jude Code normal: 13.9¢, 54.7 s typical, 130 s average, 37 of 41 solved. 41 Terminal-Bench 2.1 tasks, 1 run each, all on Claude Sonnet 5.5 except Codex, on GPT-6.2 Sol. Too few tasks to rank tools.](benchmarks/graphs/longer-tasks.png)
+
+**Building small web pages from scratch.** We also gave four setups the same six requests, three runs each. Fast mode
+took 0.62 of Claude Code's time and 0.49 of its cost on the same model, but passed fewer checks: 157 of 177, against
+173. Codex took 0.76 of fast mode's time, cost less and passed 162. Normal mode was the slowest and the most
+expensive: 1.64 times what Claude Code cost. Three runs per request are a demo, not a benchmark.
+[Every run](benchmarks/demos) is in this repository.
 
 **What this does not show.** The SWE-bench tasks are short: no request of either mode was longer than 28,429 tokens,
 so this says nothing about sessions of hours. They are also old and public, so the models may have seen the fixes. No

@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Counter • Coffee sales</title>
+<style>
+:root{color-scheme:dark;--bg:#111310;--panel:#191c17;--border:#2c3028;--text:#f2f0e7;--muted:#a2a699;--lime:#d4ed9a;--orange:#eab087;--blue:#a5b9ea}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px system-ui,sans-serif}main{max-width:1440px;margin:auto;padding:40px clamp(18px,5vw,76px)}header,.heading,.chart-head,.foot{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}header{padding-bottom:22px;border-bottom:1px solid var(--border)}.brand{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:750}.mark{display:grid;place-items:center;width:33px;height:33px;border-radius:9px;background:var(--lime);color:#20271a}.sample{color:var(--muted);font-size:12px}.sample::before,.legend i{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--lime);margin-right:7px}.heading{margin:28px 0 21px}h1{font-size:clamp(32px,5vw,49px);letter-spacing:-.06em;margin:0 0 4px;font-weight:650}h2{font-size:18px;letter-spacing:-.025em;margin:0 0 5px}p{margin:0;color:var(--muted)}.switch{display:flex;gap:3px;border:1px solid var(--border);background:var(--panel);border-radius:10px;padding:4px}button{font:inherit;color:var(--muted);background:none;border:0;border-radius:6px;padding:8px 13px;cursor:pointer}button[aria-pressed=true]{background:var(--lime);color:#252d1c;font-weight:700}button:focus-visible,canvas:focus-visible{outline:2px solid var(--lime);outline-offset:3px}.metrics,.lower{display:grid;gap:14px}.metrics{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:14px}.panel{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:20px}.metric{min-height:118px}.label{color:var(--muted);font-size:13px}.value{font-size:clamp(23px,3vw,36px);letter-spacing:-.055em;font-weight:650;margin:8px 0 3px;font-variant-numeric:tabular-nums}.metric:last-child .value{color:var(--lime)}.detail,.chart-head p,.foot{font-size:12px;color:var(--muted)}.legend{display:flex;gap:15px;color:var(--muted);font-size:12px}.legend i{background:var(--color)}.plot{margin-top:17px;position:relative}canvas{width:100%;height:245px;display:block;touch-action:pan-y}.tip{position:absolute;pointer-events:none;background:#24291f;border:1px solid #495241;border-radius:9px;padding:10px 12px;min-width:150px;z-index:1;box-shadow:0 8px 22px #0005}.tip strong{display:block;margin-bottom:6px}.tip div{display:flex;justify-content:space-between;gap:15px;margin-top:4px;color:var(--text);font-size:12px}.lower{grid-template-columns:1fr 1.2fr;margin-top:14px}.bars{display:grid;gap:12px;margin-top:17px}.bar-label{display:flex;justify-content:space-between;margin-bottom:5px;font-size:12px}.bar-label span:last-child{color:var(--muted);font-variant-numeric:tabular-nums}.track{height:7px;background:#292e25;border-radius:10px;overflow:hidden}.fill{height:100%;background:var(--lime);border-radius:10px;transition:width .55s cubic-bezier(.2,.7,.25,1)}.heat{display:grid;grid-template-columns:33px repeat(13,minmax(0,1fr));gap:4px;margin-top:18px;align-items:center}.heat span{color:var(--muted);font-size:10px;white-space:nowrap}.cell{height:16px;border-radius:3px;transition:background-color .55s}.foot{margin-top:13px;justify-content:flex-end;gap:7px}.scale{display:flex;gap:3px}.scale i{width:12px;height:10px;border-radius:2px}.footer{margin-top:19px;font-size:11px;color:var(--muted)}@media(max-width:850px){.lower{grid-template-columns:1fr}}@media(max-width:600px){main{padding-top:22px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.panel{padding:14px}.metric{min-height:100px}.heat{gap:3px}.heat span{font-size:9px}}@media(prefers-reduced-motion:reduce){.fill,.cell{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand"><span class="mark" aria-hidden="true">☕︎</span>Counter</div><span class="sample">Simulated data</span></header>
+<div class="heading"><div><h1>Sales overview</h1><p id="dates"></p></div><div class="switch" role="group" aria-label="Date range"><button data-days="7" aria-pressed="false">7 days</button><button data-days="30" aria-pressed="false">30 days</button><button data-days="90" aria-pressed="true">90 days</button></div></div>
+<section class="metrics" aria-label="Sales summary">
+<div class="panel metric"><div class="label">Total sales</div><div class="value" id="sales"></div><div class="detail">Across all three shops</div></div>
+<div class="panel metric"><div class="label">Orders</div><div class="value" id="orders"></div><div class="detail">Completed transactions</div></div>
+<div class="panel metric"><div class="label">Average order</div><div class="value" id="average"></div><div class="detail">Sales per transaction</div></div>
+<div class="panel metric"><div class="label">Best-selling drink</div><div class="value" id="favorite"></div><div class="detail" id="units"></div></div>
+</section>
+<section class="panel"><div class="chart-head"><div><h2>Daily sales</h2><p>Revenue by shop</p></div><div class="legend" id="legend"></div></div><div class="plot"><canvas id="chart" tabindex="0" aria-label="Daily sales by shop. Use the left and right arrow keys to inspect dates."></canvas><div class="tip" id="tip" role="status" hidden></div></div></section>
+<div class="lower">
+<section class="panel"><div class="chart-head"><div><h2>Best-selling drinks</h2><p>Drinks sold across all shops</p></div></div><div class="bars" id="bars"></div></section>
+<section class="panel"><div class="chart-head"><div><h2>Busiest hours</h2><p>Average orders by weekday and hour, across all shops</p></div></div><div class="heat" id="heat"></div><div class="foot">Quieter <span class="scale" id="scale"></span> Busier</div></section>
+</div>
+<p class="footer">Harbor · Station · Park</p>
+</main>
+<script>
+const byId = id => document.getElementById(id);
+const shops = ['Harbor', 'Station', 'Park'];
+const colors = ['#d4ed9a', '#eab087', '#a5b9ea'];
+const drinks = ['Latte', 'Cappuccino', 'Cold Brew', 'Americano', 'Flat White'];
+const prices = [5.25, 4.75, 5.35, 3.65, 5.05];
+const weekday = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const money = new Intl.NumberFormat('en-US', {style:'currency',currency:'USD',maximumFractionDigits:0});
+const exactMoney = new Intl.NumberFormat('en-US', {style:'currency',currency:'USD'});
+const number = new Intl.NumberFormat('en-US');
+const short = new Intl.DateTimeFormat('en-US', {month:'short',day:'numeric'});
+const full = new Intl.DateTimeFormat('en-US', {weekday:'short',month:'short',day:'numeric'});
+const rangeDate = new Intl.DateTimeFormat('en-US', {month:'short',day:'numeric',year:'numeric'});
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+let seed = 18043;
+function random() {
+  seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+  return seed / 4294967296;
+}
+const today = new Date();
+const days = Array.from({length:90}, (_, index) => {
+  const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 90 + index, 12);
+  const day = (date.getDay() + 6) % 7;
+  const weekend = day >= 5;
+  const volume = 0.89 + index / 530 + 0.12 * Math.sin(index * 0.57);
+  const records = shops.map((_, shop) => {
+    const hours = [0.46,1.06,1.2,0.92,0.73,0.77,0.87,0.72,0.61,0.54,0.42,0.29,0.16].map((weight, hour) => {
+      const morning = weekend && hour < 2 ? 0.58 : 1;
+      const lateMorning = weekend && hour >= 3 && hour <= 6 ? 1.35 : 1;
+      const traffic = weekend ? [1.19,0.77,1.25][shop] : [1,1.12,1][shop];
+      return Math.round([22,25,17][shop] * volume * weight * morning * lateMorning * traffic * (0.76 + random() * 0.48));
+    });
+    const orders = hours.reduce((a,b) => a+b,0);
+    const counts = drinks.map((_, drink) => Math.round(orders * [0.34,0.23,0.19,0.15,0.12][drink] * (0.84 + random() * 0.32)));
+    const cents = Math.round(counts.reduce((sum,count,i) => sum + count * prices[i] * 100,0) + orders * (132 + random() * 75));
+    return {hours, orders, counts, cents};
+  });
+  return {date, day, records};
+});
+const heatColor = strength => {
+  const base = [36,43,32], peak = [199,231,130];
+  return 'rgb(' + base.map((value,i) => Math.round(value + (peak[i] - value) * strength)).join(',') + ')';
+};
+byId('legend').innerHTML = shops.map((shop,i) => '<span><i style="--color:'+colors[i]+'"></i>'+shop+'</span>').join('');
+byId('scale').innerHTML = [0,.25,.5,.75,1].map(level => '<i style="background:'+heatColor(level)+'"></i>').join('');
+const hourName = hour => (hour % 12 || 12) + (hour < 12 ? ' AM' : ' PM');
+const heat = byId('heat');
+heat.append(document.createElement('span'));
+for(let i=0;i<13;i++){
+  const label = document.createElement('span');
+  label.textContent = i % 3 === 0 ? hourName(i+6) : '';
+  heat.append(label);
+}
+const cells = weekday.map(day => {
+  const label = document.createElement('span');
+  label.textContent = day;
+  heat.append(label);
+  return Array.from({length:13}, () => {
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    cell.setAttribute('role','img');
+    heat.append(cell);
+    return cell;
+  });
+});
+const barRows = drinks.map(() => {
+  const row = document.createElement('div');
+  row.innerHTML = '<div class="bar-label"><span></span><span></span></div><div class="track"><div class="fill"></div></div>';
+  byId('bars').append(row);
+  return row;
+});
+const canvas = byId('chart'), ctx = canvas.getContext('2d'), tip = byId('tip');
+let selected = [], frame, plotted, geometry, active = null;
+function draw(series) {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w || !h) return;
+  const ratio = devicePixelRatio || 1;
+  const pixelWidth = Math.round(w * ratio), pixelHeight = Math.round(h * ratio);
+  if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+    canvas.width = pixelWidth;
+    canvas.height = pixelHeight;
+  }
+  ctx.setTransform(ratio,0,0,ratio,0,0);
+  ctx.clearRect(0,0,w,h);
+  const left=49, right=w-12, top=13, bottom=h-28, ceiling=2000;
+  const x = fraction => left + fraction * (right-left);
+  const y = value => bottom - value / ceiling * (bottom-top);
+  geometry = {left,right};
+  ctx.font='11px system-ui';
+  ctx.textBaseline='middle';
+  for(let value=0;value<=ceiling;value+=500){
+    ctx.strokeStyle='#30362c';
+    ctx.beginPath();ctx.moveTo(left,y(value));ctx.lineTo(right,y(value));ctx.stroke();
+    ctx.fillStyle='#a2a699';ctx.textAlign='right';ctx.fillText(money.format(value),left-8,y(value));
+  }
+  const ticks = Math.min(selected.length, w < 480 ? 4 : 7);
+  for(let i=0;i<ticks;i++){
+    const index = Math.round(i*(selected.length-1)/(ticks-1));
+    ctx.textAlign = i === 0 ? 'left' : i === ticks-1 ? 'right' : 'center';
+    ctx.fillText(short.format(selected[index].date),x(index/(selected.length-1)),h-9);
+  }
+  series.forEach((values,shop) => {
+    ctx.strokeStyle=colors[shop];ctx.lineWidth=2.15;ctx.lineJoin='round';
+    ctx.beginPath();
+    values.forEach((value,i) => {
+      const px=x(i/(values.length-1)), py=y(value);
+      if(i===0) ctx.moveTo(px,py);
+      else ctx.lineTo(px,py);
+    });
+    ctx.stroke();
+  });
+  if(active !== null){
+    const fraction = active/(selected.length-1), px=x(fraction);
+    ctx.strokeStyle='#777f6e';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(px,top);ctx.lineTo(px,bottom);ctx.stroke();
+    series.forEach((values,i) => {
+      ctx.fillStyle=colors[i];ctx.beginPath();ctx.arc(px,y(values[Math.round(fraction*178)]),4,0,Math.PI*2);ctx.fill();
+    });
+    tip.style.left = Math.max(0,Math.min(w-tip.offsetWidth,px+13))+'px';
+    tip.style.top = '5px';
+  }
+}
+function inspect(index) {
+  active = Math.max(0, Math.min(selected.length-1,index));
+  const row = selected[active];
+  const total = row.records.reduce((sum, record) => sum + record.cents, 0);
+  tip.innerHTML = '<strong>'+full.format(row.date)+'</strong>'+shops.map((shop,i) =>
+    '<div><span style="color:'+colors[i]+'">'+shop+'</span><span>'+exactMoney.format(row.records[i].cents/100)+'</span></div>').join('')+
+    '<div><b>Total</b><b>'+exactMoney.format(total/100)+'</b></div>';
+  tip.hidden = false;
+  draw(plotted);
+}
+function clearTip(){
+  active=null;
+  tip.hidden=true;
+  if(plotted) draw(plotted);
+}
+canvas.addEventListener('pointermove', event => {
+  if(!geometry) return;
+  const x = event.clientX-canvas.getBoundingClientRect().left;
+  inspect(Math.round((x-geometry.left)/(geometry.right-geometry.left)*(selected.length-1)));
+});
+canvas.addEventListener('pointerleave',clearTip);
+canvas.addEventListener('blur',clearTip);
+canvas.addEventListener('keydown',event=>{
+  if(event.key==='Escape') clearTip();
+  if(event.key==='ArrowLeft'||event.key==='ArrowRight'){
+    event.preventDefault();
+    inspect(active===null ? selected.length-1 : active+(event.key==='ArrowLeft'?-1:1));
+  }
+});
+function update(count){
+  cancelAnimationFrame(frame);
+  active=null;
+  tip.hidden=true;
+  selected=days.slice(-count);
+  document.querySelectorAll('[data-days]').forEach(button => button.setAttribute('aria-pressed',+button.dataset.days===count));
+  byId('dates').textContent=rangeDate.formatRange(selected[0].date,selected.at(-1).date);
+  let cents=0, orders=0;
+  const totals=drinks.map(()=>0);
+  const occurrences=weekday.map(()=>0);
+  const hours=weekday.map(()=>Array(13).fill(0));
+  for(const row of selected){
+    occurrences[row.day]++;
+    for(const record of row.records){
+      cents+=record.cents;
+      orders+=record.orders;
+      record.counts.forEach((value,i)=>totals[i]+=value);
+      record.hours.forEach((value,i)=>hours[row.day][i]+=value);
+    }
+  }
+  const ranking=drinks.map((name,i)=>({name, count:totals[i]})).sort((a,b)=>b.count-a.count);
+  byId('sales').textContent=money.format(cents/100);
+  byId('orders').textContent=number.format(orders);
+  byId('average').textContent=exactMoney.format(cents/100/orders);
+  byId('favorite').textContent=ranking[0].name;
+  byId('units').textContent=number.format(ranking[0].count)+' sold';
+  ranking.forEach((drink,i)=>{
+    const row=barRows[i];
+    row.querySelector('.bar-label span').textContent=drink.name;
+    row.querySelector('.bar-label span:last-child').textContent=number.format(drink.count);
+    row.querySelector('.fill').style.width=100*drink.count/ranking[0].count+'%';
+  });
+  cells.forEach((row,day)=>row.forEach((cell,hour)=>{
+    const average=hours[day][hour]/occurrences[day];
+    cell.style.backgroundColor=heatColor(Math.min(1,average/105));
+    cell.title=weekday[day]+' · '+hourName(hour+6)+' · '+average.toFixed(1)+' average orders';
+    cell.setAttribute('aria-label',cell.title);
+  }));
+  const target=shops.map((_,shop)=>Array.from({length:179},(_,i)=>{
+    const position=i/178*(count-1), floor=Math.floor(position);
+    const from=selected[floor].records[shop].cents/100;
+    const to=selected[Math.min(floor+1,count-1)].records[shop].cents/100;
+    return from+(to-from)*(position-floor);
+  }));
+  if(!plotted||reduced.matches){
+    plotted=target;
+    draw(plotted);
+    return;
+  }
+  const start=plotted, began=performance.now();
+  function animate(now){
+    const progress=Math.min(1,Math.max(0,(now-began)/550));
+    const eased=1-(1-progress)**3;
+    plotted=target.map((line,shop)=>line.map((value,i)=>start[shop][i]+(value-start[shop][i])*eased));
+    draw(plotted);
+    if(progress<1) frame=requestAnimationFrame(animate);
+  }
+  frame=requestAnimationFrame(animate);
+}
+document.querySelectorAll('[data-days]').forEach(button=>button.addEventListener('click',()=>update(+button.dataset.days)));
+update(90);
+new ResizeObserver(()=>draw(plotted)).observe(canvas);
+</script>
+</body>
+</html>

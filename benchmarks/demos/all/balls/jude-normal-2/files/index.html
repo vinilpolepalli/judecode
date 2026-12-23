@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ball Pit</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #12141c; }
+  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; cursor: crosshair; }
+  .hud {
+    position: fixed; font: 600 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: #e8ebf5; background: rgba(20, 24, 36, 0.65); padding: 6px 12px; border-radius: 8px;
+    pointer-events: none; user-select: none; -webkit-user-select: none;
+  }
+  #count { top: 12px; left: 12px; font-variant-numeric: tabular-nums; }
+  #grav { top: 12px; right: 12px; display: flex; align-items: center; gap: 8px; }
+  #arrow { display: inline-block; font-size: 20px; line-height: 1; transition: transform 0.15s; }
+  #help { bottom: 12px; left: 12px; font-weight: 400; opacity: 0.85; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud" id="count">Balls: 0</div>
+<div class="hud" id="grav">Gravity <span id="arrow">&#8595;</span></div>
+<div class="hud" id="help">Click: drop a ball &middot; Hold &amp; drag: pour &middot; Arrows: gravity &middot; Space: kick &middot; C: clear</div>
+<script>
+"use strict";
+
+// ---- sim ----
+const sim = {
+  w: 800, h: 600,
+  gx: 0, gy: 1,
+  G: 1800,            // gravity strength, px/s^2
+  maxBalls: 800,      // updated on resize to fit the window
+  minR: 10, maxR: 36,
+  eBall: 0.55,        // bounciness between balls
+  eWall: 0.5,         // bounciness against walls
+  muBall: 0.3,        // friction between balls
+  muWall: 0.5,        // friction against walls
+  restSpeed: 120,     // impacts slower than this don't bounce
+  iterations: 12,
+  posIterations: 4,
+  sleepSpeed: 40,     // slower than this for a moment counts as resting
+  balls: []
+};
+
+function addBall(x, y, vx, vy) {
+  const r = sim.minR + Math.random() * (sim.maxR - sim.minR);
+  const hue = Math.floor(Math.random() * 360);
+  const m = r * r;
+  const b = {
+    x, y, vx, vy, r, m, im: 1 / m,
+    a: Math.random() * Math.PI * 2, w: 0,
+    color: "hsl(" + hue + ",80%,56%)",
+    dark: "hsl(" + hue + ",80%,36%)",
+    contact: false, still: 0
+  };
+  sim.balls.push(b);
+  if (sim.balls.length > sim.maxBalls) sim.balls.shift();
+  return b;
+}
+
+function hitWall(b, nx, ny) {
+  b.contact = true;
+  const vn = b.vx * nx + b.vy * ny;
+  if (vn >= 0) return;
+  const e = -vn > sim.restSpeed ? sim.eWall : 0;
+  const dvn = -(1 + e) * vn;
+  b.vx += nx * dvn;
+  b.vy += ny * dvn;
+  // friction at the contact point (couples to spin, which makes balls roll)
+  const tx = -ny, ty = nx;
+  const rx = -nx * b.r, ry = -ny * b.r;
+  const vt = (b.vx - b.w * ry) * tx + (b.vy + b.w * rx) * ty;
+  let jt = -vt / 3;
+  const lim = sim.muWall * dvn;
+  if (jt > lim) jt = lim; else if (jt < -lim) jt = -lim;
+  b.vx += tx * jt;
+  b.vy += ty * jt;
+  b.w += -2 * jt / b.r;
+}
+
+function separate(a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const rr = a.r + b.r;
+  const d2 = dx * dx + dy * dy;
+  if (d2 >= rr * rr) return;
+  let d = Math.sqrt(d2), nx, ny;
+  if (d < 1e-6) { nx = 1; ny = 0; d = 0; } else { nx = dx / d; ny = dy / d; }
+  const corr = (rr - d) * 0.5 / (a.im + b.im);
+  a.x -= nx * corr * a.im; a.y -= ny * corr * a.im;
+  b.x += nx * corr * b.im; b.y += ny * corr * b.im;
+}
+
+function collide(a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const rr = a.r + b.r;
+  const d2 = dx * dx + dy * dy;
+  if (d2 >= rr * rr) return;
+  let d = Math.sqrt(d2), nx, ny;
+  if (d < 1e-6) { nx = 1; ny = 0; d = 0; } else { nx = dx / d; ny = dy / d; }
+  const imSum = a.im + b.im;
+  a.contact = b.contact = true;
+
+  const ax = nx * a.r, ay = ny * a.r;
+  const bx = -nx * b.r, by = -ny * b.r;
+  const rvx = (b.vx - b.w * by) - (a.vx - a.w * ay);
+  const rvy = (b.vy + b.w * bx) - (a.vy + a.w * ax);
+  const vn = rvx * nx + rvy * ny;
+  if (vn >= 0) return;
+  const e = -vn > sim.restSpeed ? sim.eBall : 0;
+  const jn = -(1 + e) * vn / imSum;
+  a.vx -= nx * jn * a.im; a.vy -= ny * jn * a.im;
+  b.vx += nx * jn * b.im; b.vy += ny * jn * b.im;
+
+  const tx = -ny, ty = nx;
+  const vt = rvx * tx + rvy * ty;
+  let jt = -vt / (3 * imSum);
+  const lim = sim.muBall * jn;
+  if (jt > lim) jt = lim; else if (jt < -lim) jt = -lim;
+  a.vx -= tx * jt * a.im; a.vy -= ty * jt * a.im;
+  b.vx += tx * jt * b.im; b.vy += ty * jt * b.im;
+  a.w -= 2 * a.im * jt / a.r;
+  b.w -= 2 * b.im * jt / b.r;
+}
+
+let head = new Int32Array(0), next = new Int32Array(0);
+let cx = new Int32Array(0), cy = new Int32Array(0);
+const pairs = [];
+
+function findPairs() {
+  const balls = sim.balls, n = balls.length;
+  const cs = sim.maxR * 2;
+  const cols = Math.ceil(sim.w / cs) + 1, rows = Math.ceil(sim.h / cs) + 1;
+  if (head.length < cols * rows) head = new Int32Array(cols * rows);
+  if (next.length < n) next = new Int32Array(n + 256);
+  head.fill(-1, 0, cols * rows);
+  if (cx.length < n) { cx = new Int32Array(n + 256); cy = new Int32Array(n + 256); }
+  for (let i = 0; i < n; i++) {
+    const b = balls[i];
+    const x = Math.min(cols - 1, Math.max(0, Math.floor(b.x / cs)));
+    const y = Math.min(rows - 1, Math.max(0, Math.floor(b.y / cs)));
+    cx[i] = x; cy[i] = y;
+    const c = y * cols + x;
+    next[i] = head[c];
+    head[c] = i;
+  }
+  pairs.length = 0;
+  const off = [[0, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
+  for (let i = 0; i < n; i++) {
+    const a = balls[i];
+    for (let k = 0; k < 5; k++) {
+      const x = cx[i] + off[k][0], y = cy[i] + off[k][1];
+      if (x < 0 || x >= cols || y >= rows) continue;
+      let j = head[y * cols + x];
+      if (k === 0) { while (j !== -1 && j >= i) j = next[j]; }
+      while (j !== -1) {
+        const b = balls[j];
+        const dx = b.x - a.x, dy = b.y - a.y, rr = a.r + b.r + 2;
+        if (dx * dx + dy * dy < rr * rr) {
+          pairs.push(a, b);
+          if (dx * dx + dy * dy < (rr - 1) * (rr - 1)) a.contact = b.contact = true;
+        }
+        j = next[j];
+        if (k === 0) { while (j !== -1 && j >= i) j = next[j]; }
+      }
+    }
+  }
+}
+
+function wallsVel(b, W, H) {
+  const r = b.r;
+  if (b.x <= r) hitWall(b, 1, 0);
+  else if (b.x >= W - r) hitWall(b, -1, 0);
+  if (b.y <= r) hitWall(b, 0, 1);
+  else if (b.y >= H - r) hitWall(b, 0, -1);
+}
+
+function step(h) {
+  const balls = sim.balls, n = balls.length;
+  const gx = sim.gx * sim.G * h, gy = sim.gy * sim.G * h;
+  for (let i = 0; i < n; i++) {
+    const b = balls[i];
+    if (b.contact) {
+      // light rolling resistance so things come to rest
+      const dv = 1 - 0.5 * h, dw = 1 - 2 * h;
+      b.vx *= dv; b.vy *= dv; b.w *= dw;
+    }
+    b.contact = false;
+    b.vx += gx; b.vy += gy;
+    b.x += b.vx * h; b.y += b.vy * h;
+    b.a += b.w * h;
+  }
+  findPairs();
+  const W = sim.w, H = sim.h;
+  for (let it = 0; it < sim.iterations; it++) {
+    for (let p = 0; p < pairs.length; p += 2) collide(pairs[p], pairs[p + 1]);
+    for (let i = 0; i < n; i++) wallsVel(balls[i], W, H);
+  }
+  // balls that have been resting for a moment are held still, so piles settle
+  for (let i = 0; i < n; i++) {
+    const b = balls[i];
+    if (b.contact && b.vx * b.vx + b.vy * b.vy < sim.sleepSpeed * sim.sleepSpeed &&
+        Math.abs(b.w) * b.r < sim.sleepSpeed) {
+      b.still += h;
+      if (b.still > 0.3) { b.vx = b.vy = b.w = 0; }
+    } else {
+      b.still = 0;
+    }
+  }
+  for (let it = 0; it < sim.posIterations; it++) {
+    for (let p = 0; p < pairs.length; p += 2) separate(pairs[p], pairs[p + 1]);
+    for (let i = 0; i < n; i++) {
+      const b = balls[i], r = b.r;
+      if (b.x < r) b.x = r; else if (b.x > W - r) b.x = W - r;
+      if (b.y < r) b.y = r; else if (b.y > H - r) b.y = H - r;
+    }
+  }
+}
+
+function kick() {
+  for (const b of sim.balls) {
+    const ang = Math.random() * Math.PI * 2;
+    const s = 500 + Math.random() * 900;
+    b.still = 0;
+    b.vx += Math.cos(ang) * s - sim.gx * 900;
+    b.vy += Math.sin(ang) * s - sim.gy * 900;
+    b.w += (Math.random() - 0.5) * 20;
+  }
+}
+
+// ---- ui ----
+const canvas = document.getElementById("c");
+const ctx = canvas.getContext("2d");
+const countEl = document.getElementById("count");
+const arrowEl = document.getElementById("arrow");
+let dpr = 1, shownCount = -1;
+
+function resize() {
+  dpr = window.devicePixelRatio || 1;
+  sim.w = window.innerWidth;
+  sim.h = window.innerHeight;
+  const ballArea = Math.PI * (sim.minR * sim.minR + sim.minR * sim.maxR + sim.maxR * sim.maxR) / 3;
+  sim.maxBalls = Math.max(100, Math.min(1200, Math.floor(sim.w * sim.h * 0.45 / ballArea)));
+  while (sim.balls.length > sim.maxBalls) sim.balls.shift();
+  canvas.width = Math.round(sim.w * dpr);
+  canvas.height = Math.round(sim.h * dpr);
+}
+window.addEventListener("resize", resize);
+resize();
+
+// pointer: click drops one ball, holding pours a stream
+const pointer = { down: false, x: 0, y: 0, timer: 0 };
+const POUR_INTERVAL = 0.03;
+
+function spawnAtPointer(jitter) {
+  const j = jitter ? 8 : 0;
+  addBall(
+    pointer.x + (Math.random() - 0.5) * j,
+    pointer.y + (Math.random() - 0.5) * j,
+    (Math.random() - 0.5) * 60 + sim.gx * 250,
+    (Math.random() - 0.5) * 60 + sim.gy * 250
+  );
+}
+
+canvas.addEventListener("pointerdown", e => {
+  if (e.button !== 0 && e.pointerType === "mouse") return;
+  canvas.setPointerCapture(e.pointerId);
+  pointer.down = true;
+  pointer.x = e.clientX; pointer.y = e.clientY;
+  pointer.timer = 0;
+  spawnAtPointer(false);
+});
+canvas.addEventListener("pointermove", e => { pointer.x = e.clientX; pointer.y = e.clientY; });
+const release = () => { pointer.down = false; };
+canvas.addEventListener("pointerup", release);
+canvas.addEventListener("pointercancel", release);
+window.addEventListener("blur", () => { release(); held.clear(); });
+
+// keyboard
+const held = new Set();
+const ARROWS = {
+  ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]
+};
+function setGravity(x, y) {
+  const len = Math.hypot(x, y);
+  if (!len) return;
+  sim.gx = x / len; sim.gy = y / len;
+  for (const b of sim.balls) b.still = 0;
+  arrowEl.style.transform = "rotate(" + (Math.atan2(sim.gy, sim.gx) * 180 / Math.PI - 90) + "deg)";
+}
+window.addEventListener("keydown", e => {
+  if (ARROWS[e.key]) {
+    e.preventDefault();
+    held.add(e.key);
+    let x = 0, y = 0;
+    for (const k of held) { x += ARROWS[k][0]; y += ARROWS[k][1]; }
+    setGravity(x, y);
+  } else if (e.key === " ") {
+    e.preventDefault();
+    if (!e.repeat) kick();
+  } else if ((e.key === "c" || e.key === "C") && !e.ctrlKey && !e.metaKey) {
+    sim.balls.length = 0;
+  }
+});
+window.addEventListener("keyup", e => { held.delete(e.key); });
+setGravity(0, 1);
+
+function draw() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = "#12141c";
+  ctx.fillRect(0, 0, sim.w, sim.h);
+  const balls = sim.balls;
+  for (let i = 0; i < balls.length; i++) {
+    const b = balls[i], r = b.r;
+    ctx.fillStyle = b.color;
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, r, 0, 6.2832);
+    ctx.fill();
+    // spin marker so rolling is visible
+    ctx.fillStyle = b.dark;
+    ctx.beginPath();
+    ctx.arc(b.x + Math.cos(b.a) * r * 0.6, b.y + Math.sin(b.a) * r * 0.6, r * 0.2, 0, 6.2832);
+    ctx.fill();
+    // fixed highlight
+    ctx.fillStyle = "rgba(255,255,255,0.28)";
+    ctx.beginPath();
+    ctx.arc(b.x - r * 0.35, b.y - r * 0.35, r * 0.28, 0, 6.2832);
+    ctx.fill();
+  }
+  if (balls.length !== shownCount) {
+    shownCount = balls.length;
+    countEl.textContent = "Balls: " + shownCount;
+  }
+}
+
+const H = 1 / 180;
+let acc = 0, last = performance.now();
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, 0.05);
+  last = now;
+  if (pointer.down) {
+    pointer.timer += dt;
+    while (pointer.timer >= POUR_INTERVAL) {
+      pointer.timer -= POUR_INTERVAL;
+      spawnAtPointer(true);
+    }
+  }
+  acc += dt;
+  let steps = 0;
+  while (acc >= H && steps < 6) { step(H); acc -= H; steps++; }
+  if (steps === 6) acc = 0;
+  draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

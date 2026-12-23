@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Solar System</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #02030a; }
+  canvas { position: fixed; left: 0; top: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+  canvas.drag { cursor: grabbing; }
+  #labels { position: fixed; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
+  #labels.off { display: none; }
+  .label { position: absolute; left: 0; top: 0; white-space: nowrap; color: #e6eeff; font: 13px/1 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: 0.04em; text-shadow: 0 0 3px #000, 0 0 6px #000; will-change: transform; }
+  #hud { position: fixed; left: 14px; bottom: 12px; color: rgba(210, 222, 255, 0.7); font: 12px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; text-shadow: 0 0 4px #000; pointer-events: none; user-select: none; }
+  #hud b { color: #fff; font-weight: 600; }
+  #paused { position: fixed; right: 14px; top: 12px; color: #ffd98a; font: 600 13px/1 system-ui, sans-serif; letter-spacing: 0.15em; text-shadow: 0 0 6px #000; pointer-events: none; display: none; }
+  #nogl { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; color: #ddd; font: 16px system-ui, sans-serif; text-align: center; padding: 20px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="labels"></div>
+<div id="hud">
+  <div><b>Drag</b> to look around &nbsp;·&nbsp; <b>Scroll</b> to zoom</div>
+  <div><b>L</b> names: <span id="hud-l">on</span> &nbsp;·&nbsp; <b>Space</b> <span id="hud-s">pause</span></div>
+</div>
+<div id="paused">PAUSED</div>
+<div id="nogl">Sorry, your browser could not start WebGL, which this page needs.</div>
+
+<script id="noise" type="x-shader/x-fragment">
+float hash(vec3 p) {
+  p = fract(p * 0.3183099 + 0.1);
+  p *= 17.0;
+  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+float noise(vec3 x) {
+  vec3 i = floor(x);
+  vec3 f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hash(i), hash(i + vec3(1.0, 0.0, 0.0)), f.x),
+                 mix(hash(i + vec3(0.0, 1.0, 0.0)), hash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+             mix(mix(hash(i + vec3(0.0, 0.0, 1.0)), hash(i + vec3(1.0, 0.0, 1.0)), f.x),
+                 mix(hash(i + vec3(0.0, 1.0, 1.0)), hash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
+}
+float fbm(vec3 p) {
+  float s = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 5; i++) {
+    s += a * noise(p);
+    p = p * 2.03 + vec3(1.7, 9.2, 3.1);
+    a *= 0.5;
+  }
+  return s;
+}
+</script>
+
+<script id="vs-body" type="x-shader/x-vertex">
+attribute vec3 aPos;
+uniform mat4 uVP;
+uniform mat4 uModel;
+varying vec3 vLocal;
+varying vec3 vWorld;
+varying vec3 vNormal;
+void main() {
+  vLocal = aPos;
+  vec4 w = uModel * vec4(aPos, 1.0);
+  vWorld = w.xyz;
+  vNormal = mat3(uModel) * aPos;
+  gl_Position = uVP * w;
+}
+</script>
+
+<script id="fs-planet" type="x-shader/x-fragment">
+varying vec3 vLocal;
+varying vec3 vWorld;
+varying vec3 vNormal;
+uniform vec3 uCam;
+uniform vec3 uColA;
+uniform vec3 uColB;
+uniform vec3 uAtmoCol;
+uniform float uBand;
+uniform float uFreq;
+uniform float uNoise;
+uniform float uMode;
+uniform float uAtmo;
+
+void main() {
+  vec3 p = normalize(vLocal);
+  vec3 col;
+  if (uMode < 0.5 || uMode > 1.5) {
+    vec3 q = p * uNoise;
+    q.y *= mix(1.0, 3.5, uBand);
+    float n = fbm(q);
+    float w = p.y * uFreq + (n - 0.5) * uBand * 5.0;
+    float b = sin(w) * 0.5 + 0.5;
+    float t = mix(n, b * 0.7 + n * 0.3, uBand);
+    t = smoothstep(0.2, 0.8, t);
+    col = mix(uColA, uColB, t);
+    if (uMode > 1.5) {
+      float cap = smoothstep(0.86, 0.92, abs(p.y) + (n - 0.5) * 0.15);
+      col = mix(col, vec3(0.95, 0.93, 0.9), cap);
+    }
+  } else {
+    float n = fbm(p * 2.6);
+    float land = smoothstep(0.52, 0.55, n);
+    vec3 ocean = mix(vec3(0.02, 0.1, 0.32), vec3(0.05, 0.28, 0.58), fbm(p * 7.0));
+    vec3 ground = mix(vec3(0.17, 0.4, 0.15), vec3(0.58, 0.5, 0.3), smoothstep(0.45, 0.7, fbm(p * 5.0 + 3.0)));
+    col = mix(ocean, ground, land);
+    float ice = smoothstep(0.84, 0.92, abs(p.y) + (n - 0.5) * 0.2);
+    col = mix(col, vec3(0.95), ice);
+    float cl = smoothstep(0.5, 0.72, fbm(p * 4.0 + vec3(5.0, 1.0, 2.0)));
+    col = mix(col, vec3(1.0), cl * 0.85);
+  }
+  vec3 N = normalize(vNormal);
+  vec3 L = normalize(-vWorld);
+  vec3 V = normalize(uCam - vWorld);
+  float d = max(dot(N, L), 0.0);
+  float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+  vec3 lit = col * (0.03 + 1.2 * d);
+  lit += uAtmoCol * rim * uAtmo * (0.12 + d);
+  gl_FragColor = vec4(lit, 1.0);
+}
+</script>
+
+<script id="fs-sun" type="x-shader/x-fragment">
+varying vec3 vLocal;
+varying vec3 vWorld;
+varying vec3 vNormal;
+uniform vec3 uCam;
+uniform float uTime;
+void main() {
+  vec3 p = normalize(vLocal);
+  float t = uTime * 0.05;
+  float n = fbm(p * 3.0 + vec3(t, -t * 0.7, t * 0.5));
+  float n2 = fbm(p * 9.0 - vec3(t * 1.5, t, 0.0));
+  float h = n * 0.65 + n2 * 0.35;
+  vec3 col = mix(vec3(1.0, 0.35, 0.03), vec3(1.0, 0.85, 0.35), smoothstep(0.3, 0.7, h));
+  col = mix(col, vec3(1.0, 0.97, 0.8), smoothstep(0.6, 0.85, h) * 0.6);
+  float mu = max(dot(normalize(vNormal), normalize(uCam - vWorld)), 0.0);
+  col *= mix(0.55, 1.0, sqrt(mu));
+  gl_FragColor = vec4(col * 1.25, 1.0);
+}
+</script>
+
+<script id="fs-ring" type="x-shader/x-fragment">
+varying vec3 vLocal;
+varying vec3 vWorld;
+varying vec3 vNormal;
+uniform vec3 uCenter;
+uniform float uRadius;
+uniform float uInner;
+uniform float uOuter;
+void main() {
+  float r = length(vLocal.xz);
+  float t = (r - uInner) / (uOuter - uInner);
+  float a = 0.22 * smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.17, 0.2, t));
+  a += 0.92 * smoothstep(0.18, 0.22, t) * (1.0 - smoothstep(0.52, 0.55, t));
+  a += 0.7 * smoothstep(0.62, 0.65, t) * (1.0 - smoothstep(0.97, 1.0, t));
+  a *= 0.75 + 0.25 * sin(r * 150.0) * sin(r * 61.0 + 2.0);
+  a *= 1.0 - 0.9 * smoothstep(0.915, 0.925, t) * (1.0 - smoothstep(0.935, 0.945, t));
+  vec3 col = mix(vec3(0.6, 0.52, 0.42), vec3(0.93, 0.85, 0.68), clamp(a * 1.2, 0.0, 1.0));
+  vec3 L = normalize(-vWorld);
+  vec3 oc = uCenter - vWorld;
+  float tc = dot(oc, L);
+  float dist = length(oc - L * tc);
+  float sh = 1.0;
+  if (tc > 0.0) sh = smoothstep(uRadius * 0.96, uRadius * 1.04, dist);
+  col *= 0.12 + 0.95 * sh;
+  gl_FragColor = vec4(col, a);
+}
+</script>
+
+<script id="vs-orbit" type="x-shader/x-vertex">
+attribute vec3 aPos;
+uniform mat4 uVP;
+uniform float uRadius;
+void main() {
+  gl_Position = uVP * vec4(aPos * uRadius, 1.0);
+}
+</script>
+
+<script id="fs-orbit" type="x-shader/x-fragment">
+void main() {
+  gl_FragColor = vec4(0.55, 0.65, 0.9, 0.22);
+}
+</script>
+
+<script id="vs-stars" type="x-shader/x-vertex">
+attribute vec3 aPos;
+attribute vec3 aColor;
+attribute vec2 aMisc;
+uniform mat4 uVP;
+uniform float uTime;
+uniform float uDpr;
+varying vec3 vCol;
+void main() {
+  gl_Position = uVP * vec4(aPos * 1500.0, 1.0);
+  float tw = 0.8 + 0.2 * sin(uTime * (0.8 + aMisc.y * 2.0) + aMisc.y * 60.0);
+  vCol = aColor * tw;
+  gl_PointSize = aMisc.x * uDpr;
+}
+</script>
+
+<script id="fs-stars" type="x-shader/x-fragment">
+varying vec3 vCol;
+void main() {
+  float d = length(gl_PointCoord - 0.5) * 2.0;
+  float a = clamp(1.0 - d, 0.0, 1.0);
+  a = pow(a, 1.4) * 1.4;
+  gl_FragColor = vec4(vCol * a, 1.0);
+}
+</script>
+
+<script id="vs-glow" type="x-shader/x-vertex">
+attribute vec2 aPos;
+uniform mat4 uVP;
+uniform vec3 uRight;
+uniform vec3 uUp;
+uniform float uSize;
+varying vec2 vUV;
+void main() {
+  vUV = aPos;
+  vec3 w = (uRight * aPos.x + uUp * aPos.y) * uSize;
+  gl_Position = uVP * vec4(w, 1.0);
+}
+</script>
+
+<script id="fs-glow" type="x-shader/x-fragment">
+varying vec2 vUV;
+void main() {
+  float r = length(vUV);
+  float core = exp(-r * r * 60.0);
+  float g = core + exp(-r * 6.0) * 0.45 + exp(-r * 2.2) * 0.07;
+  g *= 1.0 - smoothstep(0.7, 1.0, r);
+  vec3 c = mix(vec3(1.0, 0.45, 0.1), vec3(1.0, 0.88, 0.6), core);
+  gl_FragColor = vec4(c * g, 1.0);
+}
+</script>
+
+<script>
+(function () {
+  'use strict';
+
+  var canvas = document.getElementById('c');
+  var gl = canvas.getContext('webgl', { antialias: true, alpha: false, powerPreference: 'high-performance' });
+  if (!gl) { document.getElementById('nogl').style.display = 'flex'; return; }
+
+  function src(id) { return document.getElementById(id).textContent; }
+  var FS_HEAD = '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n';
+  var NOISE = src('noise');
+
+  function compile(type, text) {
+    var sh = gl.createShader(type);
+    gl.shaderSource(sh, text);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+    return sh;
+  }
+  function program(vs, fs) {
+    var p = gl.createProgram();
+    gl.attachShader(p, compile(gl.VERTEX_SHADER, vs));
+    gl.attachShader(p, compile(gl.FRAGMENT_SHADER, FS_HEAD + fs));
+    gl.bindAttribLocation(p, 0, 'aPos');
+    gl.bindAttribLocation(p, 1, 'aColor');
+    gl.bindAttribLocation(p, 2, 'aMisc');
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    var u = {};
+    var n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (var i = 0; i < n; i++) {
+      var info = gl.getActiveUniform(p, i);
+      u[info.name] = gl.getUniformLocation(p, info.name);
+    }
+    return { p: p, u: u };
+  }
+  function use(P) { gl.useProgram(P.p); return P.u; }
+  function attribs(n) {
+    for (var i = 0; i < 3; i++) {
+      if (i < n) gl.enableVertexAttribArray(i); else gl.disableVertexAttribArray(i);
+    }
+  }
+  function buf(target, data) {
+    var b = gl.createBuffer();
+    gl.bindBuffer(target, b);
+    gl.bufferData(target, data, gl.STATIC_DRAW);
+    return b;
+  }
+
+  var VS_BODY = src('vs-body');
+  var progPlanet = program(VS_BODY, NOISE + src('fs-planet'));
+  var progSun = program(VS_BODY, NOISE + src('fs-sun'));
+  var progRing = program(VS_BODY, src('fs-ring'));
+  var progOrbit = program(src('vs-orbit'), src('fs-orbit'));
+  var progStars = program(src('vs-stars'), src('fs-stars'));
+  var progGlow = program(src('vs-glow'), src('fs-glow'));
+
+  /* ---------- matrices (column-major) ---------- */
+  function mul(a, b) {
+    var o = new Float32Array(16);
+    for (var c = 0; c < 4; c++) {
+      for (var r = 0; r < 4; r++) {
+        var s = 0;
+        for (var k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k];
+        o[c * 4 + r] = s;
+      }
+    }
+    return o;
+  }
+  function perspective(fovy, aspect, n, f) {
+    var t = 1 / Math.tan(fovy / 2);
+    return new Float32Array([t / aspect, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0]);
+  }
+  function lookAt(e, c, up) {
+    var zx = e[0] - c[0], zy = e[1] - c[1], zz = e[2] - c[2];
+    var l = Math.hypot(zx, zy, zz); zx /= l; zy /= l; zz /= l;
+    var xx = up[1] * zz - up[2] * zy, xy = up[2] * zx - up[0] * zz, xz = up[0] * zy - up[1] * zx;
+    l = Math.hypot(xx, xy, xz); xx /= l; xy /= l; xz /= l;
+    var yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+    return new Float32Array([
+      xx, yx, zx, 0,
+      xy, yy, zy, 0,
+      xz, yz, zz, 0,
+      -(xx * e[0] + xy * e[1] + xz * e[2]),
+      -(yx * e[0] + yy * e[1] + yz * e[2]),
+      -(zx * e[0] + zy * e[1] + zz * e[2]),
+      1
+    ]);
+  }
+  function translate(x, y, z) { return new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]); }
+  function scale(s) { return new Float32Array([s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, 0, 0, 0, 1]); }
+  function rotY(a) {
+    var c = Math.cos(a), s = Math.sin(a);
+    return new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]);
+  }
+  function rotZ(a) {
+    var c = Math.cos(a), s = Math.sin(a);
+    return new Float32Array([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  }
+
+  /* ---------- geometry ---------- */
+  function makeSphere(seg, rings) {
+    var v = [], idx = [], i, j;
+    for (i = 0; i <= rings; i++) {
+      var th = i / rings * Math.PI, y = Math.cos(th), r = Math.sin(th);
+      for (j = 0; j <= seg; j++) {
+        var ph = j / seg * Math.PI * 2;
+        v.push(r * Math.cos(ph), y, r * Math.sin(ph));
+      }
+    }
+    for (i = 0; i < rings; i++) {
+      for (j = 0; j < seg; j++) {
+        var a = i * (seg + 1) + j, b = a + seg + 1;
+        idx.push(a, b, a + 1, a + 1, b, b + 1);
+      }
+    }
+    return { vb: buf(gl.ARRAY_BUFFER, new Float32Array(v)), ib: buf(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx)), n: idx.length };
+  }
+  function makeRing(inner, outer, seg) {
+    var v = [], idx = [], i;
+    for (i = 0; i <= seg; i++) {
+      var a = i / seg * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+      v.push(c * inner, 0, s * inner, c * outer, 0, s * outer);
+    }
+    for (i = 0; i < seg; i++) {
+      var k = i * 2;
+      idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+    }
+    return { vb: buf(gl.ARRAY_BUFFER, new Float32Array(v)), ib: buf(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx)), n: idx.length };
+  }
+  function makeCircle(seg) {
+    var v = [];
+    for (var i = 0; i < seg; i++) {
+      var a = i / seg * Math.PI * 2;
+      v.push(Math.cos(a), 0, Math.sin(a));
+    }
+    return { vb: buf(gl.ARRAY_BUFFER, new Float32Array(v)), n: seg };
+  }
+
+  var sphere = makeSphere(64, 40);
+  var RING_INNER = 1.25, RING_OUTER = 2.3;
+  var ring = makeRing(RING_INNER, RING_OUTER, 160);
+  var circle = makeCircle(360);
+  var quad = { vb: buf(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1])) };
+
+  /* ---------- stars ---------- */
+  var STAR_COUNT = 12000;
+  var starData = new Float32Array(STAR_COUNT * 8);
+  (function () {
+    var bn = [0.3, 1, 0.2];
+    var bl = Math.hypot(bn[0], bn[1], bn[2]);
+    bn = [bn[0] / bl, bn[1] / bl, bn[2] / bl];
+    for (var i = 0; i < STAR_COUNT; i++) {
+      var x, y, z, l;
+      do {
+        x = Math.random() * 2 - 1; y = Math.random() * 2 - 1; z = Math.random() * 2 - 1;
+        l = x * x + y * y + z * z;
+      } while (l > 1 || l < 0.01);
+      l = Math.sqrt(l); x /= l; y /= l; z /= l;
+      var band = i >= STAR_COUNT * 0.55;
+      if (band) {
+        var k = x * bn[0] + y * bn[1] + z * bn[2];
+        x -= bn[0] * k * 0.88; y -= bn[1] * k * 0.88; z -= bn[2] * k * 0.88;
+        l = Math.hypot(x, y, z); x /= l; y /= l; z /= l;
+      }
+      var m = Math.random();
+      var rr, gg, bb;
+      if (m < 0.15) { rr = 0.7; gg = 0.8; bb = 1.0; }
+      else if (m < 0.55) { rr = 1.0; gg = 1.0; bb = 1.0; }
+      else if (m < 0.85) { rr = 1.0; gg = 0.93; bb = 0.75; }
+      else { rr = 1.0; gg = 0.76; bb = 0.58; }
+      var q = Math.random();
+      var bright = 0.3 + 0.7 * q * q * q;
+      if (band) bright *= 0.7;
+      var size = 1.3 + 2.7 * Math.pow(Math.random(), 7);
+      var o = i * 8;
+      starData[o] = x; starData[o + 1] = y; starData[o + 2] = z;
+      starData[o + 3] = rr * bright; starData[o + 4] = gg * bright; starData[o + 5] = bb * bright;
+      starData[o + 6] = size; starData[o + 7] = Math.random();
+    }
+  })();
+  var starBuf = buf(gl.ARRAY_BUFFER, starData);
+
+  /* ---------- bodies ---------- */
+  function rgb(r, g, b) { return [r, g, b]; }
+  var SUN = { name: 'Sun', r: 5, spin: 0.15 };
+  var PLANETS = [
+    { name: 'Mercury', r: 0.8, orbit: 11, period: 0.24, tilt: 0.03, spin: 0.3, a: rgb(0.64, 0.61, 0.57), b: rgb(0.34, 0.32, 0.3), band: 0, freq: 0, noise: 5, mode: 0, atmo: 0, atmoCol: rgb(0, 0, 0) },
+    { name: 'Venus', r: 1.5, orbit: 15.5, period: 0.615, tilt: 0.05, spin: -0.1, a: rgb(0.95, 0.82, 0.52), b: rgb(0.76, 0.58, 0.33), band: 0.45, freq: 5, noise: 2.5, mode: 0, atmo: 0.5, atmoCol: rgb(1, 0.85, 0.5) },
+    { name: 'Earth', r: 1.6, orbit: 21, period: 1, tilt: 0.41, spin: 1.5, a: rgb(0, 0, 0), b: rgb(0, 0, 0), band: 0, freq: 0, noise: 0, mode: 1, atmo: 1, atmoCol: rgb(0.35, 0.6, 1) },
+    { name: 'Mars', r: 1.1, orbit: 27, period: 1.88, tilt: 0.44, spin: 1.4, a: rgb(0.8, 0.4, 0.22), b: rgb(0.48, 0.21, 0.12), band: 0, freq: 0, noise: 4, mode: 2, atmo: 0.25, atmoCol: rgb(1, 0.6, 0.4) },
+    { name: 'Jupiter', r: 4.2, orbit: 40, period: 11.86, tilt: 0.05, spin: 3, a: rgb(0.9, 0.78, 0.62), b: rgb(0.58, 0.36, 0.24), band: 0.9, freq: 16, noise: 3, mode: 0, atmo: 0.2, atmoCol: rgb(1, 0.85, 0.65) },
+    { name: 'Saturn', r: 3.6, orbit: 56, period: 29.46, tilt: 0.47, spin: 2.7, a: rgb(0.94, 0.85, 0.63), b: rgb(0.72, 0.6, 0.38), band: 0.7, freq: 12, noise: 2.5, mode: 0, atmo: 0.2, atmoCol: rgb(1, 0.9, 0.65), rings: true },
+    { name: 'Uranus', r: 2.5, orbit: 70, period: 84, tilt: 1.71, spin: -1.8, a: rgb(0.72, 0.92, 0.94), b: rgb(0.52, 0.8, 0.86), band: 0.25, freq: 8, noise: 2.5, mode: 0, atmo: 0.6, atmoCol: rgb(0.5, 0.95, 1) },
+    { name: 'Neptune', r: 2.4, orbit: 83, period: 164.8, tilt: 0.49, spin: 2, a: rgb(0.32, 0.47, 0.95), b: rgb(0.15, 0.25, 0.68), band: 0.5, freq: 9, noise: 3, mode: 0, atmo: 0.7, atmoCol: rgb(0.35, 0.5, 1) }
+  ];
+  PLANETS.forEach(function (p, i) {
+    p.speed = 0.2 / Math.sqrt(p.period);
+    p.phase = i * 2.4 + 0.7;
+    p.pos = [0, 0, 0];
+    p.extent = p.rings ? RING_OUTER : 1;
+  });
+  SUN.extent = 1;
+  SUN.pos = [0, 0, 0];
+
+  /* ---------- labels ---------- */
+  var labelsEl = document.getElementById('labels');
+  [SUN].concat(PLANETS).forEach(function (b) {
+    b.el = document.createElement('div');
+    b.el.className = 'label';
+    b.el.textContent = b.name;
+    labelsEl.appendChild(b.el);
+  });
+
+  /* ---------- state & input ---------- */
+  var W = 1, H = 1, dpr = 1;
+  var FOV = 45 * Math.PI / 180;
+  var yaw = 0.6, pitch = 0.45, dist = 220;
+  var tYaw = yaw, tPitch = pitch, tDist = dist;
+  var MIN_DIST = 9, MAX_DIST = 900;
+  var paused = false, showLabels = true, simTime = 0;
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.max(1, Math.round(W * dpr));
+    canvas.height = Math.max(1, Math.round(H * dpr));
+    gl.viewport(0, 0, canvas.width, canvas.height);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+  tDist = dist = Math.max(200, 230 / (W / H));
+
+  var pointers = {}, pointerCount = 0, pinchDist = 0;
+  function pinchDistance() {
+    var ids = Object.keys(pointers);
+    var a = pointers[ids[0]], b = pointers[ids[1]];
+    return Math.hypot(a.x - b.x, a.y - b.y) || 1;
+  }
+  canvas.addEventListener('pointerdown', function (e) {
+    canvas.setPointerCapture(e.pointerId);
+    if (!pointers[e.pointerId]) pointerCount++;
+    pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+    canvas.classList.add('drag');
+    if (pointerCount === 2) pinchDist = pinchDistance();
+  });
+  canvas.addEventListener('pointermove', function (e) {
+    var p = pointers[e.pointerId];
+    if (!p) return;
+    var dx = e.clientX - p.x, dy = e.clientY - p.y;
+    p.x = e.clientX; p.y = e.clientY;
+    if (pointerCount === 1) {
+      tYaw -= dx * 0.006;
+      tPitch += dy * 0.006;
+      tPitch = Math.max(-1.55, Math.min(1.55, tPitch));
+    } else if (pointerCount === 2) {
+      var d = pinchDistance();
+      tDist = Math.max(MIN_DIST, Math.min(MAX_DIST, tDist * pinchDist / d));
+      pinchDist = d;
+    }
+  });
+  function endPointer(e) {
+    if (!pointers[e.pointerId]) return;
+    delete pointers[e.pointerId];
+    pointerCount--;
+    if (pointerCount === 0) canvas.classList.remove('drag');
+    else if (pointerCount === 1) { /* keep rotating with the remaining finger */ }
+  }
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    var d = e.deltaY * (e.deltaMode === 1 ? 33 : 1);
+    tDist = Math.max(MIN_DIST, Math.min(MAX_DIST, tDist * Math.exp(d * 0.0012)));
+  }, { passive: false });
+  canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  var hudL = document.getElementById('hud-l');
+  var hudS = document.getElementById('hud-s');
+  var pausedEl = document.getElementById('paused');
+  window.addEventListener('keydown', function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.code === 'Space' || e.key === ' ') {
+      e.preventDefault();
+      if (e.repeat) return;
+      paused = !paused;
+      hudS.textContent = paused ? 'resume' : 'pause';
+      pausedEl.style.display = paused ? 'block' : 'none';
+    } else if (e.key === 'l' || e.key === 'L') {
+      if (e.repeat) return;
+      showLabels = !showLabels;
+      labelsEl.className = showLabels ? '' : 'off';
+      hudL.textContent = showLabels ? 'on' : 'off';
+    }
+  });
+
+  /* ---------- render ---------- */
+  var last = performance.now();
+  var clock = 0;
+
+  function bodyModel(b, withSpin) {
+    var m = mul(rotZ(b.tilt || 0), withSpin ? mul(rotY(b.spin * simTime), scale(b.r)) : scale(b.r));
+    return mul(translate(b.pos[0], b.pos[1], b.pos[2]), m);
+  }
+
+  function frame(now) {
+    var dt = Math.min((now - last) / 1000, 0.1);
+    last = now;
+    clock += dt;
+    if (!paused) simTime += dt;
+
+    var k = 1 - Math.exp(-dt * 12);
+    yaw += (tYaw - yaw) * k;
+    pitch += (tPitch - pitch) * k;
+    dist += (tDist - dist) * k;
+
+    PLANETS.forEach(function (p) {
+      var a = p.phase + simTime * p.speed;
+      p.pos[0] = Math.cos(a) * p.orbit;
+      p.pos[2] = -Math.sin(a) * p.orbit;
+    });
+
+    var eye = [
+      dist * Math.cos(pitch) * Math.sin(yaw),
+      dist * Math.sin(pitch),
+      dist * Math.cos(pitch) * Math.cos(yaw)
+    ];
+    var proj = perspective(FOV, W / H, 0.5, 4000);
+    var view = lookAt(eye, [0, 0, 0], [0, 1, 0]);
+    var vp = mul(proj, view);
+    var viewRot = new Float32Array(view);
+    viewRot[12] = 0; viewRot[13] = 0; viewRot[14] = 0;
+    var vpStars = mul(proj, viewRot);
+
+    gl.clearColor(0.004, 0.006, 0.016, 1);
+    gl.depthMask(true);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    /* stars */
+    gl.disable(gl.DEPTH_TEST);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    var u = use(progStars);
+    gl.uniformMatrix4fv(u.uVP, false, vpStars);
+    gl.uniform1f(u.uTime, clock);
+    gl.uniform1f(u.uDpr, dpr);
+    gl.bindBuffer(gl.ARRAY_BUFFER, starBuf);
+    attribs(3);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
+    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12);
+    gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 32, 24);
+    gl.drawArrays(gl.POINTS, 0, STAR_COUNT);
+
+    /* sun and planets */
+    gl.enable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+    gl.bindBuffer(gl.ARRAY_BUFFER, sphere.vb);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, sphere.ib);
+    attribs(1);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+
+    u = use(progSun);
+    gl.uniformMatrix4fv(u.uVP, false, vp);
+    gl.uniformMatrix4fv(u.uModel, false, bodyModel({ pos: SUN.pos, r: SUN.r, spin: SUN.spin, tilt: 0 }, true));
+    gl.uniform3f(u.uCam, eye[0], eye[1], eye[2]);
+    gl.uniform1f(u.uTime, simTime);
+    gl.drawElements(gl.TRIANGLES, sphere.n, gl.UNSIGNED_SHORT, 0);
+
+    u = use(progPlanet);
+    gl.uniformMatrix4fv(u.uVP, false, vp);
+    gl.uniform3f(u.uCam, eye[0], eye[1], eye[2]);
+    PLANETS.forEach(function (p) {
+      gl.uniformMatrix4fv(u.uModel, false, bodyModel(p, true));
+      gl.uniform3fv(u.uColA, p.a);
+      gl.uniform3fv(u.uColB, p.b);
+      gl.uniform3fv(u.uAtmoCol, p.atmoCol);
+      gl.uniform1f(u.uBand, p.band);
+      gl.uniform1f(u.uFreq, p.freq);
+      gl.uniform1f(u.uNoise, p.noise);
+      gl.uniform1f(u.uMode, p.mode);
+      gl.uniform1f(u.uAtmo, p.atmo);
+      gl.drawElements(gl.TRIANGLES, sphere.n, gl.UNSIGNED_SHORT, 0);
+    });
+
+    /* orbit lines */
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    u = use(progOrbit);
+    gl.uniformMatrix4fv(u.uVP, false, vp);
+    gl.bindBuffer(gl.ARRAY_BUFFER, circle.vb);
+    attribs(1);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    PLANETS.forEach(function (p) {
+      gl.uniform1f(u.uRadius, p.orbit);
+      gl.drawArrays(gl.LINE_LOOP, 0, circle.n);
+    });
+
+    /* saturn's rings */
+    u = use(progRing);
+    gl.uniformMatrix4fv(u.uVP, false, vp);
+    gl.uniform1f(u.uInner, RING_INNER);
+    gl.uniform1f(u.uOuter, RING_OUTER);
+    gl.bindBuffer(gl.ARRAY_BUFFER, ring.vb);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ring.ib);
+    attribs(1);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    PLANETS.forEach(function (p) {
+      if (!p.rings) return;
+      gl.uniformMatrix4fv(u.uModel, false, bodyModel(p, false));
+      gl.uniform3f(u.uCenter, p.pos[0], p.pos[1], p.pos[2]);
+      gl.uniform1f(u.uRadius, p.r);
+      gl.drawElements(gl.TRIANGLES, ring.n, gl.UNSIGNED_SHORT, 0);
+    });
+
+    /* sun glow */
+    gl.blendFunc(gl.ONE, gl.ONE);
+    u = use(progGlow);
+    gl.uniformMatrix4fv(u.uVP, false, vp);
+    gl.uniform3f(u.uRight, view[0], view[4], view[8]);
+    gl.uniform3f(u.uUp, view[1], view[5], view[9]);
+    gl.uniform1f(u.uSize, 48);
+    gl.bindBuffer(gl.ARRAY_BUFFER, quad.vb);
+    attribs(1);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+
+    /* labels */
+    if (showLabels) {
+      var f = proj[5];
+      [SUN].concat(PLANETS).forEach(function (b) {
+        var x = b.pos[0], y = b.pos[1], z = b.pos[2];
+        var cw = vp[3] * x + vp[7] * y + vp[11] * z + vp[15];
+        if (cw <= 0.01) { b.el.style.visibility = 'hidden'; return; }
+        var cx = (vp[0] * x + vp[4] * y + vp[8] * z + vp[12]) / cw;
+        var cy = (vp[1] * x + vp[5] * y + vp[9] * z + vp[13]) / cw;
+        var px = (cx * 0.5 + 0.5) * W;
+        var py = (1 - (cy * 0.5 + 0.5)) * H;
+        var pr = b.r * b.extent * f / cw * H * 0.5;
+        b.el.style.visibility = 'visible';
+        b.el.style.transform = 'translate(' + (px + pr * 0.75 + 8).toFixed(1) + 'px,' + (py - pr * 0.75 - 14).toFixed(1) + 'px)';
+      });
+    }
+
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

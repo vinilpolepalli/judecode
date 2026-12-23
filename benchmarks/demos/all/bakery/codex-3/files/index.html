@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Little Hearth Bakery</title>
+<style>
+:root{color-scheme:light;--paper:#f8f1e4;--ink:#34231c;--rust:#9a3e27;--line:#d8bd9e;--muted:#6b5547}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:1rem/1.6 system-ui,sans-serif}
+a{color:inherit}
+.wrap{width:min(1120px,calc(100% - 3rem));margin-inline:auto}
+header{border-bottom:1px solid var(--line)}
+.bar,nav{display:flex;align-items:center;gap:1.5rem}
+.bar{justify-content:space-between;min-height:76px;flex-wrap:wrap;padding-block:.7rem}
+.brand{font:bold 1.4rem Georgia,serif;text-decoration:none}
+.brand span{color:var(--rust)}
+nav a{font-size:.9rem;text-decoration:none;font-weight:650}
+nav a:hover{color:var(--rust);text-decoration:underline}
+.hero{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:2rem;padding-block:clamp(3rem,8vw,7rem)}
+.kicker{color:var(--rust);font-size:.75rem;font-weight:800;letter-spacing:.17em;text-transform:uppercase;margin:0 0 1rem}
+h1,h2,h3{font-family:Georgia,serif;line-height:1.04;margin:0}
+h1{font-size:clamp(3.6rem,8vw,7rem);letter-spacing:-.07em}
+h1 em{color:var(--rust);font-weight:normal}
+h2{font-size:clamp(2.5rem,5vw,4rem);letter-spacing:-.055em}
+.hero p:not(.kicker){max-width:36ch;color:var(--muted);margin-block:1.5rem}
+.button{display:inline-block;border:0;border-radius:3px;background:var(--rust);color:#fff8ec;padding:.8rem 1.2rem;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}
+.button:hover{background:#76301e}
+.art{margin:0;background:#edcfaa;border-radius:48% 48% 5px 5px;overflow:hidden}
+.art svg{display:block;width:100%;height:auto}
+section{scroll-margin-top:1.5rem}
+.menu{background:#efe0cb;border-block:1px solid var(--line)}
+.band{padding-block:clamp(3rem,7vw,6rem)}
+.items{display:grid;grid-template-columns:1fr 1fr;column-gap:3rem;list-style:none;padding:0;margin:2rem 0 0;border-bottom:1px solid var(--line)}
+.items li{display:grid;grid-template-columns:1fr auto;gap:.25rem 1rem;border-top:1px solid var(--line);padding:1rem 0}
+.items h3{font-size:1.25rem}
+.items p{margin:0;color:var(--muted);grid-column:1/-1;font-size:.9rem}
+.price{font-weight:750;color:var(--rust)}
+.details,.cake-grid{display:grid;grid-template-columns:1fr 1fr;gap:clamp(2rem,7vw,6rem)}
+.details p,.cake-grid p{max-width:49ch}
+.hours{border-left:1px solid var(--line);padding-left:clamp(1.25rem,4vw,3rem)}
+dl{margin:1.4rem 0}
+dl div{display:flex;gap:1rem;justify-content:space-between;border-bottom:1px solid var(--line);padding:.4rem 0}
+dd{margin:0;text-align:right}
+.status{font-weight:750;color:var(--rust)}
+.status[data-open=true]{color:#36583b}
+.cake{background:#ead0b2;border-block:1px solid var(--line)}
+form{display:grid;gap:.75rem}
+label{font-weight:700}
+input,textarea{display:block;width:100%;font:inherit;color:inherit;background:#fffaf2;border:1px solid #a2836b;border-radius:3px;padding:.6rem .75rem}
+textarea{resize:vertical}
+form button{justify-self:start}
+#confirmation{margin:0;font-weight:700}
+footer .wrap{padding-block:1.3rem;color:var(--muted);font-size:.9rem}
+:focus-visible{outline:3px solid #845626;outline-offset:4px}
+@media(max-width:650px){
+.wrap{width:calc(100% - 2rem)}
+.bar{gap:.45rem;align-items:flex-start;flex-direction:column}
+nav{flex-wrap:wrap;gap:.4rem 1.1rem}
+.hero,.items,.details,.cake-grid{grid-template-columns:1fr}
+.art{max-width:440px;width:100%;justify-self:center}
+.hours{border-left:0;border-top:1px solid var(--line);padding:1.75rem 0 0}
+}
+@media(prefers-reduced-motion:no-preference){
+.reveal-ready .reveal{opacity:0;transform:translateY(16px);transition:opacity .6s ease,transform .6s ease}
+.reveal-ready .reveal.visible,.reveal-ready .reveal:focus-within{opacity:1;transform:none}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="#home"><span aria-hidden="true">✦</span> Little Hearth</a>
+    <nav aria-label="Main navigation">
+      <a href="#menu">Menu</a><a href="#story">Our story</a><a href="#hours">Hours</a><a href="#cake">Order a cake</a>
+    </nav>
+  </div>
+</header>
+<main id="home">
+  <section class="wrap hero" aria-labelledby="title">
+    <div>
+      <p class="kicker">Your neighborhood bakery</p>
+      <h1 id="title">Little<br><em>Hearth</em></h1>
+      <p>Crackly sourdough, buttery pastries, and a warm welcome. Baked in small batches every morning we’re open.</p>
+      <a class="button" href="#menu">See what’s baking <span aria-hidden="true">↓</span></a>
+    </div>
+    <figure class="art">
+      <svg viewBox="0 0 520 470" role="img" aria-labelledby="bread-title">
+        <title id="bread-title">A golden, scored loaf of bread with three curls of steam</title>
+        <defs>
+          <linearGradient id="crust" x2=".15" y2="1" gradientUnits="objectBoundingBox">
+            <stop stop-color="#f5b35e"/><stop offset=".64" stop-color="#c76b33"/><stop offset="1" stop-color="#93422a"/>
+          </linearGradient>
+          <pattern id="crumb" width="31" height="24" patternUnits="userSpaceOnUse">
+            <circle cx="5" cy="8" r="1.6" fill="#71371e"/><circle cx="22" cy="17" r="1.2" fill="#fff2c9"/><path d="m14 3 3 1" stroke="#ffe1a5" stroke-linecap="round"/>
+          </pattern>
+          <path id="loaf" d="M77 325C73 294 102 262 132 235c42-38 91-64 149-69 67-6 123 23 151 67 23 37 21 68-7 93-27 24-93 42-175 47-74 4-163-7-173-48Z"/>
+        </defs>
+        <circle cx="260" cy="223" r="166" fill="#f6dfbc"/>
+        <path d="M179 154c-31-29 31-41 6-72m75 56c-37-35 36-52 6-88m70 103c-27-25 29-39 9-66" fill="none" stroke="#995737" stroke-width="4" stroke-linecap="round"/>
+        <ellipse cx="263" cy="366" rx="209" ry="36" fill="#b88058" opacity=".26"/>
+        <path d="M51 360c27 40 296 63 424-1" fill="none" stroke="#9a6141" stroke-width="2"/>
+        <use href="#loaf" fill="url(#crust)" stroke="#813d26" stroke-width="4"/>
+        <use href="#loaf" fill="url(#crumb)" opacity=".38"/>
+        <path d="M92 331c60 33 248 32 333-15" fill="none" stroke="#793622" opacity=".55" stroke-width="3"/>
+        <g fill="#ffe0a2" stroke="#a4532b" stroke-width="2.5">
+          <path d="M121 270c23-25 67-42 94-42-21 8-38 27-54 33-14 5-28 5-40 9Z"/>
+          <path d="M173 300c34-35 96-57 133-55-31 12-46 35-72 46-15 6-40 5-61 9Z"/>
+          <path d="M247 323c38-37 99-54 139-51-33 12-51 36-76 43-23 6-40 4-63 8Z"/>
+        </g>
+        <g stroke="#9a6141" stroke-width="2" stroke-linecap="round" fill="none">
+          <path d="M65 252v18m-9-9h18m366-86v20m-10-10h20M94 391l-13 5m356-5 12 4"/>
+          <path d="M122 411q29 10 59 12m174-4q21-2 43-9"/>
+        </g>
+      </svg>
+    </figure>
+  </section>
+  <section class="menu band" id="menu">
+    <div class="wrap reveal">
+      <p class="kicker">From the oven</p>
+      <h2>The bakery menu</h2>
+      <ul class="items">
+        <li><h3>Country Sourdough</h3><span class="price">$8.00</span><p>Slow-fermented with a deeply toasted crust.</p></li>
+        <li><h3>Butter Croissant</h3><span class="price">$4.00</span><p>Golden layers and a tender, buttery center.</p></li>
+        <li><h3>Rosemary Focaccia</h3><span class="price">$5.00</span><p>Olive oil, fresh rosemary, and flaky sea salt.</p></li>
+        <li><h3>Morning Bun</h3><span class="price">$4.50</span><p>Rolled in cinnamon sugar and orange zest.</p></li>
+        <li><h3>Lemon Poppy Seed Loaf</h3><span class="price">$4.50</span><p>A thick slice with a tart lemon glaze.</p></li>
+        <li><h3>Chocolate Chunk Cookie</h3><span class="price">$3.00</span><p>Dark chocolate, browned butter, and sea salt.</p></li>
+      </ul>
+    </div>
+  </section>
+  <div class="wrap band details">
+    <section id="story" class="reveal">
+      <p class="kicker">Our story</p>
+      <h2>It started with a starter.</h2>
+      <p>Little Hearth began in a home kitchen with a jar of sourdough starter and a habit of leaving extra loaves on neighbors’ doorsteps. Before long, those doorstep deliveries turned into a tiny bakery.</p>
+      <p>We still mix and shape our bread by hand. If you pass by early, you’ll probably smell the first batch coming out of the oven.</p>
+    </section>
+    <section id="hours" class="hours reveal">
+      <p class="kicker">Come by</p>
+      <h2>Opening hours</h2>
+      <dl>
+        <div><dt>Monday</dt><dd>Closed</dd></div>
+        <div><dt>Tuesday–Friday</dt><dd>7 am–3 pm</dd></div>
+        <div><dt>Saturday–Sunday</dt><dd>8 am–2 pm</dd></div>
+      </dl>
+      <p id="status" class="status" aria-live="polite">Hours are shown in local time.</p>
+    </section>
+  </div>
+  <section id="cake" class="cake band">
+    <div class="wrap cake-grid reveal">
+      <div>
+        <p class="kicker">Made to order</p>
+        <h2>Order a cake</h2>
+        <p>Tell us when you need it and what you have in mind. This offline form saves your request on this device.</p>
+      </div>
+      <form id="cake-form">
+        <label>Your name<input name="name" autocomplete="name" required></label>
+        <label>Pickup date<input type="date" name="date" required></label>
+        <label>Message<textarea name="message" rows="4" placeholder="Flavor, servings, and any special details" required></textarea></label>
+        <button class="button" type="submit">Save cake request</button>
+        <p id="confirmation" role="status"></p>
+      </form>
+    </div>
+  </section>
+</main>
+<footer><div class="wrap">✦ Little Hearth Bakery</div></footer>
+<script>
+const statusNote = document.querySelector('#status');
+const form = document.querySelector('#cake-form');
+const confirmation = document.querySelector('#confirmation');
+
+function updateHours() {
+  const now = new Date();
+  const day = now.getDay();
+  const hour = now.getHours();
+  const weekend = day === 0 || day === 6;
+  const open = day !== 1 && hour >= (weekend ? 8 : 7) && hour < (weekend ? 14 : 15);
+  const message = open ? '● Open now' : '● Closed now';
+  if (statusNote.textContent !== message) {
+    statusNote.textContent = message;
+    statusNote.dataset.open = open;
+  }
+  form.elements.date.min = [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, '0'),
+    String(now.getDate()).padStart(2, '0')
+  ].join('-');
+}
+
+updateHours();
+setInterval(updateHours, 10000);
+window.addEventListener('focus', updateHours);
+
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  const request = Object.fromEntries(new FormData(form));
+  request.name = request.name.trim();
+  request.message = request.message.trim();
+  if (!request.name || !request.message) {
+    confirmation.textContent = 'Please enter your name and a message.';
+    form.elements[request.name ? 'message' : 'name'].focus();
+    return;
+  }
+  try {
+    const requests = JSON.parse(localStorage.getItem('little-hearth-cake-requests') || '[]');
+    requests.push(request);
+    localStorage.setItem('little-hearth-cake-requests', JSON.stringify(requests));
+  } catch {
+    confirmation.textContent = 'This browser could not save your request. Your details are still in the form.';
+    return;
+  }
+  form.reset();
+  confirmation.textContent = 'Thank you! Your cake request was saved on this device.';
+});
+
+if ('IntersectionObserver' in window) {
+  const observer = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('visible');
+        observer.unobserve(entry.target);
+      }
+    }
+  }, {threshold: 0.12});
+  document.querySelectorAll('.reveal').forEach(section => observer.observe(section));
+  document.documentElement.classList.add('reveal-ready');
+}
+</script>
+</body>
+</html>

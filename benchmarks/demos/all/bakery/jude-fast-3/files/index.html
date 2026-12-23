@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hearth & Crumb — Neighborhood Bakery</title>
+<style>
+:root{--cream:#fdf6ea;--crust:#b8672b;--dark:#4a2c17;--gold:#e9b44c;--soft:#f3e3c9}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:70px}
+body{margin:0;font-family:Georgia,"Times New Roman",serif;background:var(--cream);color:var(--dark);line-height:1.6}
+h1,h2,h3{font-weight:normal;margin:0}
+nav{position:fixed;top:0;left:0;right:0;z-index:10;background:rgba(253,246,234,.95);backdrop-filter:blur(6px);display:flex;justify-content:space-between;align-items:center;padding:.8rem 1.2rem;box-shadow:0 2px 10px rgba(74,44,23,.1);flex-wrap:wrap;gap:.3rem}
+nav .logo{font-size:1.3rem;font-weight:bold;color:var(--crust)}
+nav ul{list-style:none;margin:0;padding:0;display:flex;gap:1.2rem;flex-wrap:wrap}
+nav a{color:var(--dark);text-decoration:none;font-size:.95rem}
+nav a:hover{color:var(--crust)}
+.hero{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:6rem 1.2rem 3rem;background:linear-gradient(#f9dfb5,var(--cream))}
+.hero h1{font-size:clamp(2.4rem,9vw,4.5rem);color:var(--dark)}
+.hero p{font-size:clamp(1rem,3.5vw,1.3rem);max-width:30rem;margin:.5rem auto 1.5rem}
+.btn{display:inline-block;background:var(--crust);color:#fff;border:0;padding:.8rem 1.8rem;border-radius:999px;font:inherit;font-size:1rem;text-decoration:none;cursor:pointer;transition:transform .2s,background .2s}
+.btn:hover{background:var(--dark);transform:translateY(-2px)}
+.bread{width:min(320px,80vw);height:auto;margin-bottom:1rem}
+.steam path{fill:none;stroke:#c9a97c;stroke-width:5;stroke-linecap:round;opacity:0;animation:rise 3s infinite ease-in}
+.steam path:nth-child(2){animation-delay:1s}
+.steam path:nth-child(3){animation-delay:2s}
+@keyframes rise{0%{opacity:0;transform:translateY(25px)}30%{opacity:.8}100%{opacity:0;transform:translateY(-30px)}}
+section{padding:4.5rem 1.2rem;max-width:960px;margin:0 auto}
+section h2{font-size:2.2rem;text-align:center;color:var(--crust);margin-bottom:2rem}
+.menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:1rem}
+.item{background:#fff;border-radius:14px;padding:1.1rem 1.3rem;box-shadow:0 3px 12px rgba(74,44,23,.08);display:flex;justify-content:space-between;gap:1rem}
+.item h3{font-size:1.15rem}
+.item small{color:#8a6a4f}
+.price{color:var(--crust);font-weight:bold;white-space:nowrap}
+.story{text-align:center;font-size:1.1rem}
+.band{background:var(--soft);max-width:none}
+.band>div{max-width:960px;margin:0 auto}
+.hours{max-width:420px;margin:0 auto;padding:0;list-style:none}
+.hours li{display:flex;justify-content:space-between;padding:.5rem 0;border-bottom:1px dashed #c9a97c}
+.hours li.today{font-weight:bold;color:var(--crust)}
+#status{text-align:center;margin:1.5rem auto 0;padding:.7rem 1.2rem;border-radius:999px;display:table;font-weight:bold}
+#status.open{background:#d9f0d3;color:#2a6a1e}
+#status.closed{background:#f5d6d0;color:#8a2a1a}
+form{max-width:480px;margin:0 auto;display:grid;gap:1rem}
+label{display:grid;gap:.3rem;font-size:.95rem}
+input,textarea{font:inherit;padding:.7rem;border:1px solid #d9c3a3;border-radius:10px;background:#fff;color:var(--dark);width:100%}
+input:focus,textarea:focus{outline:2px solid var(--gold)}
+#thanks{display:none;text-align:center;background:#fff;padding:2rem;border-radius:14px;max-width:480px;margin:0 auto;box-shadow:0 3px 12px rgba(74,44,23,.1)}
+footer{text-align:center;padding:2rem 1rem;background:var(--dark);color:var(--soft);font-size:.9rem}
+.fade{opacity:0;transform:translateY(30px);transition:opacity .8s,transform .8s}
+.fade.show{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.fade{opacity:1;transform:none;transition:none}.steam path{animation:none;opacity:.6}}
+@media(max-width:560px){nav{justify-content:center}nav ul{gap:.9rem}section{padding:3.5rem 1rem}}
+</style>
+</head>
+<body>
+<nav>
+  <span class="logo">Hearth &amp; Crumb</span>
+  <ul>
+    <li><a href="#menu">Menu</a></li>
+    <li><a href="#story">Our Story</a></li>
+    <li><a href="#hours">Hours</a></li>
+    <li><a href="#order">Order a Cake</a></li>
+  </ul>
+</nav>
+
+<header class="hero">
+  <svg class="bread" viewBox="0 0 320 260" role="img" aria-label="Fresh loaf of bread with steam rising">
+    <g class="steam">
+      <path d="M110 90 q-15 -20 0 -40 q15 -20 0 -40"/>
+      <path d="M160 90 q-15 -20 0 -40 q15 -20 0 -40"/>
+      <path d="M210 90 q-15 -20 0 -40 q15 -20 0 -40"/>
+    </g>
+    <ellipse cx="160" cy="236" rx="130" ry="14" fill="#4a2c17" opacity=".15"/>
+    <path d="M40 190 C20 120 70 85 160 85 C250 85 300 120 280 190 C278 218 250 228 160 228 C70 228 42 218 40 190Z" fill="#c9782f"/>
+    <path d="M55 170 C50 120 90 98 160 98 C230 98 270 120 265 170 C230 185 90 185 55 170Z" fill="#e0a252"/>
+    <g fill="none" stroke="#f6d9a0" stroke-width="9" stroke-linecap="round">
+      <path d="M95 160 Q110 115 130 108"/>
+      <path d="M145 165 Q160 115 180 106"/>
+      <path d="M195 160 Q210 118 228 114"/>
+    </g>
+    <path d="M60 195 C100 212 220 212 260 195" fill="none" stroke="#9a5420" stroke-width="5" stroke-linecap="round" opacity=".6"/>
+  </svg>
+  <h1>Hearth &amp; Crumb</h1>
+  <p>Baked before sunrise, shared with the neighborhood. Warm bread, flaky pastries and cakes made with love.</p>
+  <a class="btn" href="#menu">See the menu</a>
+</header>
+
+<section id="menu">
+  <h2 class="fade">Fresh from the Oven</h2>
+  <div class="menu">
+    <div class="item fade"><div><h3>Country Sourdough</h3><small>Slow-fermented, crackly crust</small></div><span class="price">$7.50</span></div>
+    <div class="item fade"><div><h3>Butter Croissant</h3><small>Flaky and golden</small></div><span class="price">$3.75</span></div>
+    <div class="item fade"><div><h3>Cinnamon Roll</h3><small>Cream cheese glaze</small></div><span class="price">$4.50</span></div>
+    <div class="item fade"><div><h3>Seeded Baguette</h3><small>Sesame, poppy &amp; flax</small></div><span class="price">$4.25</span></div>
+    <div class="item fade"><div><h3>Blueberry Muffin</h3><small>Loaded with wild berries</small></div><span class="price">$3.50</span></div>
+    <div class="item fade"><div><h3>Apple Hand Pie</h3><small>Brown sugar &amp; spice</small></div><span class="price">$4.00</span></div>
+    <div class="item fade"><div><h3>Chocolate Cookie</h3><small>Sea salt on top</small></div><span class="price">$2.75</span></div>
+    <div class="item fade"><div><h3>Rye &amp; Raisin Loaf</h3><small>Dense, sweet, great toasted</small></div><span class="price">$8.00</span></div>
+  </div>
+</section>
+
+<div class="band"><section id="story" style="margin:0 auto">
+  <h2 class="fade">Our Story</h2>
+  <p class="story fade">Hearth &amp; Crumb began in 2012 in a tiny corner shop, with one old oven and a grandmother's sourdough starter. Today we are still a family bakery, still up at 4 a.m., and still baking for the neighbors who became our friends. Every loaf is shaped by hand, and everyone who walks in gets a smile.</p>
+</section></div>
+
+<section id="hours">
+  <h2 class="fade">Opening Hours</h2>
+  <ul class="hours fade" id="hoursList">
+    <li data-d="1"><span>Monday</span><span>7:00 – 18:00</span></li>
+    <li data-d="2"><span>Tuesday</span><span>7:00 – 18:00</span></li>
+    <li data-d="3"><span>Wednesday</span><span>7:00 – 18:00</span></li>
+    <li data-d="4"><span>Thursday</span><span>7:00 – 18:00</span></li>
+    <li data-d="5"><span>Friday</span><span>7:00 – 19:00</span></li>
+    <li data-d="6"><span>Saturday</span><span>8:00 – 16:00</span></li>
+    <li data-d="0"><span>Sunday</span><span>Closed</span></li>
+  </ul>
+  <div id="status" class="fade"></div>
+</section>
+
+<div class="band"><section id="order" style="margin:0 auto">
+  <h2 class="fade">Order a Cake</h2>
+  <form id="cakeForm" class="fade">
+    <label>Your name<input type="text" name="name" required autocomplete="name"></label>
+    <label>Date needed<input type="date" name="date" id="date" required></label>
+    <label>Message<textarea name="message" rows="4" placeholder="Flavor, size, writing on the cake…" required></textarea></label>
+    <button class="btn" type="submit">Send order</button>
+  </form>
+  <div id="thanks" role="status"><h3 style="font-size:1.6rem;color:var(--crust)">Thank you!</h3><p id="thanksText"></p></div>
+</section></div>
+
+<footer>© <span id="year"></span> Hearth &amp; Crumb · 12 Maple Street · Baked with love</footer>
+
+<script>
+// Opening hours: [open, close] in hours, by weekday (0 = Sunday)
+var H={0:null,1:[7,18],2:[7,18],3:[7,18],4:[7,18],5:[7,19],6:[8,16]};
+var names=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+function fmt(h){return h+":00"}
+function updateStatus(){
+  var n=new Date(),d=n.getDay(),t=n.getHours()+n.getMinutes()/60,s=document.getElementById("status"),h=H[d];
+  document.querySelectorAll("#hoursList li").forEach(function(li){li.classList.toggle("today",+li.dataset.d===d)});
+  if(h&&t>=h[0]&&t<h[1]){s.className="fade show open";s.textContent="We're open right now! Come in until "+fmt(h[1])+".";}
+  else{
+    var nd=d,msg;
+    if(h&&t<h[0]){msg="today at "+fmt(h[0]);}
+    else{do{nd=(nd+1)%7}while(!H[nd]);msg=(nd===(d+1)%7?"tomorrow":names[nd])+" at "+fmt(H[nd][0]);}
+    s.className="fade show closed";s.textContent="Sorry, we're closed right now. We open "+msg+".";
+  }
+}
+updateStatus();setInterval(updateStatus,60000);
+document.getElementById("year").textContent=new Date().getFullYear();
+
+var dt=document.getElementById("date"),today=new Date();
+dt.min=today.getFullYear()+"-"+String(today.getMonth()+1).padStart(2,"0")+"-"+String(today.getDate()).padStart(2,"0");
+document.getElementById("cakeForm").addEventListener("submit",function(e){
+  e.preventDefault();
+  var f=e.target;
+  document.getElementById("thanksText").textContent="Thanks, "+f.name.value+"! We got your cake request for "+f.date.value+" and will be in touch soon.";
+  f.style.display="none";
+  document.getElementById("thanks").style.display="block";
+});
+
+var els=document.querySelectorAll(".fade");
+if("IntersectionObserver" in window){
+  var io=new IntersectionObserver(function(es){es.forEach(function(en){if(en.isIntersecting){en.target.classList.add("show");io.unobserve(en.target)}})},{threshold:.12});
+  els.forEach(function(el){if(!el.classList.contains("show"))io.observe(el)});
+}else els.forEach(function(el){el.classList.add("show")});
+</script>
+</body>
+</html>

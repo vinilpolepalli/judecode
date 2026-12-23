@@ -1,0 +1,667 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harbor · Station · Park — Sales dashboard</title>
+<style>
+:root{
+  --bg:#0a0d14; --panel:#111622; --line:#1f2738; --text:#e9edf5; --muted:#8a95ab; --dim:#5d687e;
+  --harbor:#4cc9f0; --station:#ffb454; --park:#7ee0a1;
+  --up:#5be3a0; --down:#ff7a8a;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  min-height:100vh; color:var(--text);
+  font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  background:
+    radial-gradient(1100px 560px at 8% -12%, #18264a 0%, transparent 62%),
+    radial-gradient(900px 520px at 100% -5%, #2a1a42 0%, transparent 58%),
+    var(--bg);
+  background-attachment:fixed;
+}
+.wrap{max-width:1280px;margin:0 auto;padding:32px 24px 56px}
+
+header{display:flex;flex-wrap:wrap;gap:18px 24px;align-items:center;justify-content:space-between;margin-bottom:26px}
+.brand{display:flex;align-items:center;gap:14px}
+.dots{display:flex;gap:4px}
+.dots i{width:12px;height:34px;border-radius:6px;display:block}
+.dots i:nth-child(1){background:var(--harbor)}
+.dots i:nth-child(2){background:var(--station);height:24px;align-self:flex-end}
+.dots i:nth-child(3){background:var(--park);height:29px;align-self:flex-end}
+h1{margin:0;font-size:24px;letter-spacing:-.01em;font-weight:700}
+.sub{margin:2px 0 0;color:var(--muted);font-size:13px}
+
+.seg{position:relative;display:inline-flex;padding:4px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+.seg .thumb{position:absolute;top:4px;bottom:4px;left:0;width:0;border-radius:10px;
+  background:linear-gradient(180deg,#2c3a62,#222d4d);box-shadow:0 0 0 1px rgba(140,160,255,.25),0 6px 18px rgba(80,100,255,.18);
+  transition:transform .35s cubic-bezier(.3,.8,.3,1),width .35s cubic-bezier(.3,.8,.3,1)}
+.seg button{position:relative;z-index:1;appearance:none;border:0;background:none;color:var(--muted);font:inherit;font-weight:600;
+  padding:8px 18px;border-radius:10px;cursor:pointer;transition:color .2s}
+.seg button:hover{color:var(--text)}
+.seg button[aria-pressed="true"]{color:#fff}
+.seg button:focus-visible{outline:2px solid #8ea2ff;outline-offset:1px}
+
+.card{
+  background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.012)),var(--panel);
+  border:1px solid var(--line);border-radius:20px;padding:22px;
+  box-shadow:0 20px 50px -30px rgba(0,0,0,.8);
+}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:16px}
+.kpi{position:relative;overflow:hidden}
+.kpi::after{content:"";position:absolute;right:-40px;top:-40px;width:130px;height:130px;border-radius:50%;
+  background:radial-gradient(circle,var(--glow,rgba(139,124,255,.18)),transparent 70%);pointer-events:none}
+.kpi:nth-child(2){--glow:rgba(76,201,240,.16)}
+.kpi:nth-child(3){--glow:rgba(126,224,161,.14)}
+.kpi:nth-child(4){--glow:rgba(255,180,84,.18)}
+.label{color:var(--muted);font-size:12px;font-weight:600;letter-spacing:.09em;text-transform:uppercase}
+.big{font-size:clamp(30px,3.6vw,46px);font-weight:750;letter-spacing:-.025em;line-height:1.1;margin:10px 0 10px;
+  font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#kBest{font-size:clamp(26px,2.7vw,36px);line-height:1.35}
+.big.swap{animation:swap .45s ease}
+@keyframes swap{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.delta{font-size:13px;color:var(--muted);min-height:22px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:99px;font-weight:700;font-size:12px;font-variant-numeric:tabular-nums}
+.pill.up{color:var(--up);background:rgba(91,227,160,.12)}
+.pill.down{color:var(--down);background:rgba(255,122,138,.12)}
+
+.card-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}
+h2{margin:0;font-size:17px;font-weight:650}
+.legend{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:99px;background:rgba(255,255,255,.04);border:1px solid var(--line);font-size:13px}
+.chip i{width:10px;height:10px;border-radius:50%;display:block}
+.chip b{font-variant-numeric:tabular-nums;font-weight:650}
+.chip span{color:var(--muted)}
+
+.line-wrap{position:relative}
+#lineSvg{display:block;width:100%;overflow:visible}
+#lineSvg text{fill:var(--dim);font-size:11.5px;font-family:inherit}
+#lineSvg .gl{stroke:rgba(255,255,255,.06);stroke-width:1}
+#lineSvg .xl{animation:fade .5s ease both}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+#lineSvg .ln{fill:none;stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round}
+
+.two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px;margin-top:16px}
+
+.bars{position:relative;height:calc(var(--n) * 38px)}
+.brow{position:absolute;left:0;right:0;top:0;height:38px;display:grid;grid-template-columns:104px 1fr 54px;align-items:center;gap:10px;will-change:transform}
+.brow .name{font-size:14px;color:#cdd5e5;white-space:nowrap}
+.brow .track{height:14px;border-radius:8px;background:rgba(255,255,255,.05);overflow:hidden}
+.brow .fill{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,#5b5bd6,#a78bff);transition:filter .3s,box-shadow .3s}
+.brow.lead .fill{background:linear-gradient(90deg,#8b7cff,#ff7ab8);box-shadow:0 0 16px rgba(255,122,184,.45)}
+.brow.lead .name{color:#fff;font-weight:650}
+.brow .val{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted);font-size:13px}
+.brow.lead .val{color:#fff;font-weight:650}
+
+.heat{display:grid;grid-template-columns:36px repeat(14,minmax(0,1fr));gap:4px;align-items:center}
+.heat .hl{font-size:11px;color:var(--dim);text-align:center}
+.heat .dl{font-size:12px;color:var(--muted)}
+.heat .cell{height:34px;border-radius:7px;background:#151a29;transition:box-shadow .2s,outline-color .2s;outline:2px solid transparent;outline-offset:1px}
+.heat .cell:hover{outline-color:rgba(255,255,255,.7)}
+.heat .cell.peak{outline-color:#fff;box-shadow:0 0 14px rgba(255,200,120,.55)}
+.scale{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px}
+.scale .ramp{width:110px;height:8px;border-radius:5px}
+
+#tip{position:fixed;left:0;top:0;z-index:10;pointer-events:none;opacity:0;min-width:170px;
+  padding:12px 14px;border-radius:14px;background:rgba(18,23,36,.94);backdrop-filter:blur(8px);
+  border:1px solid rgba(255,255,255,.12);box-shadow:0 18px 40px -12px rgba(0,0,0,.8);font-size:13px;transition:opacity .12s}
+#tip .tt{font-weight:700;margin-bottom:8px}
+#tip .tr{display:flex;align-items:center;gap:8px;padding:2px 0}
+#tip .tr i{width:9px;height:9px;border-radius:50%;display:block}
+#tip .tr b{margin-left:auto;padding-left:18px;font-variant-numeric:tabular-nums}
+#tip .tr.sum{border-top:1px solid rgba(255,255,255,.1);margin-top:6px;padding-top:7px}
+#tip .tr.mu{color:var(--muted)}
+#tip .big2{font-size:22px;font-weight:750;font-variant-numeric:tabular-nums}
+
+footer{margin-top:22px;color:var(--dim);font-size:12px;text-align:center}
+
+@media (max-width:1000px){
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .two{grid-template-columns:1fr}
+}
+@media (max-width:560px){
+  .wrap{padding:20px 14px 40px}
+  .kpis{gap:10px}
+  .card{padding:16px;border-radius:16px}
+  .seg button{padding:8px 12px}
+  .heat{gap:3px;grid-template-columns:32px repeat(14,minmax(0,1fr))}
+  .heat .cell{height:28px;border-radius:5px}
+  .heat .hl.odd{visibility:hidden}
+  .brow{grid-template-columns:92px 1fr 48px}
+}
+@media (prefers-reduced-motion:reduce){ .seg .thumb{transition:none} .big.swap,#lineSvg .xl{animation:none} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="dots"><i></i><i></i><i></i></div>
+      <div>
+        <h1>Harbor · Station · Park</h1>
+        <p class="sub" id="rangeText">&nbsp;</p>
+      </div>
+    </div>
+    <div class="seg" id="seg" role="group" aria-label="Date range">
+      <span class="thumb" id="thumb"></span>
+      <button data-n="7" aria-pressed="false">7 days</button>
+      <button data-n="30" aria-pressed="false">30 days</button>
+      <button data-n="90" aria-pressed="true">90 days</button>
+    </div>
+  </header>
+
+  <section class="kpis">
+    <div class="card kpi"><div class="label">Total sales</div><div class="big" id="kSales">$0</div><div class="delta" id="dSales"></div></div>
+    <div class="card kpi"><div class="label">Orders</div><div class="big" id="kOrders">0</div><div class="delta" id="dOrders"></div></div>
+    <div class="card kpi"><div class="label">Average order</div><div class="big" id="kAvg">$0.00</div><div class="delta" id="dAvg"></div></div>
+    <div class="card kpi"><div class="label">Best-selling drink</div><div class="big" id="kBest">–</div><div class="delta" id="dBest"></div></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div><h2>Sales per day</h2><p class="sub">Hover the chart to see a day's numbers</p></div>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div class="line-wrap" id="lineWrap"><svg id="lineSvg" role="img" aria-label="Line chart of daily sales per shop"></svg></div>
+  </section>
+
+  <section class="two">
+    <div class="card">
+      <div class="card-head"><div><h2>Best-selling drinks</h2><p class="sub">Cups sold, all three shops</p></div></div>
+      <div class="bars" id="bars"></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <div><h2>Busiest hours of the week</h2><p class="sub" id="heatSub">&nbsp;</p></div>
+        <div class="scale">Quiet <span class="ramp" id="ramp"></span> Busy</div>
+      </div>
+      <div class="heat" id="heat"></div>
+    </div>
+  </section>
+
+  <footer>Sample data, made up for this demo and generated in your browser. Works offline.</footer>
+</div>
+<div id="tip"></div>
+
+<script>
+(() => {
+'use strict';
+
+/* ---------- constants ---------- */
+const SHOPS = [
+  {name:'Harbor',  color:'#4cc9f0'},
+  {name:'Station', color:'#ffb454'},
+  {name:'Park',    color:'#7ee0a1'}
+];
+const DRINKS = [
+  {name:'Latte',         price:4.75, w:1.9},
+  {name:'Cappuccino',    price:4.25, w:1.45},
+  {name:'Flat White',    price:4.50, w:1.2},
+  {name:'Americano',     price:3.50, w:1.1},
+  {name:'Espresso',      price:3.00, w:0.8},
+  {name:'Mocha',         price:5.25, w:0.8},
+  {name:'Chai Latte',    price:4.75, w:0.7},
+  {name:'Matcha Latte',  price:5.50, w:0.7},
+  {name:'Cold Brew',     price:4.75, w:1.0},
+  {name:'Hot Chocolate', price:4.25, w:0.7}
+];
+const SHOP_BIAS = [
+  [1.10,1.20,1.00,0.90,0.80,1.20,1.00,0.90,1.00,1.10],
+  [0.95,0.90,1.30,1.40,1.50,0.70,0.70,0.80,0.90,0.70],
+  [1.10,0.90,0.90,0.70,0.60,1.00,1.20,1.50,1.30,1.10]
+];
+const BASE_ORDERS = [255, 290, 190];
+const WEEK_FACTOR = [[0.95,1.30],[1.08,0.55],[0.80,1.50]]; /* weekday, weekend */
+const RAIN_FACTOR = [0.92, 1.05, 0.70];
+const PROFILE_COMPONENTS = [ /* [mean hour, spread, weight] for weekdays and weekends */
+  [[[8.7,1.2,1],[12.8,1.8,1.1],[15.5,2,.8]], [[10.5,2.2,1.2],[13.5,2.2,1.2],[16,2,.7]]],
+  [[[7.6,.9,1.8],[12.5,1,1],[17.3,1.2,1.3]], [[9.5,2,1],[13,2.2,.8]]],
+  [[[8.2,1,.9],[12.5,1.5,.9],[15.2,1.6,.7]], [[10.5,2,1.5],[14,2.2,1.3],[17,1.5,.4]]]
+];
+const FIRST_HOUR = 6, HOURS = 14, DAYS = 180, M = 181;
+const WD = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const FULL_WD = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const HEAT_STOPS = [[21,26,42],[59,42,110],[138,58,143],[224,86,106],[255,180,84]];
+
+/* ---------- made-up data ---------- */
+function mulberry32(a){
+  return function(){
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+const PROFILES = PROFILE_COMPONENTS.map(shop => shop.map(comps => {
+  const w = [];
+  for (let h = 0; h < HOURS; h++){
+    const x = FIRST_HOUR + h + 0.5;
+    let v = 0.04;
+    for (const [mu, sd, a] of comps) v += a * Math.exp(-0.5 * ((x - mu) / sd) ** 2);
+    w.push(v);
+  }
+  const sum = w.reduce((s, v) => s + v, 0);
+  return w.map(v => v / sum);
+}));
+
+function generateDays(){
+  const now = new Date(), out = [];
+  for (let k = DAYS - 1; k >= 0; k--){
+    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1 - k);
+    const y = date.getFullYear(), mo = date.getMonth(), dm = date.getDate();
+    const epoch = Math.floor(Date.UTC(y, mo, dm) / 864e5);
+    const doy = (Date.UTC(y, mo, dm) - Date.UTC(y, 0, 0)) / 864e5;
+    const warm = 0.5 + 0.5 * Math.cos(2 * Math.PI * (doy - 200) / 365);
+    const jsWd = date.getDay(), wd = (jsWd + 6) % 7, weekend = jsWd === 0 || jsWd === 6 ? 1 : 0;
+    const rain = mulberry32(epoch * 7919 + 13)() < 0.25;
+    const festive = mo === 11 ? dm * 0.012 : 0;
+    const day = {date, wd, sales:[0,0,0], orders:[0,0,0], drinks:new Array(DRINKS.length).fill(0), hours:new Array(HOURS).fill(0)};
+
+    SHOPS.forEach((shop, si) => {
+      const rnd = mulberry32(epoch * 104729 + si * 7717 + 1);
+      const gauss = () => { let u = 0; for (let i = 0; i < 6; i++) u += rnd(); return (u - 3) / 0.7071; };
+      let level = BASE_ORDERS[si] * WEEK_FACTOR[si][weekend] * Math.exp(0.07 * gauss());
+      if (si === 0) level *= (0.85 + 0.3 * warm) * (1 + festive);
+      if (si === 1) level *= 1 + festive * 0.8;
+      if (si === 2) level *= (0.82 + 0.18 * warm) * (1 + festive * 0.3);
+      if (rain) level *= RAIN_FACTOR[si];
+
+      const cum = []; let acc = 0;
+      DRINKS.forEach((d, i) => {
+        let s = 1;
+        if (d.name === 'Cold Brew') s = 0.2 + 1.9 * warm;
+        else if (d.name === 'Hot Chocolate') s = 0.3 + 0.9 * (1 - warm);
+        else if (d.name === 'Chai Latte') s = 0.6 + 0.5 * (1 - warm);
+        else if (d.name === 'Mocha') s = 0.7 + 0.4 * (1 - warm);
+        acc += d.w * s * SHOP_BIAS[si][i];
+        cum.push(acc);
+      });
+
+      let sales = 0, orders = 0;
+      for (let h = 0; h < HOURS; h++){
+        const e = level * PROFILES[si][weekend][h];
+        const n = Math.max(0, Math.round(e + Math.sqrt(e) * 0.8 * gauss()));
+        for (let o = 0; o < n; o++){
+          const r = rnd(), items = r < 0.72 ? 1 : r < 0.95 ? 2 : 3;
+          let total = 0;
+          for (let it = 0; it < items; it++){
+            const x = rnd() * acc; let j = 0;
+            while (cum[j] < x) j++;
+            day.drinks[j]++;
+            total += DRINKS[j].price + (rnd() < 0.22 ? 0.6 : 0);
+          }
+          if (rnd() < 0.34) total += 3.25 + Math.floor(rnd() * 4) * 0.5;
+          sales += total;
+        }
+        orders += n;
+        day.hours[h] += n;
+      }
+      day.sales[si] = Math.round(sales * 100) / 100;
+      day.orders[si] = orders;
+    });
+    out.push(day);
+  }
+  return out;
+}
+const days = generateDays();
+
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const fmtInt = n => Math.round(n).toLocaleString('en-US');
+const fmtMoney = n => '$' + fmtInt(n);
+const fmtDate = d => MONTHS[d.getMonth()] + ' ' + d.getDate();
+const fmtHour = h => (h % 12 || 12) + (h < 12 ? 'am' : 'pm');
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function mix(a, b, t){
+  if (typeof a === 'number') return a + (b - a) * t;
+  if (Array.isArray(a)) return a.map((x, i) => mix(x, b[i], t));
+  const o = {};
+  for (const k in a) o[k] = mix(a[k], b[k], t);
+  return o;
+}
+function resample(a, n){
+  const len = a.length, out = new Array(n);
+  for (let k = 0; k < n; k++){
+    const pos = k / (n - 1) * (len - 1), i = Math.floor(pos), f = pos - i;
+    out[k] = i >= len - 1 ? a[len - 1] : a[i] + (a[i + 1] - a[i]) * f;
+  }
+  return out;
+}
+function niceStep(raw){
+  const p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
+}
+function fmtAxis(v){ return v >= 1000 ? '$' + +(v / 1000).toFixed(2) + 'k' : '$' + v; }
+function heatColor(t){
+  t = Math.max(0, Math.min(1, t));
+  const x = t * (HEAT_STOPS.length - 1), i = Math.min(Math.floor(x), HEAT_STOPS.length - 2), f = x - i;
+  const a = HEAT_STOPS[i], b = HEAT_STOPS[i + 1];
+  return 'rgb(' + [0, 1, 2].map(c => Math.round(a[c] + (b[c] - a[c]) * f)).join(',') + ')';
+}
+
+/* ---------- aggregate a range ---------- */
+function aggregate(list){
+  const r = {sales:0, orders:0, shop:[0,0,0], drinks:new Array(DRINKS.length).fill(0), hs:new Array(7 * HOURS).fill(0), wc:new Array(7).fill(0)};
+  for (const d of list){
+    for (let s = 0; s < 3; s++){ r.sales += d.sales[s]; r.orders += d.orders[s]; r.shop[s] += d.sales[s]; }
+    for (let i = 0; i < DRINKS.length; i++) r.drinks[i] += d.drinks[i];
+    r.wc[d.wd]++;
+    for (let h = 0; h < HOURS; h++) r.hs[d.wd * HOURS + h] += d.hours[h];
+  }
+  return r;
+}
+
+function compute(N){
+  const cs = days.slice(DAYS - N), ps = days.slice(DAYS - 2 * N, DAYS - N);
+  const a = aggregate(cs), b = aggregate(ps);
+  const avg = a.sales / a.orders, pavg = b.sales / b.orders;
+
+  const series = [0, 1, 2].map(s => cs.map(d => d.sales[s]));
+  const maxV = Math.max(...series.map(s => Math.max(...s)));
+  const step = niceStep(maxV * 1.05 / 5);
+  const ymax = Math.ceil(maxV * 1.05 / step) * step;
+
+  const order = DRINKS.map((_, i) => i).sort((x, y) => a.drinks[y] - a.drinks[x]);
+  const pos = new Array(DRINKS.length);
+  order.forEach((di, rank) => { pos[di] = rank; });
+  const best = order[0];
+  const totalCups = a.drinks.reduce((s, v) => s + v, 0);
+
+  const heat = a.hs.map((v, i) => v / a.wc[Math.floor(i / HOURS)]);
+  const heatMax = Math.max(...heat);
+  const peakIdx = heat.indexOf(heatMax);
+
+  return {
+    state:{
+      kpi:[a.sales, a.orders, avg, a.drinks[best]],
+      shops:a.shop.slice(),
+      line:{ymax, s:series.map(s => resample(s, M))},
+      bars:{v:a.drinks.slice(), p:pos, max:a.drinks[best]},
+      heat:{c:heat, max:heatMax}
+    },
+    meta:{
+      N, dates:cs.map(d => d.date), series, days:cs, step,
+      deltas:[(a.sales - b.sales) / b.sales, (a.orders - b.orders) / b.orders, (avg - pavg) / pavg],
+      best:DRINKS[best].name, bestShare:a.drinks[best] / totalCups, bestIdx:best,
+      peakIdx, peakText:WD[Math.floor(peakIdx / HOURS)] + ' ' + fmtHour(FIRST_HOUR + peakIdx % HOURS),
+      range:fmtDate(cs[0].date) + ' – ' + fmtDate(cs[N - 1].date) + ', ' + cs[N - 1].date.getFullYear()
+    }
+  };
+}
+
+/* ---------- static DOM ---------- */
+const tip = $('tip');
+function showTip(html, x, y){
+  tip.innerHTML = html;
+  tip.style.opacity = 1;
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let left = x + 16;
+  if (left + w > innerWidth - 8) left = x - 16 - w;
+  left = Math.max(8, left);
+  const top = Math.min(Math.max(8, y), innerHeight - h - 8);
+  tip.style.transform = 'translate(' + left + 'px,' + top + 'px)';
+}
+function hideTip(){ tip.style.opacity = 0; }
+
+$('ramp').style.background = 'linear-gradient(90deg,' + HEAT_STOPS.map(c => 'rgb(' + c + ')').join(',') + ')';
+
+$('legend').innerHTML = SHOPS.map((s, i) =>
+  '<div class="chip"><i style="background:' + s.color + ';box-shadow:0 0 10px ' + s.color + '88"></i>' + s.name + ' <b id="lg' + i + '"></b></div>').join('');
+
+const barsEl = $('bars');
+barsEl.style.setProperty('--n', DRINKS.length);
+const ROW_H = 38;
+const barRows = DRINKS.map(d => {
+  const row = document.createElement('div');
+  row.className = 'brow';
+  row.innerHTML = '<span class="name">' + d.name + '</span><span class="track"><span class="fill"></span></span><span class="val"></span>';
+  barsEl.appendChild(row);
+  return {row, fill:row.children[1].firstChild, val:row.children[2]};
+});
+
+const heatEl = $('heat');
+const heatCells = [];
+(function buildHeat(){
+  let h = '<div></div>';
+  for (let i = 0; i < HOURS; i++) h += '<div class="hl' + (i % 2 ? ' odd' : '') + '">' + fmtHour(FIRST_HOUR + i).replace('m', '') + '</div>';
+  for (let d = 0; d < 7; d++){
+    h += '<div class="dl">' + WD[d] + '</div>';
+    for (let i = 0; i < HOURS; i++) h += '<div class="cell" data-i="' + (d * HOURS + i) + '"></div>';
+  }
+  heatEl.innerHTML = h;
+  heatEl.querySelectorAll('.cell').forEach(c => heatCells.push(c));
+})();
+
+/* ---------- line chart ---------- */
+const lineWrap = $('lineWrap'), svg = $('lineSvg');
+let geo = null, gridG, xG, areaP = [], lineP = [], hovLine, hovDots = [], overlay;
+
+function layoutLine(){
+  const W = Math.max(280, lineWrap.clientWidth), H = W < 520 ? 260 : 340;
+  geo = {W, H, L:54, R:26, T:14, B:30};
+  geo.pw = W - geo.L - geo.R; geo.ph = H - geo.T - geo.B;
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  svg.setAttribute('height', H);
+  let s = '<defs>';
+  SHOPS.forEach((sh, i) => {
+    s += '<linearGradient id="ag' + i + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + sh.color + '" stop-opacity=".22"/><stop offset="1" stop-color="' + sh.color + '" stop-opacity="0"/></linearGradient>';
+  });
+  s += '</defs><g id="gridG"></g><g id="xG"></g><g>';
+  SHOPS.forEach((_, i) => { s += '<path class="ar" fill="url(#ag' + i + ')"/>'; });
+  s += '</g><g>';
+  SHOPS.forEach((sh, i) => { s += '<path class="ln" stroke="' + sh.color + '" style="filter:drop-shadow(0 0 5px ' + sh.color + '66)"/>'; });
+  s += '</g><g id="hov" visibility="hidden" pointer-events="none"><line stroke="rgba(255,255,255,.35)" stroke-dasharray="4 4" y1="' + geo.T + '" y2="' + (geo.T + geo.ph) + '"/>';
+  SHOPS.forEach(sh => { s += '<circle r="5" fill="' + sh.color + '" stroke="#0a0d14" stroke-width="2"/>'; });
+  s += '</g><rect id="ov" x="' + geo.L + '" y="' + geo.T + '" width="' + geo.pw + '" height="' + geo.ph + '" fill="transparent" style="touch-action:pan-y"/>';
+  svg.innerHTML = s;
+  gridG = $('gridG'); xG = $('xG');
+  areaP = [...svg.querySelectorAll('.ar')];
+  lineP = [...svg.querySelectorAll('.ln')];
+  const hov = $('hov');
+  hovLine = hov.querySelector('line');
+  hovDots = [...hov.querySelectorAll('circle')];
+  overlay = $('ov');
+  overlay.addEventListener('pointermove', onLineMove);
+  overlay.addEventListener('pointerdown', onLineMove);
+  overlay.addEventListener('pointerleave', hideHover);
+  overlay.addEventListener('pointercancel', hideHover);
+}
+
+function setXLabels(fade){
+  const n = meta.dates.length, maxL = Math.max(2, Math.floor(geo.pw / 76));
+  const step = Math.ceil(n / maxL);
+  let s = '';
+  for (let i = n - 1; i >= 0; i -= step){
+    const d = meta.dates[i];
+    const x = geo.L + (n > 1 ? i / (n - 1) * geo.pw : geo.pw / 2);
+    const txt = n <= 7 ? WD[(d.getDay() + 6) % 7] + ' ' + d.getDate() : fmtDate(d);
+    s += '<text class="' + (fade ? 'xl' : '') + '" x="' + x.toFixed(1) + '" y="' + (geo.H - 8) + '" text-anchor="middle">' + txt + '</text>';
+  }
+  xG.innerHTML = s;
+}
+
+function drawLine(){
+  if (!geo) return;
+  const ymax = cur.line.ymax, exact = !animating;
+  const ser = exact ? meta.series : cur.line.s;
+  const n = ser[0].length;
+  const base = geo.T + geo.ph;
+  const X = i => geo.L + (n > 1 ? i / (n - 1) * geo.pw : geo.pw / 2);
+  const Y = v => base - v / ymax * geo.ph;
+
+  let g = '';
+  const step = meta.step;
+  for (let v = 0; v <= ymax + 1e-6; v += step){
+    const y = Y(v).toFixed(1);
+    g += '<line class="gl" x1="' + geo.L + '" x2="' + (geo.L + geo.pw) + '" y1="' + y + '" y2="' + y + '"/><text x="' + (geo.L - 10) + '" y="' + (+y + 4) + '" text-anchor="end">' + fmtAxis(v) + '</text>';
+  }
+  gridG.innerHTML = g;
+
+  for (let si = 0; si < 3; si++){
+    const a = ser[si];
+    let d = '';
+    for (let i = 0; i < n; i++) d += (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(a[i]).toFixed(1);
+    lineP[si].setAttribute('d', d);
+    areaP[si].setAttribute('d', d + 'L' + X(n - 1).toFixed(1) + ' ' + base + 'L' + X(0).toFixed(1) + ' ' + base + 'Z');
+  }
+}
+
+function onLineMove(e){
+  if (animating || !geo) return;
+  const r = svg.getBoundingClientRect();
+  const px = e.clientX - r.left;
+  const n = meta.series[0].length;
+  let i = n > 1 ? Math.round((px - geo.L) / geo.pw * (n - 1)) : 0;
+  i = Math.max(0, Math.min(n - 1, i));
+  const x = geo.L + (n > 1 ? i / (n - 1) * geo.pw : geo.pw / 2);
+  const ymax = cur.line.ymax, base = geo.T + geo.ph;
+  $('hov').setAttribute('visibility', 'visible');
+  hovLine.setAttribute('x1', x); hovLine.setAttribute('x2', x);
+  const day = meta.days[i];
+  let total = 0, orders = 0, rows = '';
+  SHOPS.forEach((sh, si) => {
+    const v = meta.series[si][i];
+    total += v; orders += day.orders[si];
+    hovDots[si].setAttribute('cx', x);
+    hovDots[si].setAttribute('cy', base - v / ymax * geo.ph);
+    rows += '<div class="tr"><i style="background:' + sh.color + '"></i>' + sh.name + '<b>' + fmtMoney(v) + '</b></div>';
+  });
+  const d = day.date;
+  const html = '<div class="tt">' + FULL_WD[day.wd] + ', ' + fmtDate(d) + '</div>' + rows +
+    '<div class="tr sum">Total<b>' + fmtMoney(total) + '</b></div>' +
+    '<div class="tr mu">Orders<b>' + fmtInt(orders) + '</b></div>' +
+    '<div class="tr mu">Average order<b>$' + (total / orders).toFixed(2) + '</b></div>';
+  showTip(html, r.left + x, r.top + geo.T);
+}
+function hideHover(){
+  const h = $('hov'); if (h) h.setAttribute('visibility', 'hidden');
+  hideTip();
+}
+
+heatEl.addEventListener('pointermove', e => {
+  const c = e.target.closest('.cell');
+  if (!c || animating) { hideTip(); return; }
+  const i = +c.dataset.i, d = Math.floor(i / HOURS), h = FIRST_HOUR + i % HOURS;
+  showTip('<div class="tt">' + FULL_WD[d] + ', ' + fmtHour(h) + ' – ' + fmtHour(h + 1) + '</div>' +
+    '<div class="big2">' + target.state.heat.c[i].toFixed(1) + '</div><div class="tr mu">orders per hour, all shops</div>', e.clientX, e.clientY + 8);
+});
+heatEl.addEventListener('pointerleave', hideTip);
+
+/* ---------- rendering ---------- */
+let cur, target, meta, animating = false, raf = 0, peakCell = null;
+
+function render(){
+  const k = cur.kpi;
+  $('kSales').textContent = fmtMoney(k[0]);
+  $('kOrders').textContent = fmtInt(k[1]);
+  $('kAvg').textContent = '$' + k[2].toFixed(2);
+  $('dBest').innerHTML = '<span><b style="color:#e9edf5">' + fmtInt(k[3]) + '</b> cups · ' + (meta.bestShare * 100).toFixed(0) + '% of all drinks</span>';
+  cur.shops.forEach((v, i) => { $('lg' + i).textContent = fmtMoney(v); });
+
+  const b = cur.bars;
+  barRows.forEach((r, i) => {
+    r.row.style.transform = 'translateY(' + (b.p[i] * ROW_H).toFixed(1) + 'px)';
+    r.fill.style.width = Math.max(0, b.v[i] / b.max * 100).toFixed(2) + '%';
+    r.val.textContent = fmtInt(b.v[i]);
+  });
+
+  const hc = cur.heat;
+  for (let i = 0; i < heatCells.length; i++) heatCells[i].style.background = heatColor(hc.c[i] / hc.max);
+
+  drawLine();
+}
+
+function applyMeta(){
+  $('rangeText').textContent = meta.range + ' · last ' + meta.N + ' days';
+  const names = ['dSales', 'dOrders', 'dAvg'];
+  meta.deltas.forEach((d, i) => {
+    const up = d >= 0;
+    $(names[i]).innerHTML = '<span class="pill ' + (up ? 'up' : 'down') + '">' + (up ? '▲' : '▼') + ' ' + Math.abs(d * 100).toFixed(1) + '%</span><span>vs previous ' + meta.N + ' days</span>';
+  });
+  const kb = $('kBest');
+  if (kb.textContent !== meta.best){
+    kb.textContent = meta.best;
+    kb.classList.remove('swap'); void kb.offsetWidth; kb.classList.add('swap');
+  }
+  $('heatSub').textContent = 'Average orders per hour, all shops · busiest: ' + meta.peakText;
+  barRows.forEach((r, i) => r.row.classList.toggle('lead', i === meta.bestIdx));
+  if (peakCell) peakCell.classList.remove('peak');
+  peakCell = null;
+  if (geo) setXLabels(true);
+}
+
+function finish(){
+  animating = false;
+  cur = target.state;
+  peakCell = heatCells[meta.peakIdx];
+  peakCell.classList.add('peak');
+  render();
+}
+
+function zeroed(state){
+  const z = JSON.parse(JSON.stringify(state));
+  z.kpi = z.kpi.map(() => 0);
+  z.shops = z.shops.map(() => 0);
+  z.line.s = z.line.s.map(a => a.map(() => 0));
+  z.bars.v = z.bars.v.map(() => 0);
+  z.heat.c = z.heat.c.map(() => 0);
+  return z;
+}
+
+function setRange(N){
+  document.querySelectorAll('#seg button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.n === N)));
+  moveThumb();
+  const t = compute(N);
+  const from = cur || zeroed(t.state);
+  cancelAnimationFrame(raf);
+  target = t; meta = t.meta;
+  hideHover();
+  if (!geo) layoutLine();
+  applyMeta();
+  if (reduced){ cur = from; finish(); return; }
+  const t0 = performance.now(), dur = 850;
+  animating = true;
+  cur = from;
+  const tick = now => {
+    const p = Math.min(1, (now - t0) / dur);
+    if (p >= 1){ finish(); return; }
+    cur = mix(from, target.state, ease(p));
+    render();
+    raf = requestAnimationFrame(tick);
+  };
+  render();
+  raf = requestAnimationFrame(tick);
+}
+
+function moveThumb(){
+  const btn = document.querySelector('#seg button[aria-pressed="true"]');
+  const th = $('thumb');
+  th.style.width = btn.offsetWidth + 'px';
+  th.style.transform = 'translateX(' + btn.offsetLeft + 'px)';
+}
+
+document.querySelectorAll('#seg button').forEach(b => b.addEventListener('click', () => {
+  if (meta && meta.N === +b.dataset.n) return;
+  setRange(+b.dataset.n);
+}));
+
+let lastW = 0;
+new ResizeObserver(() => {
+  const w = lineWrap.clientWidth;
+  if (w === lastW) return;
+  lastW = w;
+  layoutLine();
+  if (meta){ setXLabels(false); drawLine(); }
+  moveThumb();
+}).observe(lineWrap);
+
+layoutLine();
+setRange(90);
+})();
+</script>
+</body>
+</html>

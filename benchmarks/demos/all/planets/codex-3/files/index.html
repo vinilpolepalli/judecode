@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Solar System · Orbital Atlas</title>
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#060911;color:#eef3ff;font:13px system-ui,sans-serif}canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}header,footer{position:fixed;left:32px;right:32px;pointer-events:none}header{top:27px;display:flex;justify-content:space-between;align-items:flex-start}.eyebrow,.status,.hint{font:10px ui-monospace,monospace;letter-spacing:.19em;text-transform:uppercase;color:#9caac4}.eyebrow{color:#ffb877}h1{font-size:clamp(30px,5vw,54px);line-height:1;margin:8px 0 0;letter-spacing:-.065em;font-weight:620}.status{border:1px solid #30394e;border-radius:30px;padding:9px 12px;background:#101624}.status::before{content:'';display:inline-block;width:6px;height:6px;margin-right:8px;border-radius:50%;background:#ffb877}.status.paused::before{background:#8493aa}footer{bottom:24px;border-top:1px solid #343c50;padding-top:13px;display:flex;gap:18px;align-items:center;justify-content:space-between}.controls{display:flex;gap:8px;pointer-events:auto}button{background:#101624;color:#e2eaff;border:1px solid #39445b;border-radius:6px;padding:7px 9px;cursor:pointer;font:inherit}kbd{color:#ffbc80;margin-right:5px;font:10px ui-monospace,monospace}@media(max-width:560px){header,footer{left:14px;right:14px}footer{flex-wrap:wrap;gap:10px}}
+</style>
+<canvas aria-label="Interactive solar system. Drag to orbit and scroll to zoom."></canvas>
+<header><div><div class="eyebrow">Orbital atlas</div><h1>Solar System</h1></div><div class="status" id="status">In motion</div></header>
+<footer><div class="hint">Drag to orbit · Scroll to zoom</div><div class="controls"><button id="labels" aria-pressed="true"><kbd>L</kbd>Names</button><button id="play"><kbd>Space</kbd><span>Pause</span></button></div></footer>
+<script>
+'use strict';
+const canvas = document.querySelector('canvas'), ctx = canvas.getContext('2d');
+const TAU = Math.PI * 2;
+const planets = [
+  ['Mercury',65,3.6,[171,153,139],1.22,2.5],
+  ['Venus',91,6.6,[231,173,103],.86,4.2],
+  ['Earth',122,7.3,[66,137,230],.65,1.3],
+  ['Mars',151,5.3,[220,104,72],.51,5.2],
+  ['Jupiter',204,19,[217,170,134],.29,3.05],
+  ['Saturn',260,15,[226,193,135],.21,.23],
+  ['Uranus',315,10,[132,220,221],.15,4.17],
+  ['Neptune',369,9.6,[85,123,240],.11,2.05]
+].map(([name,orbit,radius,color,speed,angle])=>({name,orbit,radius,color,speed,angle}));
+let seed=8501;
+function random(){ seed=(Math.imul(seed,1664525)+1013904223)>>>0; return seed/4294967296; }
+const stars=Array.from({length:1200},()=>[random(),random(),random(),random()]);
+const backdrop=document.createElement('canvas'), sky=backdrop.getContext('2d');
+let width,height,ratio,scale, yaw=.17,pitch=.68,zoom=1, names=true,paused=false;
+function resize(){
+  width=innerWidth; height=innerHeight; ratio=Math.min(devicePixelRatio||1,2);
+  canvas.width=backdrop.width=Math.round(width*ratio);
+  canvas.height=backdrop.height=Math.round(height*ratio);
+  ctx.setTransform(ratio,0,0,ratio,0,0); sky.setTransform(ratio,0,0,ratio,0,0);
+  scale=Math.min(width/850,height/650);
+  sky.fillStyle='#060911'; sky.fillRect(0,0,width,height);
+  const haze=sky.createRadialGradient(width*.54,height*.49,0,width*.54,height*.49,Math.max(width,height)*.65);
+  haze.addColorStop(0,'#18182c'); haze.addColorStop(.55,'#0c1120'); haze.addColorStop(1,'#060911');
+  sky.fillStyle=haze; sky.fillRect(0,0,width,height);
+  for(const [x,y,r,t] of stars){
+    sky.fillStyle=t>.82?'#ffd9b1':'#bcd6ff'; sky.globalAlpha=.12+r*r*.68;
+    sky.beginPath();sky.arc(x*width,y*height,.3+r*r*.95,0,TAU);sky.fill();
+  }
+  sky.globalAlpha=1;
+}
+function project(x,y,z){
+  const sx=x*Math.cos(yaw)-z*Math.sin(yaw);
+  const rz=x*Math.sin(yaw)+z*Math.cos(yaw);
+  const sy=y*Math.cos(pitch)+rz*Math.sin(pitch);
+  const depth=rz*Math.cos(pitch)-y*Math.sin(pitch);
+  const k=scale*zoom*950/(950-depth);
+  return {x:width/2+sx*k,y:height*.51+sy*k,depth,k};
+}
+function path(radius,x=0,z=0,tilt=0,start=0,end=TAU){
+  ctx.beginPath();
+  for(let i=0;i<=96;i++){
+    const a=start+(end-start)*i/96,v=Math.sin(a)*radius;
+    const p=project(x+Math.cos(a)*radius,v*Math.sin(tilt),z+v*Math.cos(tilt));
+    if(i===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);
+  }
+}
+function drawSun(p){
+  const r=31*p.k;
+  const glow=ctx.createRadialGradient(p.x,p.y,r*.4,p.x,p.y,r*4.1);
+  glow.addColorStop(0,'#ffbb55');glow.addColorStop(.22,'#ff912e69');glow.addColorStop(.55,'#ff732313');glow.addColorStop(1,'#ff732300');
+  ctx.fillStyle=glow;ctx.fillRect(p.x-r*4.1,p.y-r*4.1,r*8.2,r*8.2);
+  const surface=ctx.createRadialGradient(p.x-r*.27,p.y-r*.3,r*.04,p.x,p.y,r);
+  surface.addColorStop(0,'#fff8cf');surface.addColorStop(.6,'#ffcf72');surface.addColorStop(1,'#ff922d');
+  ctx.fillStyle=surface;ctx.beginPath();ctx.arc(p.x,p.y,r,0,TAU);ctx.fill();
+}
+const texture=document.createElement('canvas');texture.width=texture.height=64;
+const painter=texture.getContext('2d'), pixels=painter.createImageData(64,64);
+function sphere(planet,p,sun){
+  const r=planet.radius*p.k;
+  const dx=sun.x-p.x,dy=sun.y-p.y;
+  const dz=-p.depth*p.k, length=Math.hypot(dx,dy,dz)||1;
+  for(let y=0;y<64;y++)for(let x=0;x<64;x++){
+    const u=(x-31.5)/31.5,v=(y-31.5)/31.5,q=u*u+v*v;
+    const i=(y*64+x)*4;
+    if(q>1){pixels.data[i+3]=0;continue;}
+    const w=Math.sqrt(1-q);
+    const light=.22+.78*Math.max(0,(u*dx+v*dy+w*dz)/length);
+    const ripple=Math.sin(v*23+u*2)+.4*Math.sin(v*57+u*4);
+    const bands=planet.name==='Jupiter'||planet.name==='Saturn';
+    const land=planet.name==='Earth'&&Math.sin(u*8+v*5)+Math.cos(v*12-u*3)+Math.sin(u*17+v*14)>.9;
+    const color=land?[115,163,112]:planet.color;
+    const grain=((x*73+y*151+x*y*19)%37-18)*.46;
+    for(let c=0;c<3;c++)pixels.data[i+c]=(color[c]+ripple*(bands?29:7)+grain)*light;
+    pixels.data[i+3]=Math.min(255,(1-q)*2900);
+  }
+  painter.putImageData(pixels,0,0);
+  ctx.drawImage(texture,p.x-r,p.y-r,2*r,2*r);
+}
+function rings(body,front){
+  const tilt=.27;
+  const split=Math.atan2(Math.cos(tilt)*Math.cos(yaw)*Math.cos(pitch)-Math.sin(tilt)*Math.sin(pitch),Math.sin(yaw)*Math.cos(pitch))-Math.PI/2;
+  const start=split+(front?0:Math.PI);
+  for(const [radius,color] of [[19,'#b29b74'],[21,'#cdb88e'],[23,'#e0c79b'],[26,'#aa967b'],[28,'#756853']]){
+    path(radius,body.x,body.z,tilt,start,start+Math.PI);
+    ctx.strokeStyle=color;ctx.lineWidth=Math.max(.55,body.p.k*1.45);ctx.stroke();
+  }
+}
+let last;
+function frame(now){
+  const dt=Math.min(.05,(now-(last??now))/1000);last=now;
+  ctx.drawImage(backdrop,0,0,width,height);
+  for(const planet of planets){
+    if(!paused)planet.angle=(planet.angle+dt*planet.speed*.34)%TAU;
+    path(planet.orbit);ctx.strokeStyle='#8295ba36';ctx.lineWidth=.8;ctx.stroke();
+  }
+  const sun=project(0,0,0);
+  const bodies=planets.map(planet=>{
+    const x=Math.cos(planet.angle)*planet.orbit,z=Math.sin(planet.angle)*planet.orbit;
+    return {planet,x,z,p:project(x,0,z)};
+  });
+  for(const body of [...bodies,{p:sun}].sort((a,b)=>a.p.depth-b.p.depth)){
+    if(!body.planet){drawSun(sun);continue;}
+    const saturn=body.planet.name==='Saturn';
+    if(saturn)rings(body,false);
+    sphere(body.planet,body.p,sun);
+    if(saturn)rings(body,true);
+  }
+  if(names){
+    ctx.font='11px system-ui';ctx.textBaseline='middle';ctx.lineWidth=3;
+    for(const {planet,p} of bodies){
+      const x=p.x+(planet.name==='Saturn'?29:planet.radius)*p.k+6,y=p.y-4;
+      ctx.strokeStyle='#080b15';ctx.strokeText(planet.name,x,y);
+      ctx.fillStyle='#dce6fa';ctx.fillText(planet.name,x,y);
+    }
+  }
+  requestAnimationFrame(frame);
+}
+const labelButton=document.querySelector('#labels'), play=document.querySelector('#play'), status=document.querySelector('#status');
+function toggleNames(){names=!names;labelButton.setAttribute('aria-pressed',String(names));}
+function togglePlay(){
+  paused=!paused;
+  play.querySelector('span').textContent=paused?'Resume':'Pause';
+  status.textContent=paused?'Paused':'In motion';
+  status.classList.toggle('paused',paused);
+}
+labelButton.addEventListener('click',toggleNames);
+play.addEventListener('click',togglePlay);
+addEventListener('keydown',event=>{
+  if(event.ctrlKey||event.metaKey||event.altKey)return;
+  if(event.code==='Space'){
+    event.preventDefault();if(!event.repeat)togglePlay();
+  }
+  if(event.code==='KeyL'&&!event.repeat)toggleNames();
+});
+let pointer=null,previousX,previousY;
+canvas.addEventListener('pointerdown',event=>{
+  if(pointer!==null||event.button!==0)return;
+  pointer=event.pointerId;previousX=event.clientX;previousY=event.clientY;
+  canvas.setPointerCapture(pointer);
+});
+canvas.addEventListener('pointermove',event=>{
+  if(event.pointerId!==pointer)return;
+  yaw+=(event.clientX-previousX)*.008;
+  pitch+=(event.clientY-previousY)*.008;
+  previousX=event.clientX;previousY=event.clientY;
+});
+canvas.addEventListener('lostpointercapture',event=>{if(event.pointerId===pointer)pointer=null;});
+canvas.addEventListener('wheel',event=>{
+  event.preventDefault();
+  const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?height:1);
+  zoom=Math.max(.35,Math.min(4,zoom*Math.exp(-delta*.0014)));
+},{passive:false});
+addEventListener('resize',resize);
+resize();requestAnimationFrame(frame);
+</script>
+</html>

@@ -1,0 +1,23 @@
+{"t": 168.08, "kind": "command", "text": "which chromium chromium-browser google-chrome firefox node python3; ls ~/demo; python3 -c 'import playwright;print(playwright.__file__)' 2>&1 | tail -1", "usd": 0.2001}
+{"t": 245.53, "kind": "edit", "text": "Wrote index.html (667 lines)", "usd": 0.4006}
+{"t": 253.76, "kind": "command", "text": "read ~/demo/index.html", "usd": 0.4508}
+{"t": 255.28, "kind": "say", "text": "Function constructor is blocked; I'll run it with node instead.", "usd": 0.4508}
+{"t": 258.11, "kind": "command", "text": "read ~/demo/index.html", "usd": 0.4633}
+{"t": 258.11, "kind": "edit", "text": "Wrote /tmp/jude-code/full.js", "usd": 0.4633}
+{"t": 258.11, "kind": "edit", "text": "Wrote /tmp/jude-code/data.js", "usd": 0.4633}
+{"t": 258.11, "kind": "command", "text": "cd /tmp/jude-code && node --check full.js && echo SYNTAX_OK; node data.js", "usd": 0.4633}
+{"t": 301.58, "kind": "command", "text": "cd /tmp/jude-code && (npm ls -g 2>/dev/null | head; ls /usr/local/lib/node_modules 2>/dev/null; timeout 40 npm i jsdom 2>&1 | tail -3)", "usd": 0.4736}
+{"t": 303.53, "kind": "command", "text": "cd /tmp/jude-code && ls node_modules 2>/dev/null | head -3; ls node_modules/jsdom >/dev/null 2>&1 && echo HAVE_JSDOM", "usd": 0.4801}
+{"t": 314.42, "kind": "command", "text": "read /tmp/jude-code/full.js", "usd": 0.4998}
+{"t": 314.42, "kind": "edit", "text": "Wrote /tmp/jude-code/run.js", "usd": 0.4998}
+{"t": 314.42, "kind": "command", "text": "cd /tmp/jude-code && node run.js 2>&1 | head -30", "usd": 0.4998}
+{"t": 320.58, "kind": "command", "text": "read /tmp/jude-code/full.js", "usd": 0.5155}
+{"t": 320.58, "kind": "command", "text": "read /tmp/jude-code/run.js", "usd": 0.5155}
+{"t": 320.58, "kind": "edit", "text": "Wrote /tmp/jude-code/run2.js", "usd": 0.5155}
+{"t": 320.58, "kind": "command", "text": "cd /tmp/jude-code && node run2.js 2>&1 | head -40", "usd": 0.5155}
+{"t": 326.06, "kind": "edit", "text": "Edited index.html (+2 -1 lines)", "usd": 0.529}
+{"t": 326.06, "kind": "command", "text": "grep -c 'http' ~/demo/index.html; grep -n 'http' ~/demo/index.html | head", "usd": 0.529}
+{"t": 328.02, "kind": "edit", "text": "Edited index.html (+0 -1 lines)", "usd": 0.5365}
+{"t": 328.02, "kind": "command", "text": "grep -c 'http' ~/demo/index.html", "usd": 0.5365}
+{"t": 334.97, "kind": "say", "text": "I've built the dashboard as a single file, `~/demo/index.html`. Open it by double-clicking. It uses no libraries and loads nothing from the internet.\n\nI couldn't open it in a browser here, because none is installed. I ran its script against a stand-in for the page. That run showed the data is sensible and the 7, 30 and 90 day buttons update the numbers. It also showed the tooltip builds without errors. I haven't seen how it looks, so check the styling and the animation on your screen.\n\n**What's on the page**\n- **Big numbers:** total sales, orders, average order and best-selling drink. Each has a \"vs previous period\" change, such as ▲ 4.5%. The best seller shows its cups and share of all drinks.\n- **Line chart:** sales per day with one line per shop. Pointing at it shows a crosshair and a tooltip with that day's sales for each shop, the total, the orders and the average order.\n- **Bar chart:** cups sold per drink. The bars re-sort and slide to their new places when the ranking changes.\n- **Heat map:** days of the week by hour (6am to 8pm), showing average orders per hour across all shops. The busiest slot is outlined, and hovering any cell shows its number.\n- **Buttons:** 7, 30 and 90 days. The numbers count up or down, and the lines, bars and heat colours move smoothly. A click mid-animation is handled cleanly.\n\n**The made-up data**\n- It covers the 90 days up to yesterday. It also generates the 90 days before that, so the \"vs previous period\" figures work for every button.\n- The data is built from simulated orders. Station is strongest on weekday rush hours, Harbor is busy at midday and on weekends, and Park is weekend-heavy.\n- Rain and the season change the numbers, for example cold brew fades through autumn and hot chocolate rises.\n- The 90-day figures come out around $462k in sales, 62k orders and a $7.41 average order.\n- Latte is the best seller in all three ranges, but the ranks below it do change between ranges.\n- The numbers are the same every time you open the file on the same day. They shift when the date changes, because the 90-day window moves.\n\nI added a small \"Sample data\" note at the bottom of the page so nobody mistakes it for real figures.", "usd": 0.5488}
+{"t": 335.11, "kind": "done", "text": "Finished", "usd": 0.5488}

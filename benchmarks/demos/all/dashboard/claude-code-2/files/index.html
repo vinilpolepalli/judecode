@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harbor · Station · Park — Sales</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg:#0f1115; --surface:#191919; --surface-2:#202124; --line:#2c2e33; --grid:#2a2c31;
+    --text:#efefef; --text-2:#9c9c9c; --text-3:#6f7278;
+    --harbor:#338ced; --station:#e76624; --park:#00a888;
+    --accent:#9887ef;
+    --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:radial-gradient(1200px 600px at 10% -10%, #1a1f2b 0%, var(--bg) 60%) fixed; color:var(--text); font-family:var(--font); -webkit-font-smoothing:antialiased; }
+  .wrap { max-width:1180px; margin:0 auto; padding:28px 20px 48px; }
+  header { display:flex; flex-wrap:wrap; gap:16px; align-items:center; justify-content:space-between; margin-bottom:22px; }
+  h1 { font-size:20px; font-weight:650; margin:0; letter-spacing:.2px; }
+  .sub { color:var(--text-2); font-size:13px; margin-top:4px; }
+  .seg { display:inline-flex; background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:3px; gap:2px; }
+  .seg button { font:inherit; font-size:13px; font-weight:550; color:var(--text-2); background:none; border:0; border-radius:7px; padding:7px 16px; cursor:pointer; transition:background .2s,color .2s; }
+  .seg button:hover { color:var(--text); }
+  .seg button[aria-pressed="true"] { background:#2b2e36; color:var(--text); box-shadow:0 1px 0 rgba(255,255,255,.06) inset; }
+  .seg button:focus-visible { outline:2px solid var(--harbor); outline-offset:1px; }
+
+  .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:14px; }
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:18px 20px; }
+  .kpi .label { color:var(--text-2); font-size:12.5px; letter-spacing:.4px; text-transform:uppercase; }
+  .kpi .value { font-size:38px; font-weight:700; line-height:1.15; margin-top:8px; font-variant-numeric:tabular-nums; letter-spacing:-.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .kpi .note { color:var(--text-2); font-size:12.5px; margin-top:4px; min-height:1.2em; }
+
+  .card h2 { font-size:14px; font-weight:600; margin:0; }
+  .card .hint { color:var(--text-2); font-size:12.5px; margin-top:3px; }
+  .head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; margin-bottom:10px; }
+  .legend { display:flex; gap:16px; flex-wrap:wrap; font-size:13px; color:var(--text); }
+  .legend span { display:inline-flex; align-items:center; gap:7px; }
+  .legend i { width:12px; height:3px; border-radius:2px; display:inline-block; }
+  .legend small { color:var(--text-2); font-size:12px; }
+
+  .chart { position:relative; }
+  .chart svg { display:block; width:100%; }
+  #hover { position:absolute; inset:0; }
+  .row2 { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,6fr); gap:14px; margin-top:14px; }
+
+  /* bars */
+  #bars { position:relative; margin-top:6px; }
+  .bar-row { position:absolute; left:0; right:0; height:34px; display:flex; align-items:center; gap:10px; transition:transform .75s cubic-bezier(.22,.8,.3,1); cursor:default; }
+  .bar-row .name { width:104px; font-size:13px; color:var(--text); white-space:nowrap; }
+  .bar-row .track { flex:1; height:16px; position:relative; }
+  .bar-row .fill { position:absolute; left:0; top:0; bottom:0; width:0; background:var(--accent); border-radius:0 4px 4px 0; transition:width .75s cubic-bezier(.22,.8,.3,1), opacity .2s; }
+  .bar-row .num { width:58px; text-align:right; font-size:12.5px; color:var(--text-2); font-variant-numeric:tabular-nums; }
+  #bars:hover .bar-row:not(:hover) .fill { opacity:.45; }
+
+  /* heat map */
+  #heat { display:grid; grid-template-columns:34px repeat(14,minmax(0,1fr)); gap:3px; margin-top:6px; }
+  #heat .cell { height:30px; border-radius:4px; transition:background-color .7s ease; }
+  #heat .cell:hover { outline:2px solid var(--text); outline-offset:-1px; }
+  #heat .rl, #heat .cl { font-size:11.5px; color:var(--text-2); display:flex; align-items:center; }
+  #heat .cl { justify-content:center; height:18px; font-variant-numeric:tabular-nums; }
+  .scale { display:flex; align-items:center; gap:8px; justify-content:flex-end; margin-top:12px; font-size:12px; color:var(--text-2); }
+  .scale .ramp { width:120px; height:8px; border-radius:4px; background:linear-gradient(90deg,#1f2230,#3a2f8f,#6a4ce2,#9887ef,#d6cffa); }
+
+  #tip { position:fixed; z-index:10; pointer-events:none; background:#0c0d10f2; border:1px solid #3a3d44; border-radius:10px; padding:10px 12px; font-size:12.5px; min-width:150px; box-shadow:0 8px 24px rgba(0,0,0,.45); opacity:0; transition:opacity .12s; }
+  #tip .t { color:var(--text-2); margin-bottom:6px; font-size:12px; }
+  #tip .r { display:flex; align-items:center; gap:8px; justify-content:space-between; padding:1.5px 0; font-variant-numeric:tabular-nums; }
+  #tip .r b { font-weight:600; }
+  #tip .r em { font-style:normal; display:inline-flex; align-items:center; gap:7px; }
+  #tip .r i { width:9px; height:9px; border-radius:50%; display:inline-block; }
+  #tip .tot { border-top:1px solid #33363c; margin-top:5px; padding-top:5px; }
+
+  @media (max-width:900px){ .kpis{grid-template-columns:repeat(2,1fr);} .row2{grid-template-columns:1fr;} .kpi .value{font-size:30px;} }
+  @media (max-width:480px){ .bar-row .name{width:88px;} #heat .cell{height:22px;} }
+  @media (prefers-reduced-motion:reduce){ .bar-row,.bar-row .fill,#heat .cell{transition:none;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Harbor · Station · Park</h1>
+      <div class="sub" id="period">Sales dashboard</div>
+    </div>
+    <div class="seg" role="group" aria-label="Time range">
+      <button data-days="7" aria-pressed="false">7 days</button>
+      <button data-days="30" aria-pressed="false">30 days</button>
+      <button data-days="90" aria-pressed="true">90 days</button>
+    </div>
+  </header>
+
+  <section class="kpis">
+    <div class="card kpi"><div class="label">Total sales</div><div class="value" id="k-sales">$0</div><div class="note" id="n-sales"></div></div>
+    <div class="card kpi"><div class="label">Orders</div><div class="value" id="k-orders">0</div><div class="note" id="n-orders"></div></div>
+    <div class="card kpi"><div class="label">Average order</div><div class="value" id="k-avg">$0.00</div><div class="note" id="n-avg"></div></div>
+    <div class="card kpi"><div class="label">Best-selling drink</div><div class="value" id="k-best">–</div><div class="note" id="n-best"></div></div>
+  </section>
+
+  <section class="card">
+    <div class="head">
+      <div><h2>Sales per day</h2><div class="hint">Hover to see a day's numbers</div></div>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div class="chart" id="linechart" style="height:320px">
+      <svg id="base" height="320"></svg>
+      <svg id="hover" height="320"></svg>
+    </div>
+  </section>
+
+  <section class="row2">
+    <div class="card">
+      <div class="head"><div><h2>Best-selling drinks</h2><div class="hint">Cups sold, all shops</div></div></div>
+      <div id="bars"></div>
+    </div>
+    <div class="card">
+      <div class="head"><div><h2>Busiest hours of the week</h2><div class="hint">Average orders per hour, all shops</div></div></div>
+      <div id="heat"></div>
+      <div class="scale"><span>Quiet</span><div class="ramp"></div><span>Busy</span></div>
+    </div>
+  </section>
+</div>
+<div id="tip"></div>
+
+<script>
+(() => {
+"use strict";
+
+/* ---------- constants ---------- */
+const SHOPS = [
+  {name:"Harbor",  color:"#338ced", ticket:7.6, wk:250, we:330,
+   pWk:[.3,.9,1.5,1.7,1.4,1.1,1.4,1.3,1.0,.8,.7,.6,.5,.3], pWe:[.2,.6,1.2,1.9,2.3,2.2,1.9,1.6,1.3,1.0,.8,.6,.4,.2], weather:.10},
+  {name:"Station", color:"#e76624", ticket:6.2, wk:360, we:200,
+   pWk:[.6,1.9,2.6,1.6,.9,.7,1.2,1.3,.8,.7,1.1,1.4,.9,.5], pWe:[.1,.3,.5,.7,.8,.8,.8,.7,.6,.5,.4,.3,.2,.1], weather:.04},
+  {name:"Park",    color:"#00a888", ticket:8.4, wk:150, we:290,
+   pWk:[.1,.4,.9,1.0,1.0,1.1,1.3,1.3,1.1,.9,.7,.5,.3,.1], pWe:[.1,.4,1.0,1.8,2.4,2.7,2.6,2.3,1.9,1.4,.9,.5,.2,.1], weather:.28},
+];
+const DRINKS = [ // name, base weight, seasonal slope (-1 fading … +1 rising)
+  ["Latte",.22,.1],["Flat White",.13,0],["Cappuccino",.11,.1],["Americano",.10,-.1],["Cold Brew",.10,-.95],
+  ["Mocha",.07,.7],["Chai Latte",.06,.4],["Espresso",.06,0],["Matcha Latte",.05,-.2],["Hot Chocolate",.04,.95]
+];
+const HOURS = Array.from({length:14},(_,i)=>i+6);
+const DAYS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const FULLDAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const DUR = reduce ? 0 : 750;
+
+/* ---------- seeded data ---------- */
+function rng(seed){ let a = seed>>>0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a>>>15, 1|a); t = t + Math.imul(t ^ t>>>7, 61|t) ^ t; return ((t ^ t>>>14)>>>0)/4294967296; }; }
+const gauss = r => { let u=0,v=0; while(!u)u=r(); while(!v)v=r(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); };
+const norm = p => { const s=p.reduce((a,b)=>a+b,0); return p.map(x=>x/s); };
+SHOPS.forEach(s => { s.nWk = norm(s.pWk); s.nWe = norm(s.pWe); });
+
+const now = new Date();
+const endDay = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())/864e5) - 1; // yesterday
+const N = 90;
+const data = []; // oldest → newest
+for (let k=0;k<N;k++){
+  const day = endDay - (N-1-k), t = k/(N-1);
+  const wd = (day+3)%7, we = wd>=5;
+  const dt = new Date(day*864e5);
+  const r0 = rng(day*7919+13);
+  const weather = 1 + gauss(r0)*0.07;
+  const rec = {day, wd, date:dt, orders:[], sales:[], hourly:[], drinks:new Array(DRINKS.length).fill(0)};
+  SHOPS.forEach((s,si) => {
+    const r = rng(day*104729 + si*977 + 5);
+    const dow = [0.96,0.98,1,1.01,1.07,1,.97][wd];
+    const base = (we? s.we : s.wk) * dow * (1+0.12*t) * (1 + (weather-1)*(1+s.weather*6));
+    const prof = we ? s.nWe : s.nWk;
+    const hrs = prof.map(p => Math.max(0, Math.round(base*p*(1+gauss(r)*0.1))));
+    const ord = hrs.reduce((a,b)=>a+b,0);
+    rec.hourly.push(hrs); rec.orders.push(ord);
+    rec.sales.push(ord * s.ticket * (1 + gauss(r)*0.025 + 0.04*t));
+    // drinks
+    const items = ord*1.35;
+    const w = DRINKS.map(d => Math.max(.01, d[1]*(1 + d[2]*(t-.5)*1.1)*(1+gauss(r)*0.05)));
+    const sw = w.reduce((a,b)=>a+b,0);
+    w.forEach((x,i)=> rec.drinks[i] += items*x/sw);
+  });
+  rec.drinks = rec.drinks.map(Math.round);
+  data.push(rec);
+}
+
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const fmtMoney0 = n => "$" + Math.round(n).toLocaleString("en-US");
+const fmtMoney2 = n => "$" + n.toFixed(2);
+const fmtInt = n => Math.round(n).toLocaleString("en-US");
+const fmtK = n => n>=1000 ? "$" + (n/1000).toFixed(n%1000===0?0:1).replace(/\.0$/,"") + "k" : "$"+n;
+const dLabel = d => MONTHS[d.getUTCMonth()] + " " + d.getUTCDate();
+const ease = t => 1 - Math.pow(1-t,3);
+function tween(dur, fn, done){
+  if (dur<=0){ fn(1); done&&done(); return {stop(){}}; }
+  let raf, start=performance.now(), dead=false;
+  const step = n => { if(dead) return; const p=Math.min(1,(n-start)/dur); fn(ease(p)); if(p<1) raf=requestAnimationFrame(step); else done&&done(); };
+  raf=requestAnimationFrame(step);
+  return {stop(){ dead=true; cancelAnimationFrame(raf); }};
+}
+function resample(arr, n){
+  if (arr.length===n) return arr.slice();
+  if (n===1) return [arr[arr.length-1]];
+  return Array.from({length:n},(_,i)=>{ const x=i/(n-1)*(arr.length-1), a=Math.floor(x), b=Math.min(arr.length-1,a+1); return arr[a]+(arr[b]-arr[a])*(x-a); });
+}
+function niceMax(v){ const p=Math.pow(10,Math.floor(Math.log10(v))); for(const m of [1,1.5,2,2.5,3,4,5,6,8,10]) if(m*p>=v) return m*p; return 10*p; }
+
+/* ---------- state ---------- */
+let range = 90, view = null;
+const lineState = { vals: SHOPS.map(()=>new Array(90).fill(0)), ymax: 1000, tw:null };
+let target = null;
+
+function compute(days){
+  const sl = data.slice(N-days);
+  const sales = SHOPS.map((_,i)=>sl.map(d=>d.sales[i]));
+  const totSales = sales.flat().reduce((a,b)=>a+b,0);
+  const totOrders = sl.reduce((a,d)=>a+d.orders.reduce((x,y)=>x+y,0),0);
+  const drinks = DRINKS.map((d,i)=>({name:d[0], units:sl.reduce((a,x)=>a+x.drinks[i],0)}));
+  // heat: avg orders/hour by weekday × hour
+  const heat = DAYS.map(()=>new Array(14).fill(0)), cnt = new Array(7).fill(0);
+  sl.forEach(d=>{ cnt[d.wd]++; for(let h=0;h<14;h++) heat[d.wd][h] += d.hourly.reduce((a,s)=>a+s[h],0); });
+  for (let w=0;w<7;w++) for(let h=0;h<14;h++) heat[w][h] = cnt[w]? heat[w][h]/cnt[w] : 0;
+  const best = drinks.reduce((a,b)=>b.units>a.units?b:a);
+  return {days, sl, sales, totSales, totOrders, avg: totSales/totOrders, drinks, heat, best,
+          shopTotals: sales.map(s=>s.reduce((a,b)=>a+b,0))};
+}
+
+/* ---------- KPIs ---------- */
+const kState = {sales:0, orders:0, avg:0};
+let kTw = null;
+function updateKpis(t){
+  const from = {...kState};
+  kTw && kTw.stop();
+  kTw = tween(DUR, e => {
+    kState.sales = from.sales + (t.totSales-from.sales)*e;
+    kState.orders = from.orders + (t.totOrders-from.orders)*e;
+    kState.avg = from.avg + (t.avg-from.avg)*e;
+    $("k-sales").textContent = fmtMoney0(kState.sales);
+    $("k-orders").textContent = fmtInt(kState.orders);
+    $("k-avg").textContent = fmtMoney2(kState.avg);
+  });
+  const per = t.days;
+  $("n-sales").textContent = fmtMoney0(t.totSales/per) + " per day";
+  $("n-orders").textContent = fmtInt(t.totOrders/per) + " per day";
+  $("n-avg").textContent = (1.35).toFixed(2) + " drinks per order";
+  $("k-best").textContent = t.best.name;
+  $("n-best").textContent = fmtInt(t.best.units) + " sold · " + Math.round(t.best.units/t.drinks.reduce((a,d)=>a+d.units,0)*100) + "% of all drinks";
+  const a = t.sl[0].date, b = t.sl[t.sl.length-1].date;
+  $("period").textContent = dLabel(a) + " – " + dLabel(b) + ", " + b.getUTCFullYear() + " · last " + per + " days";
+}
+
+/* ---------- legend ---------- */
+function updateLegend(t){
+  $("legend").innerHTML = SHOPS.map((s,i)=>`<span><i style="background:${s.color}"></i>${s.name} <small>${fmtMoney0(t.shopTotals[i])}</small></span>`).join("");
+}
+
+/* ---------- line chart ---------- */
+const M = {l:48,r:14,t:12,b:28};
+let geom = {w:600,h:320,n:90,ymax:1000,k0:0};
+const base = $("base"), hov = $("hover");
+function drawLine(){
+  const w = $("linechart").clientWidth, h = 320;
+  const pw = w-M.l-M.r, ph = h-M.t-M.b, n = lineState.vals[0].length, ym = lineState.ymax;
+  geom = {w,h,pw,ph,n,ymax:ym};
+  const X = i => M.l + (n===1?0:i/(n-1))*pw, Y = v => M.t + ph - v/ym*ph;
+  let s = "";
+  const step = ym/4;
+  for (let g=0; g<=4; g++){
+    const y = Y(g*step);
+    s += `<line x1="${M.l}" x2="${w-M.r}" y1="${y}" y2="${y}" stroke="${g?'#2a2c31':'#3a3d44'}" stroke-width="1"/>`;
+    s += `<text x="${M.l-8}" y="${y+4}" text-anchor="end" fill="#9c9c9c" font-size="11.5">${fmtK(Math.round(g*step))}</text>`;
+  }
+  const sl = target.sl, tickStep = n<=7?1:n<=30?5:15;
+  for (let i=0;i<n;i++){
+    if ((n-1-i)%tickStep) continue;
+    const anchor = i===0 ? "start" : "middle";
+    s += `<text x="${X(i)}" y="${h-8}" text-anchor="${anchor}" fill="#9c9c9c" font-size="11.5">${n<=7? DAYS[sl[i].wd]+" "+sl[i].date.getUTCDate() : dLabel(sl[i].date)}</text>`;
+  }
+  SHOPS.forEach((sh,si)=>{
+    const d = lineState.vals[si].map((v,i)=>(i?"L":"M")+X(i).toFixed(1)+" "+Y(v).toFixed(1)).join("");
+    s += `<path d="${d}" fill="none" stroke="${sh.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  });
+  base.setAttribute("viewBox",`0 0 ${w} ${h}`); base.innerHTML = s;
+  hov.setAttribute("viewBox",`0 0 ${w} ${h}`);
+}
+function setLine(t, animate=true){
+  target = t;
+  const n = t.days;
+  const from = lineState.vals.map(v=>resample(v,n)), fromY = lineState.ymax;
+  const to = t.sales;
+  const allMax = Math.max(...to.flat());
+  const toY = niceMax(allMax*1.08);
+  lineState.tw && lineState.tw.stop();
+  lineState.vals = from;
+  hideHover();
+  lineState.tw = tween(animate?DUR:0, e => {
+    lineState.vals = from.map((f,si)=>f.map((v,i)=>v+(to[si][i]-v)*e));
+    lineState.ymax = fromY + (toY-fromY)*e;
+    drawLine();
+  });
+}
+function hideHover(){ hov.innerHTML=""; hideTip(); }
+function onMove(ev){
+  if (!target) return;
+  const rect = $("linechart").getBoundingClientRect();
+  const mx = ev.clientX - rect.left, n = geom.n;
+  let i = Math.round((mx-M.l)/geom.pw*(n-1));
+  if (n===1) i=0;
+  if (i<0||i>=n || mx<M.l-12 || mx>geom.w-M.r+12){ hideHover(); return; }
+  const x = M.l + (n===1?0:i/(n-1))*geom.pw;
+  const d = target.sl[i];
+  const Y = v => M.t + geom.ph - v/geom.ymax*geom.ph;
+  let s = `<line x1="${x}" x2="${x}" y1="${M.t}" y2="${M.t+geom.ph}" stroke="#6f7278" stroke-width="1" stroke-dasharray="3 3"/>`;
+  SHOPS.forEach((sh,si)=>{ s += `<circle cx="${x}" cy="${Y(lineState.vals[si][i])}" r="4.5" fill="${sh.color}" stroke="#191919" stroke-width="2"/>`; });
+  hov.innerHTML = s;
+  const total = d.sales.reduce((a,b)=>a+b,0), orders = d.orders.reduce((a,b)=>a+b,0);
+  showTip(ev.clientX, ev.clientY, `<div class="t">${FULLDAYS[d.wd]}, ${dLabel(d.date)}</div>` +
+    SHOPS.map((sh,si)=>`<div class="r"><em><i style="background:${sh.color}"></i>${sh.name}</em><b>${fmtMoney0(d.sales[si])}</b></div>`).join("") +
+    `<div class="r tot"><em>Total</em><b>${fmtMoney0(total)}</b></div><div class="r"><em style="color:#9c9c9c">Orders</em><span>${fmtInt(orders)}</span></div>`);
+}
+$("linechart").addEventListener("pointermove", onMove);
+$("linechart").addEventListener("pointerleave", hideHover);
+
+/* ---------- tooltip ---------- */
+const tip = $("tip");
+function showTip(x,y,html){
+  tip.innerHTML = html; tip.style.opacity = 1;
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let left = x+16, top = y+16;
+  if (left+w > innerWidth-8) left = x-w-16;
+  if (top+h > innerHeight-8) top = y-h-16;
+  tip.style.left = Math.max(8,left)+"px"; tip.style.top = Math.max(8,top)+"px";
+}
+function hideTip(){ tip.style.opacity = 0; }
+
+/* ---------- bars ---------- */
+const ROW = 34;
+const barsEl = $("bars");
+barsEl.style.height = DRINKS.length*ROW + "px";
+const barRows = DRINKS.map((d,i)=>{
+  const el = document.createElement("div");
+  el.className = "bar-row"; el.style.top = "0px"; el.style.transform = `translateY(${i*ROW}px)`;
+  el.innerHTML = `<div class="name">${d[0]}</div><div class="track"><div class="fill"></div></div><div class="num">0</div>`;
+  barsEl.appendChild(el);
+  el.addEventListener("pointermove", ev => {
+    const u = el._units, tot = el._total;
+    showTip(ev.clientX, ev.clientY, `<div class="t">${d[0]}</div><div class="r"><em>Sold</em><b>${fmtInt(u)}</b></div><div class="r"><em>Share of drinks</em><span>${(u/tot*100).toFixed(1)}%</span></div><div class="r"><em>Per day</em><span>${(u/el._days).toFixed(0)}</span></div>`);
+  });
+  el.addEventListener("pointerleave", hideTip);
+  return {el, fill:el.querySelector(".fill"), num:el.querySelector(".num"), cur:0};
+});
+let barTw = null;
+function updateBars(t){
+  const order = t.drinks.map((d,i)=>i).sort((a,b)=>t.drinks[b].units-t.drinks[a].units);
+  const max = t.drinks[order[0]].units, total = t.drinks.reduce((a,d)=>a+d.units,0);
+  const from = barRows.map(b=>b.cur);
+  order.forEach((di,rank)=>{
+    const b = barRows[di];
+    b.el.style.transform = `translateY(${rank*ROW}px)`;
+    b.fill.style.width = (t.drinks[di].units/max*100)+"%";
+    b.el._units = t.drinks[di].units; b.el._total = total; b.el._days = t.days;
+  });
+  barTw && barTw.stop();
+  barTw = tween(DUR, e => barRows.forEach((b,i)=>{ b.cur = from[i]+(t.drinks[i].units-from[i])*e; b.num.textContent = fmtInt(b.cur); }));
+}
+
+/* ---------- heat map ---------- */
+const heatEl = $("heat");
+const heatCells = [];
+(function buildHeat(){
+  heatEl.appendChild(Object.assign(document.createElement("div"),{className:"cl"}));
+  HOURS.forEach((h,i)=>{ const c=document.createElement("div"); c.className="cl";
+    c.textContent = i%2===0 ? (h>12?h-12:h)+(h>=12?"p":"a") : ""; heatEl.appendChild(c); });
+  DAYS.forEach((dn,w)=>{
+    heatEl.appendChild(Object.assign(document.createElement("div"),{className:"rl",textContent:dn}));
+    heatCells[w] = HOURS.map((h,hi)=>{
+      const c = document.createElement("div"); c.className="cell"; c.style.backgroundColor = "#1f2230";
+      c.addEventListener("pointermove", ev => {
+        const v = c._v, hh = HOURS[hi], f = x => (x%12||12)+(x>=12&&x<24?" pm":" am");
+        showTip(ev.clientX, ev.clientY, `<div class="t">${FULLDAYS[w]}, ${f(hh)} – ${f(hh+1)}</div><div class="r"><em>Avg orders / hour</em><b>${v.toFixed(1)}</b></div><div class="r"><em style="color:#9c9c9c">Per shop</em><span>${(v/3).toFixed(1)}</span></div>`);
+      });
+      c.addEventListener("pointerleave", hideTip);
+      heatEl.appendChild(c); return c;
+    });
+  });
+})();
+const RAMP = [[31,34,48],[58,47,143],[106,76,226],[152,135,239],[214,207,250]];
+function rampColor(p){
+  const x = Math.min(1,Math.max(0,p))*(RAMP.length-1), i = Math.min(RAMP.length-2,Math.floor(x)), f = x-i;
+  return "rgb(" + RAMP[i].map((v,k)=>Math.round(v+(RAMP[i+1][k]-v)*f)).join(",") + ")";
+}
+function updateHeat(t){
+  const max = Math.max(...t.heat.flat());
+  t.heat.forEach((row,w)=>row.forEach((v,h)=>{
+    const c = heatCells[w][h]; c._v = v; c.style.backgroundColor = rampColor(Math.pow(v/max,0.85));
+  }));
+}
+
+/* ---------- wiring ---------- */
+function setRange(days, animate=true){
+  range = days;
+  document.querySelectorAll(".seg button").forEach(b=>b.setAttribute("aria-pressed", String(+b.dataset.days===days)));
+  const t = compute(days);
+  updateKpis(t); updateLegend(t); setLine(t, animate); updateBars(t); updateHeat(t);
+}
+document.querySelectorAll(".seg button").forEach(b=>b.addEventListener("click",()=>{ if(+b.dataset.days!==range) setRange(+b.dataset.days); }));
+new ResizeObserver(()=>{ if(target) drawLine(); }).observe($("linechart"));
+setRange(90);
+})();
+</script>
+</body>
+</html>

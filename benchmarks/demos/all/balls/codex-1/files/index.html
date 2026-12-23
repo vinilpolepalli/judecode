@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gravity Playground</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: #151722; color: #f7f4ec; font: 14px system-ui, sans-serif; overflow: hidden }
+  canvas { display: block; width: 100vw; height: 100dvh; touch-action: none; cursor: crosshair; background: radial-gradient(ellipse at 50% 40%, #24283a, #151722 80%) }
+  .overlay { position: fixed; inset: 0; pointer-events: none; padding: clamp(16px, 4vw, 48px); display: flex; flex-direction: column; justify-content: space-between }
+  header, footer { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px }
+  h1 { margin: 0; font-size: clamp(24px, 5vw, 48px); line-height: 1; letter-spacing: -.06em }
+  p { margin: 8px 0 0; color: #bbbfd0 }
+  .panel { background: #151722e8; border: 1px solid #ffffff28; border-radius: 12px; padding: 9px 12px }
+  .count { flex: none; color: #bbbfd0 }
+  output { color: #aaffd1; font: bold 20px ui-monospace, monospace }
+  footer { align-items: flex-end }
+  .keys { display: flex; gap: 8px 14px; flex-wrap: wrap; color: #d2d5df }
+  kbd { color: #fff; background: #343848; border-radius: 4px; padding: 2px 5px; margin-right: 4px; white-space: nowrap }
+  .gravity { white-space: nowrap; color: #aaffd1 }
+</style>
+</head>
+<body>
+<canvas aria-label="Ball physics playground"></canvas>
+<div class="overlay">
+  <header>
+    <div><h1>Gravity Playground</h1><p>Click to drop. Hold and drag to pour.</p></div>
+    <div class="panel count"><output id="count">0</output> balls</div>
+  </header>
+  <footer>
+    <div class="panel keys"><span><kbd>↑ ↓ ← →</kbd> Gravity</span><span><kbd>Space</kbd> Kick</span><span><kbd>C</kbd> Clear</span></div>
+    <div class="panel gravity" id="direction">↓ Down</div>
+  </footer>
+</div>
+<script>
+'use strict';
+const canvas = document.querySelector('canvas');
+const ctx = canvas.getContext('2d');
+const count = document.querySelector('#count');
+const direction = document.querySelector('#direction');
+const colors = ['#ff718c', '#ffc765', '#77e6bb', '#72baff', '#bca0ff', '#ff965e'];
+const balls = [];
+const grid = new Map();
+const step = 1 / 120;
+const cellSize = 66;
+let width, height, scale, pointer, nextDrop;
+let gx = 0, gy = 950;
+
+function resize() {
+  width = canvas.clientWidth;
+  height = canvas.clientHeight;
+  scale = Math.min(devicePixelRatio || 1, 2);
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+}
+window.addEventListener('resize', resize);
+resize();
+
+function drop(x, y) {
+  const r = Math.min(9 + Math.random() * 23, width / 2, height / 2);
+  if (r <= 0) return;
+  balls.push({
+    x: Math.max(r, Math.min(width - r, x)),
+    y: Math.max(r, Math.min(height - r, y)),
+    vx: (Math.random() - .5) * 75, vy: (Math.random() - .5) * 75,
+    r, invMass: 1 / (r * r), angle: Math.random() * 6.28, spin: 0,
+    color: colors[Math.floor(Math.random() * colors.length)]
+  });
+  count.value = balls.length;
+}
+
+canvas.addEventListener('pointerdown', e => {
+  if (pointer || e.button !== 0) return;
+  canvas.setPointerCapture(e.pointerId);
+  pointer = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  drop(pointer.x, pointer.y);
+  nextDrop = performance.now() + 150;
+});
+canvas.addEventListener('pointermove', e => {
+  if (pointer?.id !== e.pointerId) return;
+  pointer.x = e.clientX;
+  pointer.y = e.clientY;
+});
+for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  canvas.addEventListener(name, e => {
+    if (pointer?.id === e.pointerId) pointer = null;
+  });
+}
+window.addEventListener('blur', () => { pointer = null; });
+
+const gravityKeys = {
+  ArrowUp: [0, -950, '↑ Up'], ArrowDown: [0, 950, '↓ Down'],
+  ArrowLeft: [-950, 0, '← Left'], ArrowRight: [950, 0, '→ Right']
+};
+window.addEventListener('keydown', e => {
+  if (Object.hasOwn(gravityKeys, e.key)) {
+    e.preventDefault();
+    [gx, gy, direction.textContent] = gravityKeys[e.key];
+  } else if (e.code === 'Space') {
+    e.preventDefault();
+    if (e.repeat) return;
+    for (const b of balls) {
+      const spread = (Math.random() - .5) * 680;
+      const kick = .55 + Math.random() * .27;
+      b.vx += -gx * kick + gy / 950 * spread;
+      b.vy += -gy * kick - gx / 950 * spread;
+      b.spin += (Math.random() - .5) * 15;
+    }
+  } else if (e.key.toLowerCase() === 'c') {
+    balls.length = 0;
+    count.value = 0;
+    pointer = null;
+  }
+});
+
+function wall(b, nx, ny) {
+  const normalSpeed = b.vx * nx + b.vy * ny;
+  if (normalSpeed >= 0) return;
+  const impulse = -normalSpeed * (normalSpeed < -65 ? 1.62 : 1);
+  const slip = -b.vx * ny + b.vy * nx - b.spin * b.r;
+  const friction = Math.max(-impulse * .32, Math.min(impulse * .32, -slip / 3));
+  b.vx += impulse * nx - friction * ny;
+  b.vy += impulse * ny + friction * nx;
+  b.spin -= 2 * friction / b.r;
+  // Rolling resistance dissipates energy even when the contact is no longer sliding.
+  b.vx *= .998;
+  b.vy *= .998;
+  b.spin *= .996;
+}
+
+function bounds(b) {
+  const rx = Math.min(b.r, width / 2);
+  const ry = Math.min(b.r, height / 2);
+  if (b.x <= rx) { b.x = rx; wall(b, 1, 0); }
+  if (b.x >= width - rx) { b.x = width - rx; wall(b, -1, 0); }
+  if (b.y <= ry) { b.y = ry; wall(b, 0, 1); }
+  if (b.y >= height - ry) { b.y = height - ry; wall(b, 0, -1); }
+}
+
+function collide(a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const distanceSquared = dx * dx + dy * dy;
+  const radii = a.r + b.r;
+  if (distanceSquared >= radii * radii) return;
+  const distance = Math.sqrt(distanceSquared);
+  const nx = distance ? dx / distance : 1;
+  const ny = distance ? dy / distance : 0;
+  const inverseMass = a.invMass + b.invMass;
+  const correction = Math.max(0, radii - distance - .07) * .65 / inverseMass;
+  a.x -= nx * correction * a.invMass;
+  a.y -= ny * correction * a.invMass;
+  b.x += nx * correction * b.invMass;
+  b.y += ny * correction * b.invMass;
+
+  const vx = b.vx - a.vx, vy = b.vy - a.vy;
+  const normalSpeed = vx * nx + vy * ny;
+  if (normalSpeed >= 0) return;
+  const impulse = -normalSpeed * (normalSpeed < -75 ? 1.48 : 1) / inverseMass;
+  const slip = -vx * ny + vy * nx - a.spin * a.r - b.spin * b.r;
+  const friction = Math.max(-impulse * .35, Math.min(impulse * .35, -slip / (3 * inverseMass)));
+  const ix = impulse * nx - friction * ny;
+  const iy = impulse * ny + friction * nx;
+  a.vx -= ix * a.invMass;
+  a.vy -= iy * a.invMass;
+  b.vx += ix * b.invMass;
+  b.vy += iy * b.invMass;
+  a.spin -= 2 * friction * a.invMass / a.r;
+  b.spin -= 2 * friction * b.invMass / b.r;
+}
+
+function simulate() {
+  for (const b of balls) {
+    b.vx = (b.vx + gx * step) * .9995;
+    b.vy = (b.vy + gy * step) * .9995;
+    b.x += b.vx * step;
+    b.y += b.vy * step;
+    b.angle += b.spin * step;
+    bounds(b);
+  }
+  const stride = Math.ceil(width / cellSize) + 3;
+  for (let pass = 0; pass < 5; pass++) {
+    grid.clear();
+    for (const b of balls) {
+      const cx = Math.floor(b.x / cellSize);
+      const cy = Math.floor(b.y / cellSize);
+      for (let y = cy - 1; y <= cy + 1; y++) {
+        for (let x = cx - 1; x <= cx + 1; x++) {
+          const nearby = grid.get(y * stride + x);
+          if (nearby) for (const other of nearby) collide(other, b);
+        }
+      }
+      const key = cy * stride + cx;
+      if (!grid.has(key)) grid.set(key, []);
+      grid.get(key).push(b);
+    }
+    for (const b of balls) bounds(b);
+  }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = '#ffffff16';
+  for (let y = 16; y < height; y += 32) {
+    for (let x = 16; x < width; x += 32) ctx.fillRect(x, y, 1, 1);
+  }
+  for (const b of balls) {
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.beginPath();
+    ctx.arc(0, 0, b.r, 0, Math.PI * 2);
+    ctx.fillStyle = b.color;
+    ctx.fill();
+    const shade = ctx.createRadialGradient(-b.r * .35, -b.r * .43, 0, 0, 0, b.r);
+    shade.addColorStop(0, '#ffffff80');
+    shade.addColorStop(.55, '#ffffff00');
+    shade.addColorStop(1, '#16132255');
+    ctx.fillStyle = shade;
+    ctx.fill();
+    ctx.rotate(b.angle);
+    ctx.beginPath();
+    ctx.arc(0, 0, b.r * .7, -.55, .35);
+    ctx.strokeStyle = '#ffffff88';
+    ctx.lineWidth = Math.max(1, b.r * .085);
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+let previous = performance.now();
+let accumulator = 0;
+function frame(now) {
+  if (pointer && now >= nextDrop) {
+    drop(pointer.x, pointer.y);
+    nextDrop = now + 55;
+  }
+  accumulator += Math.min(.05, (now - previous) / 1000);
+  previous = now;
+  while (accumulator >= step) {
+    simulate();
+    accumulator -= step;
+  }
+  draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
