@@ -5,6 +5,7 @@ import {
   InvalidProviderOutputError,
   LLMClient,
   isContextOverflowFailure,
+  type LLMRequest,
   type ToolCall,
 } from "@opencode/ai/effect"
 import type { Agent } from "@opencode/schema/agent"
@@ -39,6 +40,10 @@ export type Outcome = Data.TaggedEnum<{
   RecoverFull: {}
   Compacted: {}
   OutputLimit: { readonly needsContinuation: boolean }
+  /** The provider stopped a reply that reasoned in its text, because the model was asked not to think first. */
+  Reasoned: {}
+  /** The provider refused thinking it wrote earlier, because something before it has changed since. */
+  Unbound: {}
 }>
 export const Outcome = Data.taggedEnum<Outcome>()
 
@@ -61,6 +66,9 @@ interface Input {
     retry: boolean,
   ) => Effect.Effect<{ readonly retry: false } | SessionRunnerRetry.Decision>
   readonly recoverContinuation: boolean
+  /** Whether the runner still goes on after `Outcome.Reasoned` and `Outcome.Unbound`; otherwise the step fails. */
+  readonly recoverReasoned?: boolean
+  readonly recoverUnbound?: boolean
   /** A tool whose successful call ends this turn without another model step. */
   readonly endsTurnTool?: string
   /** The runner owns compaction policy; the attempt invokes it only before durable output. */
@@ -69,6 +77,9 @@ interface Input {
 
 const TOOLS_INTERRUPTED = { type: "aborted", message: "Tool execution interrupted" } as const
 const STEP_INTERRUPTED = { type: "aborted", message: "Step interrupted" } as const
+// Tools that change files or run commands. A step's calls start while the model still writes, so a later call that
+// opens what one of these makes has to wait for it.
+const CHANGES_FILES = new Set(["execute", "shell", "write", "edit", "patch"])
 const RESULT_MISSING = { type: "tool.result-missing", message: "Provider did not return a tool result" } as const
 
 /** Captures Location-scoped dependencies without introducing another service or execution loop. */
@@ -161,11 +172,17 @@ export const make = Effect.gen(function* () {
             firstOutputAt = yield* Clock.currentTimeMillis
           if (event.type !== "tool-call" || event.providerExecuted) return
           const cancel = makeCancel()
+          const earlier = toolRuns.filter((run) => CHANGES_FILES.has(run.call.name)).map((run) => run.fiber)
           toolRuns.push({
             call: event,
             cancel,
             fiber: yield* Effect.uninterruptibleMask((restore) =>
-              restore(before.settled.pipe(Effect.andThen(executeTool(event, cancel)))).pipe(
+              restore(
+                before.settled.pipe(
+                  Effect.andThen(Fiber.awaitAll(earlier)),
+                  Effect.andThen(executeTool(event, cancel)),
+                ),
+              ).pipe(
                 Effect.flatMap(toolOutput.truncate),
                 Effect.flatMap((outcome) => {
                   if (input.endsTurnTool !== undefined && event.name === input.endsTurnTool) endsTurn = true
@@ -256,6 +273,7 @@ export const make = Effect.gen(function* () {
           !recorded.outputStarted
         )
           return Outcome.RecoverFull()
+        if (input.recoverUnbound && !recorded.outputStarted && isUnbound(llmFailure)) return Outcome.Unbound()
         const retry =
           llmFailure && llmError && !isContextOverflowFailure(llmFailure)
             ? yield* restore(
@@ -345,6 +363,8 @@ export const make = Effect.gen(function* () {
         }
         if (tools.interrupted && tools.failure) return yield* Effect.failCause(tools.failure)
         if (tools.interrupted && Exit.isFailure(joined)) return yield* Effect.failCause(joined.cause)
+        if (record.failure && input.recoverReasoned && reasoned(input.prepared.request, record.finish))
+          return Outcome.Reasoned()
         if (record.failure) return yield* new StepFailedError({ error: record.failure })
         const needsContinuation =
           !endsTurn && input.prepared.request.toolChoice?.type !== "none" && record.needsContinuation
@@ -356,6 +376,23 @@ export const make = Effect.gen(function* () {
 
   return { attempt }
 })
+
+/** Bedrock names no category, so there the request's own setting has to tell. */
+const reasoned = (request: LLMRequest, finish: { readonly finish: string; readonly category?: string } | undefined) =>
+  finish?.finish === "content-filter" &&
+  (finish.category === undefined || finish.category === "reasoning_extraction") &&
+  [request, request.model.options].some((options) =>
+    [options?.http?.body?.additionalModelRequestFields, options?.providerOptions].some(
+      (fields) => (fields as { thinking?: { type?: string } } | undefined)?.thinking?.type === "between_tools",
+    ),
+  )
+
+// Claude ties its thinking to the conversation above it. Requests that let it think ask the provider to drop what no
+// longer fits; with `between_tools` that can't be asked, so the provider refuses the request instead.
+const isUnbound = (failure: AIError | undefined) =>
+  failure?.reason._tag === "InvalidRequest" &&
+  /`?thinking`? block/i.test(failure.message) &&
+  /bound to a different conversation/i.test(failure.message)
 
 const isInterruptedStream = (failure: AIError) => {
   if (failure.reason._tag === "InvalidProviderOutput") return failure.reason.classification === "incomplete-stream"

@@ -208,6 +208,8 @@ export const create = (
       Effect.gen(function* () {
         const callIndex = yield* Ref.make(0)
         const files = yield* Ref.make<Array<CollectedFiles>>([])
+        const long: Array<LongOutput> = []
+        const slow: Array<number> = []
         // Changed only under the lock; each publish and the result take a copy.
         const calls: Array<ExecuteCall> = []
         const lock = Semaphore.makeUnsafe(1)
@@ -272,7 +274,12 @@ export const create = (
                   const outputFileParts = outputFiles(content)
                   if (outputFileParts.length > 0)
                     yield* Ref.update(files, (items) => [...items, { index, files: outputFileParts }])
-                  return resultValue(executed)
+                  const value = resultValue(executed)
+                  const cut = longOutput(value, executed)
+                  if (cut) long.push(cut)
+                  const seconds = commandSeconds(value)
+                  if (seconds >= SLOW_COMMAND) slow.push(seconds)
+                  return value
                 }),
               hooks: progressHooks(record),
             }),
@@ -288,7 +295,10 @@ export const create = (
         const collected = (yield* Ref.get(files))
           .toSorted((left, right) => left.index - right.index)
           .flatMap((item) => item.files)
-        const output = formatResult(result, written.warning)
+        const output = [
+          formatResult(cutLongOutputs(result, long), written.warning),
+          ...slow.map((seconds) => `[a command ran for ${Math.round(seconds)} seconds]`),
+        ].join("\n\n")
         const value: typeof ExecuteOutput.Type = {
           output,
           toolCalls,
@@ -360,6 +370,37 @@ function progressHooks(record: (update: (items: Array<ExecuteCall>) => void) => 
     },
     "extension.after": settle,
   } satisfies CodeMode.Hooks
+}
+
+type LongOutput = { readonly whole: string; readonly shown: string }
+
+// A program gets all of a long file or command output, so that it can change and save it. The model is shown the cut one.
+const longOutput = (value: unknown, executed: Result): LongOutput | undefined => {
+  if (typeof value !== "object" || value === null) return
+  if ("content" in value && typeof value.content === "string" && typeof executed.metadata?.shown === "string")
+    return { whole: value.content.trim(), shown: executed.metadata.shown }
+  if (executed.metadata?.truncated !== true) return
+  if (!("output" in value) || typeof value.output !== "string") return
+  const shown = resultContent(executed)[0]
+  const whole = value.output.trim()
+  return shown?.type === "text" ? { whole, shown: shown.text } : undefined
+}
+
+// Cuts such an output wherever a program returns or logs it unchanged, on its own or inside a larger result.
+const cutLongOutputs = (result: CodeMode.Result, long: ReadonlyArray<LongOutput>): CodeMode.Result => {
+  if (long.length === 0) return result
+  const text = (value: string) => long.reduce((all, { whole, shown }) => all.replaceAll(whole, () => shown), value)
+  const data = (value: CodeMode.DataValue): CodeMode.DataValue => {
+    if (typeof value === "string") return text(value)
+    if (Array.isArray(value)) return value.map(data)
+    if (typeof value !== "object" || value === null) return value
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, data(item)]))
+  }
+  return {
+    ...result,
+    ...(result.ok ? { value: data(result.value) } : {}),
+    ...(result.logs ? { logs: result.logs.map(text) } : {}),
+  }
 }
 
 const isPinned = (registration: Info) => {
@@ -612,6 +653,15 @@ function displayInput(input: unknown): Record<string, typeof Schema.Json.Type> |
   if (Object.keys(input).length === 0) return
   return input as Record<string, typeof Schema.Json.Type>
 }
+
+// Programs seldom return how long a command took. Without that a model can't tell that a check hung until its own time
+// limit, and runs it again unchanged.
+const SLOW_COMMAND = 60
+
+const commandSeconds = (value: unknown) =>
+  typeof value === "object" && value !== null && "wallTimeSeconds" in value && typeof value.wallTimeSeconds === "number"
+    ? value.wallTimeSeconds
+    : 0
 
 function formatResult(result: CodeMode.Result, warning?: string) {
   const output = result.ok

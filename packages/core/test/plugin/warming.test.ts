@@ -414,6 +414,21 @@ describe("WarmingPlugin cache lifetime", () => {
     }),
   )
 
+  it.effect("stays on five minutes after an answer that took longer than the cache lasts", () =>
+    Effect.gen(function* () {
+      const warming = yield* run(undefined, undefined, [], Duration.zero, { cost: claude })
+      yield* warming.send
+      yield* warming.until(8)
+      yield* warming.streamed
+      yield* warming.send
+      expect(warming.lifetimes.at(-1)).toBeUndefined()
+      yield* warming.end
+      yield* warming.until(60)
+      yield* warming.turn
+      expect(warming.lifetimes.at(-1)).toBe("1h")
+    }),
+  )
+
   it.effect("goes by the last turn's end for a session from before a restart", () =>
     Effect.gen(function* () {
       const session = { time: { ...sessionTime, idle: DateTime.makeUnsafe(0) } }

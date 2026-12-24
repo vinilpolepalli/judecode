@@ -222,6 +222,36 @@ describe("ReadTool", () => {
     }),
   )
 
+  codeModeIt.effect("gives a program all of a long file, and the model the page", () =>
+    Effect.gen(function* () {
+      const registry = yield* Tool.Service
+      const run = (code: string) =>
+        executeTool(registry, {
+          sessionID,
+          ...toolIdentity,
+          call: { type: "tool-call", id: "call-long-read", name: "execute", input: { code } },
+        }).pipe(Effect.map((result) => result.output.output as string))
+      const lines = Array.from({ length: 1_500 }, (_, index) => `line ${index + 1} `.padEnd(60, "x"))
+      lines[1_000] = "y".repeat(5_000)
+      const text = lines.join("\n") + "\n"
+      yield* seed(path.join(process.cwd(), "long.txt"), text)
+
+      const read = `const r = await tools.read({ path: "long.txt" });`
+      expect(yield* run(`${read} return [r.content.length, r.next ?? null, r.content.split("\\n")[1000].length]`)).toBe(
+        `[${text.length},null,5000]`,
+      )
+      const shown = yield* run(`${read} return r.content`)
+      expect(shown.startsWith("line 1 ")).toBe(true)
+      expect(shown.length).toBeLessThan(52_000)
+      expect(shown).toMatch(/\n\n\[showing lines 1-(\d+); read on with offset \d+\]\s*$/)
+
+      const part = `const r = await tools.read({ path: "long.txt", offset: 990, limit: 20 });`
+      expect(yield* run(`${part} return [r.content.split("\\n").length, r.offset, r.next]`)).toBe("[20,990,1010]")
+      const all = `const r = await tools.read({ path: "long.txt", limit: 5000 });`
+      expect(yield* run(`${all} return [r.content.length, r.next ?? null]`)).toBe(`[${text.length},null]`)
+    }),
+  )
+
   codeModeIt.effect("places read in Code Mode with full_codemode unless demoted to direct", () =>
     Effect.gen(function* () {
       const registry = yield* Tool.Service

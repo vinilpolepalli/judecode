@@ -44,7 +44,7 @@ const Decision = Data.taggedEnum<Decision>()
 interface Kept {
   /** The lifetime it is written for. */
   readonly ttl: Provider.CacheTTL | undefined
-  /** When a request or ping last used it. */
+  /** When a request or ping last used it, or the answer to that request ended. */
   readonly used: number
   /** When a request that wasn't a ping did. */
   readonly active: number
@@ -291,6 +291,10 @@ export const Plugin = define({
             const sessionID = event.data.sessionID
             const request = running.get(sessionID)
             running.delete(sessionID)
+            // An answer that took longer than the cache lasts is no pause: the next request follows at once, and an hour
+            // would only make every later write dearer.
+            const cache = kept.get(sessionID)
+            if (request && cache) kept.set(sessionID, { ...cache, used: yield* Clock.currentTimeMillis })
             if (request) yield* Deferred.succeed(request, undefined)
             const over = event.type === "session.archived" || event.type === "session.deleted"
             const ended = event.type.startsWith("session.execution.") && finishing.has(sessionID)

@@ -40,6 +40,12 @@ const FREE_USAGE_LIMIT_MESSAGE =
 const BUDGET_LIMIT_MESSAGE = "Workspace usage limit reached. Model use is paused until the limit resets."
 const MODEL_BUDGET_LIMIT_MESSAGE = "You've reached the spend limit for this model. Switch models to keep going."
 
+// Anthropic names the header it wants, which nobody can set here. This says what to do instead.
+// The new terminal UI shows 164 characters of an error, so it has to fit in those.
+const NO_WORKSPACE = /key is not scoped to a workspace/i
+const NO_WORKSPACE_MESSAGE =
+  "This Anthropic key isn't tied to a workspace. Set ANTHROPIC_WORKSPACE_ID to a workspace's ID and start judecode again. Still failing? Run judecode service restart."
+
 export function toSessionError(cause: unknown): SessionError.Error {
   if (cause instanceof AIError) {
     // ChatGPT's usage limit arrives in HTTP and stream errors alike, whatever their reason, so its code decides the type.
@@ -147,10 +153,13 @@ function unreachable(reason: AIError["reason"]): SessionError.Error {
 
 function providerError(type: string, reason: AIError["reason"]): SessionError.Error {
   const status = reason.http?.status
+  const known = NO_WORKSPACE.test(reason.message)
+    ? NO_WORKSPACE_MESSAGE
+    : Object.entries(tokenSharingMessages).find(([code]) => reason.body?.includes(code))?.[1]
   const retryAfterMs = "retryAfterMs" in reason ? reason.retryAfterMs : undefined
   return {
     type,
-    message: Object.entries(tokenSharingMessages).find(([code]) => reason.body?.includes(code))?.[1] ?? reason.message,
+    message: known ?? reason.message,
     ...(status === undefined ? {} : { status }),
     ...(reason.body === undefined ? {} : { response: { body: reason.body } }),
     ...(retryAfterMs === undefined ? {} : { retryAfterMs }),

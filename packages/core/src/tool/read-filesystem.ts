@@ -12,6 +12,7 @@ import { AbsolutePath, NonNegativeInt, PositiveInt } from "../schema.js"
 export const MAX_READ_LINES = 2_000
 export const MAX_READ_BYTES = 50 * 1024
 export const MAX_MEDIA_INGEST_BYTES = 20 * 1024 * 1024
+const MAX_WHOLE_BYTES = 1024 * 1024
 const FIRST_CHUNK = 256 * 1024
 const MAX_SCAN_CHUNK = 4 * 1024 * 1024
 const TAIL_LINES = 100
@@ -171,6 +172,28 @@ const readFile = (
     .pipe(
       Effect.catchTag("Environment.WrongKind", () => Effect.fail(new PathKindError({ resource, expected: "a file" }))),
     )
+
+/**
+ * The text a page was cut from, exactly as stored: the lines asked for, or the whole file. Nothing when the page left
+ * out no more than it was asked to, or when the file is over 1 MiB.
+ */
+export const uncut = Effect.fn("ReadTool.uncut")(function* (
+  files: Files,
+  input: AbsolutePath,
+  resource: string,
+  page: PageInput,
+  shown: TextPage,
+) {
+  const short = shown.next !== undefined && (!page.limit || shown.lineCount < page.limit)
+  if ((page.offset ?? 1) < 0 || (!short && !shown.content.includes(MAX_LINE_SUFFIX))) return
+  const { bytes, info } = yield* readFile(files, input, resource, { offset: 0, length: MAX_WHOLE_BYTES })
+  if (info.size > MAX_WHOLE_BYTES || bytes.length < info.size) return
+  const text = new TextDecoder().decode(bytes)
+  if (!page.offset && !page.limit) return { content: text }
+  const lines = text.split("\n")
+  const end = page.limit ? shown.offset - 1 + page.limit : lines.length
+  return { content: lines.slice(shown.offset - 1, end).join("\n"), ...(end < lines.length ? { next: end + 1 } : {}) }
+})
 
 // The first line ending in a chunk may have started many chunks earlier.
 type Checkpoint = { byte: number; length: number; firstLine: number; start: number; lastLine: number }

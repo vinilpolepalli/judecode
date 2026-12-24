@@ -6,6 +6,7 @@ import { ToolFailure } from "@opencode/ai/effect"
 import { Effect, Schema } from "effect"
 import { FSUtil } from "@opencode/util/fs-util"
 import { Config } from "../../config.js"
+import { CodeModeTool } from "../../codemode/tool.js"
 import { ConfigEntryObserver } from "../../config/plugin/entry-observer.js"
 import { Flag } from "../../flag.js"
 import { FileAccess } from "../../file-access.js"
@@ -128,7 +129,7 @@ export const Plugin = {
                     () => Effect.fail(new ToolFailure({ message: `File not found: ${input.path}` })),
                   ),
                 )
-                return { output, path: input.path }
+                return { output, path: input.path, whole: undefined }
               }
 
               const read = (target: FileAccess.Target) =>
@@ -192,12 +193,26 @@ export const Plugin = {
                 Effect.catch(() => Effect.void),
                 Effect.catchDefect(() => Effect.void),
               )
-              return { output: result.content, path: result.path }
+              // A program may change a file and save it, so it gets all of it. The model is still shown the page.
+              const whole =
+                result.content.type === "text" && (yield* CodeModeTool.Parent) !== undefined
+                  ? yield* ReadToolFileSystem.uncut(
+                      result.target.environment.files,
+                      result.target.absolute,
+                      result.target.resource,
+                      { offset: input.offset, limit: input.limit },
+                      result.content,
+                    )
+                  : undefined
+              return { output: result.content, path: result.path, whole }
             }).pipe(
               Effect.map((result) => ({
-                output: toOutput(result.output),
+                output: whole(result) ?? toOutput(result.output),
                 content: toModelContent(result.path, input.offset, result.output),
-                metadata: { truncated: result.output.type !== "media" && result.output.next !== undefined },
+                metadata: {
+                  truncated: result.output.type !== "media" && result.output.next !== undefined,
+                  ...(result.whole && result.output.type === "text" ? { shown: shownPage(result.output) } : {}),
+                },
               })),
               Effect.mapError((error) => {
                 if (error instanceof ToolFailure) return error
@@ -354,6 +369,19 @@ const editDistance = (a: string, b: string) => {
   }
   return previous[b.length]
 }
+
+const whole = (result: {
+  readonly output: ReadToolFileSystem.TextPage | ReadToolFileSystem.DirectoryContent | ReadToolFileSystem.Media
+  readonly whole: { readonly content: string; readonly next?: number } | undefined
+}): ReadToolFileSystem.Output | undefined =>
+  result.whole && result.output.type === "text"
+    ? { type: "text", offset: result.output.offset, ...result.whole }
+    : undefined
+
+const shownPage = (page: ReadToolFileSystem.TextPage) =>
+  page.next === undefined
+    ? page.content
+    : `${page.content}\n\n[showing lines ${page.offset}-${page.next - 1}; read on with offset ${page.next}]`
 
 const toOutput = (
   output: ReadToolFileSystem.TextPage | ReadToolFileSystem.DirectoryContent | ReadToolFileSystem.Media,

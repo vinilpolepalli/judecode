@@ -293,6 +293,18 @@ describe("toSessionError", () => {
     }
   })
 
+  test("says what to set when an Anthropic key needs a workspace", () => {
+    const message =
+      "This API key is not scoped to a workspace, so this request must include the anthropic-workspace-id header with the ID of the workspace to use. Add the header, or use an API key that is scoped to a workspace."
+    const body = JSON.stringify({ type: "error", error: { type: "invalid_request_error", message } })
+    for (const reason of [new InvalidRequestError({ message, body }), new AuthenticationError({ message, body })]) {
+      const error = toSessionError(llm(reason))
+      expect(error.message).toContain("Set ANTHROPIC_WORKSPACE_ID")
+      expect(error.message.length).toBeLessThanOrEqual(164)
+      expect(error.response).toEqual({ body })
+    }
+  })
+
   test("preserves unresolved provider endpoint errors", () => {
     const error = new ModelResolver.UnresolvedProviderVariablesError({
       providerID: Provider.ID.make("cloudflare-workers-ai"),

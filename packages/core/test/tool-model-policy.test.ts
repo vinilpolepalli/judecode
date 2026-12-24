@@ -47,6 +47,19 @@ const policy = (model: Model.Info | undefined, websearch = true, fullCodeMode = 
 }
 
 describe("modelTools", () => {
+  test("offers write as a direct call too, only to the variant without thinking first and only beside programs", () => {
+    const both = (variant: string | undefined, fullCodeMode = true) => [
+      ...modelTools({
+        model: makeModel("anthropic", "claude-sonnet-5-5"),
+        variant: variant === undefined ? undefined : Model.VariantID.make(variant),
+        websearch: true,
+        fullCodeMode,
+      }).both,
+    ]
+    expect(both("direct")).toEqual(["write"])
+    expect([both(undefined), both("medium"), both("direct", false)]).toEqual([[], [], []])
+  })
+
   test("gives GPT-5+ patch and leaves file tools, shell, and websearch in Code Mode when fullCodeMode is on", () => {
     for (const model of [makeModel("openai", "gpt-5"), makeModel("azure", "dep", { modelID: Model.ID.make("gpt-6") })])
       expect(policy(model)).toEqual({

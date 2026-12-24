@@ -8,7 +8,8 @@ export type Command = { readonly id: string; readonly pid?: number; readonly fil
  * What a running command is doing, as far as its processes show:
  *
  * - `working`: it uses the CPU, starts processes or prints, or nothing can be seen of it.
- * - `serving`: it listens on a port and does nothing else, as a server does.
+ * - `serving`: it listens on a port and does nothing else, as a server does. A browser opened for other programs to drive
+ *   counts too, although it draws its page for as long as it is open.
  * - `quiet`: nothing at all for a while, as a file watcher, a hung command or one that waits for another machine.
  */
 export type Activity = "working" | "serving" | "quiet"
@@ -19,6 +20,8 @@ type Process = { readonly pid: number; readonly parent: number; readonly group: 
 export type System = {
   readonly processes: () => Promise<readonly Process[]>
   readonly listening: (pids: readonly number[]) => Promise<boolean>
+  /** The command line of a process, or an empty text once it is gone. */
+  readonly line: (pid: number) => Promise<string>
   readonly size: (file: string) => Promise<number>
   readonly now: () => number
 }
@@ -53,7 +56,10 @@ export function commandWatch(system: System = local) {
             .join(),
           size: await system.size(command.file),
         }
-        const busy = before && next.cpu - before.cpu > ((now - before.at) / 1000) * IDLE_CPU
+        const busy =
+          before &&
+          next.cpu - before.cpu > ((now - before.at) / 1000) * IDLE_CPU &&
+          !(await driven(tree, command.pid, system))
         const moving = busy || !before || next.pids !== before.pids || next.size !== before.size
         const computed = again ? before.computed : busy || !before ? now : before.computed
         const moved = again ? before.moved : moving ? now : before.moved
@@ -82,10 +88,28 @@ function family(processes: readonly Process[], leader: number) {
   return processes.filter((item) => found.has(item.pid))
 }
 
+/** Whether a browser with a port for other programs to drive it is all there is, but for the shell that started it. */
+async function driven(tree: readonly Process[], leader: number | undefined, system: System) {
+  const browser = async (pid: number) => {
+    const line = await system.line(pid)
+    // A shell's own line holds the whole script, and so the browser's flags too.
+    return /\s--remote-debugging-port\b/.test(line) && !/^\S*sh\s/.test(line)
+  }
+  const pids = new Set(tree.map((item) => item.pid))
+  const started = tree.filter((item) => item.pid !== leader && (item.parent === leader || !pids.has(item.parent)))
+  if (leader !== undefined && pids.has(leader) && (await browser(leader))) return true
+  return started.length > 0 && (await Promise.all(started.map((item) => browser(item.pid)))).every(Boolean)
+}
+
 const numbers = async (directory: string) =>
   (await readdir(directory).catch(() => [])).filter((name) => /^\d+$/.test(name)).map(Number)
 
-const linux: Pick<System, "processes" | "listening"> = {
+const linux: Pick<System, "processes" | "listening" | "line"> = {
+  line: (pid) =>
+    readFile(`/proc/${pid}/cmdline`, "utf8").then(
+      (text) => text.replaceAll("\0", " "),
+      () => "",
+    ),
   processes: async () => {
     const found = await Promise.all(
       (await numbers("/proc")).map(async (pid): Promise<Process | undefined> => {
@@ -126,7 +150,8 @@ const run = (command: string, args: readonly string[]) =>
     execFile(command, args, { timeout: 5_000, maxBuffer: 16 * 1024 * 1024 }, (_, stdout) => resolve(stdout)),
   )
 
-const mac: Pick<System, "processes" | "listening"> = {
+const mac: Pick<System, "processes" | "listening" | "line"> = {
+  line: (pid) => run("/bin/ps", ["-ww", "-o", "command=", "-p", String(pid)]),
   processes: async () =>
     (await run("/bin/ps", ["-axo", "pid=,ppid=,pgid=,time="])).split("\n").flatMap((line) => {
       const [pid, parent, group, time] = line.trim().split(/\s+/)
@@ -144,7 +169,7 @@ export const local: System = {
     ? linux
     : process.platform === "darwin"
       ? mac
-      : { processes: async () => [], listening: async () => false }),
+      : { processes: async () => [], listening: async () => false, line: async () => "" }),
   size: (file) =>
     stat(file).then(
       (info) => info.size,

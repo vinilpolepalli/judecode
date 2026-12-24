@@ -955,6 +955,68 @@ describe("ShellTool", () => {
     { timeout: 15_000 },
   )
 
+  codeModeIt.live("tells a program that a command failed when it printed nothing", () =>
+    withTempDir((tmp) => {
+      reset()
+      return withSession(tmp.path, (registry) =>
+        Effect.gen(function* () {
+          const run = (id: string, command: string) =>
+            executeTool(registry, {
+              sessionID,
+              ...toolIdentity,
+              call: {
+                type: "tool-call",
+                id,
+                name: "execute",
+                input: { code: `return (await tools.shell(${JSON.stringify({ command })})).output` },
+              },
+            })
+          expect((yield* run("call-silent-failure", "exit 7")).output).toMatchObject({
+            output: "(no output)\n\nExit code: 7",
+          })
+          expect((yield* run("call-silent-success", "exit 0")).output).toMatchObject({ output: "(no output)" })
+        }),
+      )
+    }),
+  )
+
+  codeModeIt.live("gives a program all of a long output, and the model the cut one", () =>
+    withTempDir((tmp) => {
+      reset()
+      return withSession(tmp.path, (registry) =>
+        Effect.gen(function* () {
+          const lines = Array.from({ length: 1_500 }, (_, index) => `line ${index + 1} `.padEnd(60, "x"))
+          const file = path.join(tmp.path, "long.txt")
+          yield* Effect.promise(() => Bun.write(file, lines.join("\n") + "\n"))
+          const run = (id: string, body: string) =>
+            executeTool(registry, {
+              sessionID,
+              ...toolIdentity,
+              call: {
+                type: "tool-call",
+                id,
+                name: "execute",
+                input: { code: `const r = await tools.shell(${JSON.stringify({ command: catCommand(file) })}); ${body}` },
+              },
+            })
+          const used = yield* run("call-long-used", `return [r.output.startsWith("line 1 "), r.output.trim().split("\\n").length]`)
+          expect(used.output).toMatchObject({ output: "[true,1500]" })
+
+          const direct = yield* executeTool(registry, call({ command: catCommand(file) }, "call-long-direct"))
+          const shown = direct.content?.[0]
+          if (shown?.type !== "text") throw new Error("Expected text content")
+          const saved = /full output saved to .*\]/
+          expect(shown.text).toMatch(saved)
+          const same = (text: string) => text.replaceAll("\r\n", "\n").replace(saved, "saved]").trim()
+          const returned = yield* run("call-long-returned", "return r.output")
+          expect(same(returned.output.output)).toBe(same(shown.text))
+          const nested = yield* run("call-long-nested", "return { first: r.output, second: 2 }")
+          expect(same(JSON.parse(nested.output.output).first)).toBe(same(shown.text))
+        }),
+      )
+    }),
+  )
+
   codeModeIt.live("runs parallel Code Mode shells with the long default and notifies after a shorter timeout", () =>
     withTempDir((tmp) => {
       reset()

@@ -20,6 +20,7 @@ import { Model } from "@opencode/core/model"
 import { Permission } from "@opencode/core/permission"
 import { PermissionPolicy } from "@opencode/core/permission/policy"
 import { Plugin } from "@opencode/core/plugin"
+import { IdentityPlugin } from "@opencode/core/plugin/identity"
 import { PluginSupervisor } from "@opencode/core/plugin/supervisor"
 import { Project } from "@opencode/core/project"
 import { Provider } from "@opencode/core/provider"
@@ -77,6 +78,24 @@ test("turns programs on in release builds, unless the user turned them off", () 
   process.env.JUDE_SLIM = "off"
   expect(resolve()).toBe(false)
   process.env.JUDE_SLIM = "on"
+})
+
+test("only the variant without thinking first is told how to work without it", () => {
+  const text = (variant?: string) =>
+    IdentityPlugin.identity({
+      name: "Claude Sonnet 5.5",
+      ref: Model.Ref.make({
+        providerID: Provider.ID.make("anthropic"),
+        id: Model.ID.make("claude-sonnet-5-5"),
+        ...(variant ? { variant: Model.VariantID.make(variant) } : {}),
+      }),
+    })
+  const name = "Your model: Claude Sonnet 5.5, `anthropic/claude-sonnet-5-5`"
+  expect([text(), text("medium")]).toEqual([name, name])
+  expect(text("direct")).toStartWith(`${name}\n\nBetween tool calls`)
+  expect(text("direct")).toContain("Write a long file with a direct call")
+  expect(text("direct")).toContain("Keep checks short.")
+  expect(text("direct")).toContain("through its own keys and buttons")
 })
 
 describe("catalog", () => {

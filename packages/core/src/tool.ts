@@ -63,6 +63,8 @@ type Data = {
 export interface Policy {
   readonly hidden?: ReadonlySet<string>
   readonly direct?: ReadonlySet<string>
+  /** Code Mode tools that are offered as direct calls too. */
+  readonly both?: ReadonlySet<string>
 }
 
 export interface SnapshotOptions {
@@ -329,7 +331,7 @@ const layer = Layer.effect(
             if (PermissionPolicy.isActionDenied(policy, tool.options?.permission ?? name)) continue
             if (codeModeEnabled && defaultCodeMode(tool) && !keepDirect?.has(name)) {
               codemodeEntries.push([name, tool])
-              continue
+              if (!options?.tools?.both?.has(name)) continue
             }
             direct.set(name, tool)
           }

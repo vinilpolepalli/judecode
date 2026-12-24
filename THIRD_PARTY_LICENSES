@@ -1,6 +1,6 @@
 SOFTWARE BY OTHERS IN JUDECODE
 
-The three judecode programs of release 0.2.0-alpha.2 (macOS arm64, Linux arm64, Linux x64) are built from Jude Code,
+The three judecode programs of release 0.2.0-alpha.3 (macOS arm64, Linux arm64, Linux x64) are built from Jude Code,
 which is a fork of OpenCode under the MIT licence (see LICENSE and NOTICE), and from the software listed here. Most of
 the list is in all three programs. Some parts are only in the macOS program or only in the Linux ones.
 
@@ -14,7 +14,7 @@ PART 1. PARTS WITH FURTHER TERMS
 ======================================================================================================================
 
 The source of the parts under the LGPL is attached to the release, at
-https://github.com/vinilpolepalli/judecode/releases/tag/v0.2.0-alpha.2, in judecode-0.2.0-alpha.1-lgpl-sources.tar.xz.
+https://github.com/vinilpolepalli/judecode/releases/tag/v0.2.0-alpha.3, in judecode-0.2.0-alpha.1-lgpl-sources.tar.xz.
 It is the file of release 0.2.0-alpha.1, because these parts have not changed since. It also has Bun's own source and
 OpenTUI's build script. judecode itself is open source, so you can change one of these parts and build judecode again
 with it: build Bun or OpenTUI's native library with the changed part, and then run script/release.sh from the repository

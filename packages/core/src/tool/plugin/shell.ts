@@ -120,6 +120,8 @@ type Output = ReturnType<typeof ShellResult.output> & {
   outputPath?: string
   shellID?: string
   pid?: number
+  /** All of a truncated output, for a program to work on; the model is still shown `output`. */
+  whole?: string
 }
 
 const resultMessages = (output: Output, timeout?: number) => {
@@ -127,10 +129,15 @@ const resultMessages = (output: Output, timeout?: number) => {
   return [...(output.output ? [output.output] : []), ...(notice ? [notice] : [])]
 }
 
-const toolResult = (output: Output, timeout?: number) => {
+// A program often returns only `output`. When a failed command printed nothing, that has to say so itself.
+const programOutput = (output: Output, timeout?: number) =>
+  output.output === "(no output)" ? resultMessages(output, timeout).join("\n\n") : (output.whole ?? output.output)
+
+const toolResult = (output: Output, program: boolean, timeout?: number) => {
   return {
     output: {
-      ...Struct.omit(output, ["exit", "status", "truncated", "timeout"]),
+      ...Struct.omit(output, ["exit", "status", "truncated", "timeout", "whole"]),
+      output: program ? programOutput(output, timeout) : output.output,
       exitCode: output.exit ?? null,
     },
     content: resultMessages(output, timeout).map((text) => ({
@@ -207,8 +214,8 @@ const notify = Effect.fnUntraced(function* (
 })
 
 // Waits for the command to end and reads what it printed.
-const finished = Effect.fnUntraced(function* (shell: Shell.Interface, info: ShellSchema.Info) {
-  const result = yield* shell.result(info)
+const finished = Effect.fnUntraced(function* (shell: Shell.Interface, info: ShellSchema.Info, whole = false) {
+  const result = yield* shell.result(info, { whole })
   if (!result.capture) return yield* new Shell.NotFoundError({ id: info.id })
   const completed = result.info.time.completed ?? (yield* Clock.currentTimeMillis)
   return {
@@ -216,6 +223,7 @@ const finished = Effect.fnUntraced(function* (shell: Shell.Interface, info: Shel
     status: "completed" as const,
     wallTimeSeconds: wallTimeSeconds(result.info.time, completed),
     ...(result.capture.truncated ? { outputPath: result.info.file } : {}),
+    ...(result.capture.whole === undefined ? {} : { whole: result.capture.whole }),
   }
 })
 
@@ -229,6 +237,7 @@ const startJob = Effect.fnUntraced(function* (
     readonly background?: boolean
     readonly notificationID?: SessionMessage.ID
     readonly timeout?: () => number
+    readonly whole?: boolean
   },
 ) {
   const info = input.info
@@ -247,7 +256,7 @@ const startJob = Effect.fnUntraced(function* (
     },
     ...(input.notificationID ? { notificationID: input.notificationID } : {}),
     background: input.background,
-    run: finished(shell, info).pipe(
+    run: finished(shell, info, input.whole).pipe(
       Effect.tap((output) => Deferred.succeed(settled, output)),
       Effect.map((output) => resultMessages(output, input.timeout?.()).join("\n\n")),
       // Interrupting the job (its registry closing) stops the command too, unless the server is handing its daemon
@@ -537,6 +546,8 @@ export const Plugin = {
                     sessionID: context.sessionID,
                     info,
                     timeout: () => finalTimeout,
+                    // A program may change the output and save it, so it gets all of it.
+                    whole: (yield* CodeModeTool.Parent) !== undefined,
                   })
                   // Stopped while the command was starting: stop it now.
                   if (yield* Deferred.isDone(stopped)) return yield* cancelled(info, job.id)
@@ -600,7 +611,9 @@ export const Plugin = {
                 "gen_ai.tool.call.id": context.id,
                 ...(background ? { "opencode.shell.background": true } : {}),
               }),
-              Effect.map((output) => toolResult(output, finalTimeout)),
+              Effect.flatMap((output) =>
+                Effect.map(CodeModeTool.Parent, (parent) => toolResult(output, parent !== undefined, finalTimeout)),
+              ),
               Effect.mapError(toolFailure(`Unable to execute command: ${input.command}`)),
             )
           },

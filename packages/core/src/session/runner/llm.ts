@@ -1,6 +1,7 @@
 export * as SessionRunnerLLM from "./llm.js"
 
-import { Message } from "@opencode/ai/effect"
+import { AssistantMessage, Message } from "@opencode/ai/effect"
+import type { SessionRequestMessage } from "@opencode/plugin/effect/session"
 import { and, desc, eq, inArray, sql } from "drizzle-orm"
 import { Cause, Effect, Exit, FiberMap, Layer, Scope } from "effect"
 import { Database } from "../../database/database.js"
@@ -44,6 +45,18 @@ import { MAX_STEPS_PROMPT } from "./max-steps.js"
 
 const CONTINUE_AFTER_OUTPUT_LIMIT =
   "Your last response hit the output token limit (stop reason: length). Do not apologize, recap, or repeat yourself. Break the remaining work into smaller pieces."
+
+const CONTINUE_AFTER_REASONING =
+  "The provider stopped your last reply, most likely because it was a long piece of reasoning. Nothing of it was kept. Go on with your next tool call, with at most two sentences before it."
+// How often one step may be sent again after such a reply.
+const REASONING_TRIES = 2
+
+const withoutReasoning = (messages: ReadonlyArray<SessionRequestMessage>) =>
+  messages.flatMap((message): Array<SessionRequestMessage> => {
+    if (message.role !== "assistant") return [message]
+    const content = message.content.filter((part) => part.type !== "reasoning")
+    return content.length === 0 ? [] : [new AssistantMessage({ ...message, content })]
+  })
 
 type DrainInput = Parameters<Interface["drain"]>[0]
 
@@ -240,6 +253,9 @@ const layer = Layer.effect(
       return selected
     })
 
+    // Sessions whose earlier thinking the provider no longer accepts, so it is left out from then on.
+    const unbound = new Set<SessionSchema.ID>()
+
     /** Owns logical Step policy; each attempt owns its streaming, tools, and durable settlement. */
     const runStep = Effect.fn("SessionRunner.runStep")(function* (
       first: SessionContext.Loaded,
@@ -252,6 +268,8 @@ const layer = Layer.effect(
       let initial: SessionContext.Loaded | undefined = first
       let recoverOverflow = true
       let recoverContinuation = true
+      let reasoned = 0
+      let recoverUnbound = true
       let retryAttempt: number | undefined
       while (true) {
         // Reuse boundary preparation once; retries refresh context without delivering more input.
@@ -273,6 +291,7 @@ const layer = Layer.effect(
           initial: loaded.initial,
           messages: loaded.messages,
         })
+        const messages = unbound.has(sessionID) ? withoutReasoning(transcript.messages) : transcript.messages
         const prepared = yield* context.request
           .primary({
             session: loaded.session,
@@ -281,8 +300,8 @@ const layer = Layer.effect(
             tools: loaded.tools,
             system: transcript.system,
             messages: stepLimitReached
-              ? [...transcript.messages, Message.assistant(MAX_STEPS_PROMPT)]
-              : transcript.messages,
+              ? [...messages, Message.assistant(MAX_STEPS_PROMPT)]
+              : messages,
             // Keep tool definitions on the final Step to preserve the provider's cached prefix.
             toolChoice: stepLimitReached ? "none" : undefined,
             webSocket: "session",
@@ -336,6 +355,8 @@ const layer = Layer.effect(
                 retry: proposed,
               }),
             recoverContinuation,
+            recoverReasoned: reasoned < REASONING_TRIES,
+            recoverUnbound,
             recoverOverflow: Effect.suspend(() =>
               recoverOverflow
                 ? compaction
@@ -400,6 +421,15 @@ const layer = Layer.effect(
               })
             if (outcome.needsContinuation) return true
             yield* bus.publish(SessionEvent.Synthetic, { sessionID, text: CONTINUE_AFTER_OUTPUT_LIMIT })
+            assistantMessageID = SessionMessage.ID.create()
+          }),
+          Unbound: Effect.fnUntraced(function* () {
+            recoverUnbound = false
+            unbound.add(sessionID)
+          }),
+          Reasoned: Effect.fnUntraced(function* () {
+            reasoned++
+            yield* bus.publish(SessionEvent.Synthetic, { sessionID, text: CONTINUE_AFTER_REASONING })
             assistantMessageID = SessionMessage.ID.create()
           }),
           Compacted: Effect.fnUntraced(function* () {

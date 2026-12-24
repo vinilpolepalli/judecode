@@ -7,7 +7,8 @@ import { BackgroundResult } from "../session/background-result.js"
 export type Result = {
   info: Shell.Info
   // `killed` says why a command was killed when no exit code or signal of its own tells, e.g. the process daemon stopped.
-  capture: { output: string; truncated: boolean; killed?: string } | undefined
+  // `whole` is a truncated output in full, given only when it was asked for and is not too long.
+  capture: { output: string; truncated: boolean; killed?: string; whole?: string } | undefined
 }
 
 type Output = { output: string; truncated: boolean; exit?: number; signal?: string; timeout?: boolean; killed?: string }

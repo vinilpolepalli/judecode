@@ -108,6 +108,28 @@ describe("Code Mode path and Bun", () => {
 })
 
 describe("Tool", () => {
+  it.effect("offers a Code Mode tool as a direct call too, when the policy asks for both", () =>
+    Effect.gen(function* () {
+      const service = yield* Tool.Service
+      yield* service.transform((editor) => {
+        editor.add({
+          ...make(),
+          name: "save",
+          options: { codemode: true },
+          execute: ({ text }, context) => Effect.succeed({ output: { text: `${text}:${context.codemode === true}` } }),
+        })
+        editor.add({ ...make(), name: "program_only", options: { codemode: true } })
+      })
+      expect((yield* service.snapshot()).definitions.map((tool) => tool.name)).toEqual(["execute"])
+      const snapshot = yield* service.snapshot(undefined, { tools: { both: new Set(["save"]) } })
+      expect(snapshot.definitions.map((tool) => tool.name)).toEqual(["save", "execute"])
+      expect(codeModeListings(snapshot.codeModeCatalog!).map((tool) => tool.path)).toEqual(["program_only", "save"])
+      expect((yield* snapshot.execute(call("save"))).output).toEqual({ text: "save:false" })
+      const program = { ...call("execute"), call: { ...call("execute").call, input: { code: 'return await tools.save({ text: "save" })' } } }
+      expect((yield* snapshot.execute(program)).output).toMatchObject({ output: '{"text":"save:true"}' })
+    }),
+  )
+
   it.effect("reads the current editor tools by effective name", () =>
     Effect.gen(function* () {
       const service = yield* Tool.Service

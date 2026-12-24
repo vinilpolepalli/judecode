@@ -5811,6 +5811,40 @@ describe("SessionRunnerLLM", () => {
     ])
   })
 
+  scenario("runs a call only after the earlier calls of its step that can change files", function* (s) {
+    const registry = yield* Tool.Service
+    const order: string[] = []
+    const tool = (name: string, turns: number): ToolInfo => ({
+      name,
+      description: name,
+      input: Schema.Struct({}),
+      output: Schema.Struct({}),
+      execute: () =>
+        Effect.gen(function* () {
+          order.push(`${name} starts`)
+          for (let turn = 0; turn < turns; turn++) yield* Effect.yieldNow
+          order.push(`${name} ends`)
+          return { output: {} }
+        }),
+    })
+    yield* transformTools(
+      registry,
+      { look: tool("look", 40), write: tool("write", 20), read: tool("read", 0) },
+      { codemode: false },
+    )
+    yield* s.admit("Write a file and read it")
+    yield* s.llm.push(
+      TestLLM.toolCalls(
+        LLMEvent.toolCall({ id: "call-look", name: "look", input: {} }),
+        LLMEvent.toolCall({ id: "call-write", name: "write", input: {} }),
+        LLMEvent.toolCall({ id: "call-read", name: "read", input: {} }),
+      ),
+      TestLLM.stop(),
+    )
+    yield* s.resume
+    expect(order).toEqual(["look starts", "write starts", "write ends", "read starts", "read ends", "look ends"])
+  })
+
   scenario("preserves each parallel Promise hook failure", function* (s) {
     const hooks = yield* PluginHooks.Service
     const calls: string[] = []
@@ -6386,6 +6420,71 @@ describe("SessionRunnerLLM", () => {
         content: [Expected.text("Complete")],
       },
     ])
+  })
+
+  const blocked = (reason: { category?: string } = {}) =>
+    TestLLM.complete(
+      { reason: { normalized: "content-filter", raw: "content_filtered", ...reason } },
+      LLMEvent.textStart({ id: "reasoning-aloud" }),
+      LLMEvent.textDelta({ id: "reasoning-aloud", text: "Let me think" }),
+    )
+  const direct = (s: { currentModel: LanguageModel }) => {
+    s.currentModel = LanguageModel.update(s.currentModel, {
+      options: { providerOptions: { thinking: { type: "between_tools" } } },
+    })
+  }
+
+  scenario("goes on after a reply stopped for reasoning aloud, without that reply", function* (s) {
+    direct(s)
+    yield* s.llm.push(blocked(), blocked({ category: "reasoning_extraction" }), TestLLM.text("Done", "done"))
+    yield* s.runPrompt("Build it")
+    expect(s.requests).toHaveLength(3)
+    const sent = JSON.stringify(s.requests[2]?.messages)
+    expect(sent).not.toContain("Let me think")
+    expect(sent.split("The provider stopped your last reply")).toHaveLength(3)
+  })
+
+  scenario("ends a turn whose replies keep being stopped, or were stopped for something else", function* (s) {
+    direct(s)
+    yield* s.llm.push(blocked({ category: "cyber" }))
+    yield* s.runPrompt("First").pipe(Effect.flip)
+    expect(s.requests).toHaveLength(1)
+    yield* s.llm.push(blocked(), blocked(), blocked())
+    yield* s.runPrompt("Second").pipe(Effect.flip)
+    expect(s.requests).toHaveLength(4)
+  })
+
+  scenario("leaves out earlier thinking once the provider refuses it", function* (s) {
+    direct(s)
+    const refused = new AIError({
+      reason: new InvalidRequestError({
+        message:
+          "messages.1.content.0: Invalid `signature` in `thinking` block. The block is bound to a different conversation.",
+      }),
+    })
+    yield* s.llm.push(
+      TestLLM.complete(
+        { reason: { normalized: "stop", raw: "end_turn" } },
+        LLMEvent.reasoningStart({ id: "note" }),
+        LLMEvent.reasoningDelta({ id: "note", text: "A note" }),
+        LLMEvent.reasoningEnd({ id: "note" }),
+        LLMEvent.textStart({ id: "first" }),
+        LLMEvent.textDelta({ id: "first", text: "First answer" }),
+        LLMEvent.textEnd({ id: "first" }),
+      ),
+    )
+    yield* s.runPrompt("First")
+    yield* s.llm.push(Stream.fail(refused), TestLLM.text("Second answer", "second"), TestLLM.text("Third answer", "third"))
+    yield* s.runPrompt("Second")
+    yield* s.runPrompt("Third")
+    expect(s.requests).toHaveLength(4)
+    expect(s.requests.map((request) => JSON.stringify(request.messages).includes("A note"))).toEqual([
+      false,
+      true,
+      false,
+      false,
+    ])
+    expect(JSON.stringify(s.requests[3]?.messages)).toContain("First answer")
   })
 
   scenario("projects content-filter finishes as visible terminal failures", function* (s) {

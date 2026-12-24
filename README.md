@@ -50,7 +50,8 @@ one is, never its value. If there is none, it helps you sign in with ChatGPT or 
 asks what it may keep on your computer, and whether it may learn from your past sessions. It gets ready while you watch,
 or in the background if you press Enter and start working. `judecode setup` asks again later, and `judecode setup --yes`
 takes the first one it finds without questions. An Anthropic API key that isn't tied to a workspace also needs
-`ANTHROPIC_WORKSPACE_ID` set where judecode starts.
+`ANTHROPIC_WORKSPACE_ID` set where judecode starts. If judecode's background server is running, as it is after you used the
+classic UI, run `judecode service restart` once it is set.
 
 **Two terminal UIs.** `judecode` opens the new one. The classic UI, which comes from OpenCode, is one flag away:
 
@@ -64,8 +65,8 @@ and says why, if the new one cannot start on your computer. A few commands, such
 
 For one task without the terminal UI: `judecode run "fix the failing test in parser.ts"`. It ends with the answer, unless a
 command is still working in the background, such as a long test suite. Then it waits up to 30 minutes, so that the agent
-gets the result; `--wait 5` makes that 5 minutes. It does not wait for a server, or for a command that has done nothing
-for a minute. Those keep running after it ends, and it prints how to stop each one.
+gets the result; `--wait 5` makes that 5 minutes. It does not wait for a server, for a browser it left open to test with,
+or for a command that has done nothing for a minute. Those keep running after it ends, and it prints how to stop each one.
 
 **Fast mode** runs Claude Sonnet 5.5 at medium effort, for when you want speed more than solves. In [our
 test](#results) a typical short task took 0.61 of the time it took OpenCode (0.38 over all tasks together) and cost
@@ -225,7 +226,8 @@ claims held. On 23 December we ran jcode, Goose, Crush and Grok Build on the sam
 
 **These results were measured on build bf13a4666a.** Release 0.2.0-alpha.1 differs from it only by an unused
 package that was taken out and an added licence file. Release 0.2.0-alpha.2 has a new terminal UI, a new setup and fixes, and
-we did not repeat the tests with it. In the cases we compared, it sends Claude the same requests.
+0.2.0-alpha.3 has changes in the engine. We did not repeat the tests with them. In the cases we compared, a task's first requests to
+Claude are the same.
 
 | Agent | Solved | Cost per task | Cost against Claude Code, on Bedrock | Time per task | Typical time against Claude Code |
 | --- | --- | --- | --- | --- | --- |
@@ -299,6 +301,13 @@ took 0.62 of Claude Code's time and 0.49 of its cost on the same model on Bedroc
 173. Codex took 0.76 of fast mode's time, cost less and passed 162. Normal mode was the slowest and the most
 expensive: 1.64 times what Claude Code cost there. Three runs per request are a demo, not a benchmark.
 [Every run](benchmarks/demos) is in this repository.
+
+**Building 3D browser games from one prompt.** On 24 December four setups got the same three published prompts, three runs each, all
+on Amazon Bedrock. With GPT-6.2 Sol at low effort, which is what Codex uses, judecode cost 36% less than Codex and took 39% less
+time. Its nine games passed 124 of 126 checks, Codex's 122. With Claude Sonnet 5.5 and a setting that is not released, judecode cost
+58% less than Claude Code and took 42% less time, but its games were worse: 119 checks against 126, and two of the nine couldn't be
+finished. The savings differed a lot between repeats, from 13% to 53% of the cost against Codex and from 50% to 63% against Claude
+Code. [Every run](benchmarks/GAMES.md) is in this repository, also [as a file](benchmarks/runs-games.csv).
 
 **What this does not show.** The SWE-bench tasks are short: no request of either mode was longer than 28,429 tokens,
 so this says nothing about sessions of hours. They are also old and public, so the models may have seen the fixes. No

@@ -1055,6 +1055,30 @@ it.effect("execute sends at most one progress update per 100 ms with the latest 
   }),
 )
 
+it.effect("execute says how long a command took when that was a minute or more", () =>
+  Effect.gen(function* () {
+    const run = (wallTimeSeconds: number) =>
+      createCodeMode(
+        new Map<string, Tool.Info>([
+          [
+            "shell",
+            {
+              name: "shell",
+              description: "Run",
+              input: Schema.Struct({}),
+              output: Schema.Struct({ output: Schema.String, wallTimeSeconds: Schema.Number }),
+              execute: () => Effect.succeed({ output: { output: "ok", wallTimeSeconds } }),
+            },
+          ],
+        ]),
+      )
+        .execute({ code: "return (await tools.shell({})).output" }, context)
+        .pipe(Effect.map((result) => result.output.output))
+    expect(yield* run(59)).toBe("ok")
+    expect(yield* run(100.2)).toBe("ok\n\n[a command ran for 100 seconds]")
+  }),
+)
+
 it.effect("execute interrupted right after a change sends the change it has not reported yet", () =>
   Effect.gen(function* () {
     const tmp = yield* Effect.promise(() => tmpdir())

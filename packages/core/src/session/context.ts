@@ -189,6 +189,7 @@ const layer = Layer.effect(
         // An agent that can't run `execute` (such as explore) keeps every tool direct, so give it the flag-off policy.
         tools: modelTools({
           model: policyModel,
+          variant: selected?.variant,
           websearch: hasWebSearch,
           fullCodeMode: fullCodeMode && Tool.codeModeAvailable(policy),
         }),

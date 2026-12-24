@@ -8,7 +8,10 @@ import { commandWatch, local, type System } from "../../src/run/command-watch"
 const command = { id: "sh_1", pid: 10, file: "/out" }
 
 /** A system with one command (10) and its child (11), one look a second. */
-function pretend(step: (second: number) => { cpu?: number; pids?: number[]; listening?: boolean; size?: number }) {
+function pretend(
+  step: (second: number) => { cpu?: number; pids?: number[]; listening?: boolean; size?: number },
+  lines: Record<number, string> = {},
+) {
   let second = -1
   const watch = commandWatch({
     now: () => ++second * 1000,
@@ -22,6 +25,7 @@ function pretend(step: (second: number) => { cpu?: number; pids?: number[]; list
       ]
     },
     listening: async (pids) => pids.includes(10) && step(second).listening === true,
+    line: async (pid) => lines[pid] ?? "",
     size: async () => step(second).size ?? 0,
   })
   return async (seconds: number) => {
@@ -44,6 +48,24 @@ describe("commandWatch", () => {
     expect(await at(111)).toBe("serving")
   })
 
+  test("a browser left open for others to drive serves, although it keeps drawing its page", async () => {
+    const drawing = (second: number) => ({ listening: true, cpu: second * 3 })
+    const chrome = "/usr/lib/chromium/chromium --headless --remote-debugging-port=9222 file:///game/index.html"
+    const shell = `/usr/bin/bash -c sed -i s/a/b/ index.html; ${chrome}`
+    expect(await pretend(drawing, { 10: shell, 11: chrome })(9)).toBe("working")
+    expect(await pretend(drawing, { 10: shell, 11: chrome })(10)).toBe("serving")
+    expect(await pretend(drawing, { 10: chrome, 11: "/usr/lib/chromium/chromium --type=renderer" })(10)).toBe("serving")
+  })
+
+  test("a program with such a browser is waited for", async () => {
+    const both = (second: number) => ({ listening: true, cpu: second * 3, pids: [11, 12] })
+    const chrome = "/usr/lib/chromium/chromium --remote-debugging-port=9222"
+    expect(await pretend(both, { 10: "bash -c x", 11: chrome, 12: "node play.mjs" })(300)).toBe("working")
+    const drives = (second: number) => ({ listening: true, cpu: second * 3 })
+    expect(await pretend(drives, { 10: "bash -c x", 11: "node play.mjs" })(300)).toBe("working")
+    expect(await pretend(drives, { 10: `bash -c ${chrome} & node play.mjs`, 11: "node play.mjs" })(300)).toBe("working")
+  })
+
   test("a command that does nothing goes quiet after a minute", async () => {
     const at = pretend((second) => ({ cpu: second * 0.01 }))
     expect(await at(59)).toBe("working")
@@ -62,6 +84,7 @@ describe("commandWatch", () => {
       now: () => now,
       processes: async () => [{ pid: 10, parent: 1, group: 10, cpu }],
       listening: async () => true,
+      line: async () => "",
       size: async () => 0,
     })
     const look = async () => (await watch.look([command])).get(command.id)
@@ -81,6 +104,7 @@ describe("commandWatch", () => {
       now: () => 0,
       processes: async () => [],
       listening: async () => true,
+      line: async () => "",
       size: async () => 0,
     })
     expect(await watch.look([command, { id: "sh_2", file: "/other" }])).toEqual(

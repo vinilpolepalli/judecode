@@ -53,6 +53,8 @@ const STOP_GRACE = Duration.seconds(3)
 // Bounds the reads a result needs when the daemon did not report the line count, so stopping a call stays quick.
 const COUNT_NEWLINES_LIMIT = 16 * 1024 * 1024
 const LINE_START_SCAN_LIMIT = 1024 * 1024
+// The longest output a result gives in full to a caller that asks for all of it.
+const WHOLE_LIMIT = 1024 * 1024
 // How long the output of a command's own background processes still counts as the command's, as in the daemon.
 const DRAIN_AFTER_EXIT = 1_000
 
@@ -166,9 +168,10 @@ export interface Interface {
   readonly wait: (id: Shell.ID) => Effect.Effect<Shell.Info, NotFoundError>
   // A known shell's terminal state and bounded tail. Missing capture remains distinct from its exit status.
   // With `wait`, stops waiting for the exit after that long and returns the output so far, still running.
+  // With `whole`, a truncated output of up to 1 MiB is also given in full.
   readonly result: (
     started: Shell.Info,
-    options?: { readonly wait?: Duration.Input },
+    options?: { readonly wait?: Duration.Input; readonly whole?: boolean },
   ) => Effect.Effect<ShellResult.Result>
   // Replaces the running command's timeout from now; zero clears it. Ignored once the command has
   // ended or timed out, even while its process is still being killed or its output captured.
@@ -890,7 +893,7 @@ const layer = () =>
 
       const result = Effect.fn("Shell.result")(function* (
         started: Shell.Info,
-        options?: { readonly wait?: Duration.Input },
+        options?: { readonly wait?: Duration.Input; readonly whole?: boolean },
       ) {
         yield* annotate(started)
         const ended = wait(started.id).pipe(Effect.map(Option.some))
@@ -966,7 +969,13 @@ const layer = () =>
           const shown = stoppedEarly && page.endsWith("\n") ? page.slice(0, -1) : page
           return { output: `${shown || "(no output)"}${stoppedEarly}`, truncated: false, ...killed }
         }).pipe(Effect.catchTag("Shell.NotFoundError", () => Effect.succeed(undefined)))
-        return { info, capture }
+        if (!options?.whole || !capture?.truncated) return { info, capture }
+        const whole = yield* require(info.id).pipe(
+          Effect.flatMap(sizeOf),
+          Effect.flatMap((size) => (size > WHOLE_LIMIT ? Effect.undefined : readRange(info.file, 0, size))),
+          Effect.catchTag("Shell.NotFoundError", () => Effect.undefined),
+        )
+        return { info, capture: { ...capture, ...(whole && { whole: new TextDecoder().decode(whole) }) } }
       })
 
       const create = Effect.fn("Shell.create")(function* <E = never, R = never>(
