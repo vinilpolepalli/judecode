@@ -7,7 +7,7 @@ import {
   type PluginInfo,
   type SessionInfo,
 } from "@opencode/client/promise"
-import { fastModel } from "../../src/run/run"
+import { fastModel, noteReplaced } from "../../src/run/run"
 
 const sonnet = { providerID: "amazon-bedrock", id: "global.anthropic.claude-sonnet-5-5" }
 const opus = { providerID: "amazon-bedrock", id: "global.anthropic.claude-opus-5-5" }
@@ -109,6 +109,22 @@ test("the setting leaves an effort from the agent's configuration alone, and --f
   const configured = client(opus, [agent("build", { ...sonnet, variant: "high" })])
   expect(await fastModel({ ...next, client: configured }, false)).toBeUndefined()
   expect(await fastModel({ ...next, client: configured }, true)).toEqual({ ...sonnet, variant: "medium" })
+})
+
+test("says that the settings name a missing model, and which one runs instead", async () => {
+  const said = stderr()
+  const start = (model: string | undefined, agents?: AgentInfo[]) => {
+    const started = client(sonnet, agents)
+    spyOn(started.config, "get").mockResolvedValue([{ type: "document", info: { model } }])
+    return noteReplaced(started, location)
+  }
+  await start(undefined)
+  await start(`${opus.providerID}/${opus.id}`)
+  await start("amazon-bedrock/gone", [agent("build", sonnet)])
+  expect(said()).toBe("")
+  await start("amazon-bedrock/gone")
+  expect(said()).toContain("Your settings name the model amazon-bedrock/gone, which isn't available.")
+  expect(said()).toContain(`New sessions start on ${sonnet.id} instead.`)
 })
 
 test("says that a session already under way writes its cache again", async () => {

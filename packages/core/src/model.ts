@@ -8,6 +8,7 @@ import { State } from "./state.js"
 import { Location } from "./location.js"
 import { freeze } from "immer"
 import { AISDKNative } from "./aisdk-native.js"
+import { Unpicked } from "./models-dev/unpicked.js"
 
 export const ID = Model.ID
 export type ID = typeof ID.Type
@@ -37,6 +38,7 @@ export const mergeCapabilities = (config: Partial<Capabilities>, base: Capabilit
     input: [...(config.input ?? fallback.input)],
     output: [...(config.output ?? fallback.output)],
     temperature: config.temperature ?? base?.temperature,
+    effort: base?.effort,
   }
 }
 
@@ -320,14 +322,17 @@ const layer = Layer.effect(
         const value = yield* read()
         // Bedrock and OpenRouter put the region or the vendor before the name, as in `eu.anthropic.claude-sonnet-5-5`.
         const before = (id: string) => id.slice(0, Math.max(0, id.indexOf(small.name)))
-        return value.available.find(
-          (model) =>
-            model.family === small.family &&
-            model.providerID === like.providerID &&
-            before(model.id) === before(like.id) &&
-            model.status === "active" &&
-            model.capabilities.input.some((item) => item.startsWith("text")) &&
-            model.capabilities.output.some((item) => item.startsWith("text")),
+        return unpicked(
+          value.available.filter(
+            (model) =>
+              model.family === small.family &&
+              model.providerID === like.providerID &&
+              before(model.id) === before(like.id) &&
+              model.status === "active" &&
+              model.capabilities.input.some((item) => item.startsWith("text")) &&
+              model.capabilities.output.some((item) => item.startsWith("text")),
+          ),
+          TITLES,
         )
       }),
     })
@@ -359,12 +364,27 @@ function preferFree(models: Info[]) {
   return [...picks, ...models.filter((model) => !picks.includes(model))]
 }
 
-// The newest OpenAI model is often its largest, which thinks for longest and uses up a plan fastest.
-const OPENAI_DEFAULT = "gpt-6.2-sol"
+const STARTS = new Map(Unpicked.STARTS.map((id, index) => [id, index]))
+const TITLES = new Map(Unpicked.SMALL.map((id, index) => [id, index]))
+const rank = (model: Info, recorded: ReadonlyMap<string, number>) =>
+  recorded.get(`${model.providerID}/${model.id}`) ?? recorded.size
+
+const reviewed = (models: readonly Info[]) =>
+  models.find((model) => model.time.released <= Unpicked.REVIEWED) ?? models[0]
+
+// Nobody is moved to a model they didn't pick because a newer list has it.
+function unpicked(models: readonly Info[], recorded: ReadonlyMap<string, number>) {
+  const known = models.filter((model) => rank(model, recorded) < recorded.size)
+  return known.sort((left, right) => rank(left, recorded) - rank(right, recorded))[0] ?? reviewed(models)
+}
 
 function preferDefault(models: Info[]) {
-  if (models.find(supportsText)?.providerID !== Provider.ID.openai) return models
-  const pick = models.find((model) => model.providerID === Provider.ID.openai && model.id === OPENAI_DEFAULT)
+  const pick = [...Map.groupBy(models.filter(supportsText), (model) => model.providerID).values()]
+    .flatMap((offered) => {
+      const start = unpicked(offered, STARTS)
+      return start ? [{ start, newest: reviewed(offered)?.time.released ?? 0 }] : []
+    })
+    .sort((left, right) => right.newest - left.newest || rank(left.start, STARTS) - rank(right.start, STARTS))[0]?.start
   return pick ? [pick, ...models.filter((model) => model !== pick)] : models
 }
 

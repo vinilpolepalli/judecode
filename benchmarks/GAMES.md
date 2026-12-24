@@ -3,7 +3,7 @@
 Two rounds, both run on 24 December 2026 on Amazon Bedrock. Every run of both is below and in [runs-games.csv](runs-games.csv).
 
 - **[The last round](#the-last-round-direct-against-claude-code):** `direct` against Claude Code, both on Claude Sonnet 5.5. 18 runs. Release
-  0.2.0-alpha.4 has this version of `direct`.
+  0.2.0-alpha.4 has this version of `direct`, and 0.2.0-alpha.5 has the same one.
 - **[The first round](#the-first-round-four-setups):** four setups, two of them on GPT-6.2 Sol. 36 runs. The "unreleased setting" in it was an
   earlier version of `direct`.
 
@@ -82,6 +82,9 @@ The words in brackets are the checks that failed.
 - **Jude Code, all three dungeons** (hud): the prompt asks for a pixel font in the display, and none of them has one.
 - **Jude Code, jetski run 1** (gates): the boost gates are flat pads on the water. Nothing stands on the track.
 - **Jude Code, KITEWAKE run 2** (wind): the three wind marks are buried in the kite, so only short white dashes show. The jump itself works.
+- **Jude Code, KITEWAKE run 2, found after judging:** near the end the flight goes through a far mountain. The bird is gone for about half a second,
+  and the picture is one plain colour for a third of a second. None of the 14 checks covers this, so the score stays as it was. We saw it while
+  filming. The 12 games we did not film have not been looked at for faults this short.
 - **Claude Code, dungeon run 3** (explore): the hero stands in one spot of a corridor for about four minutes, then frees himself.
 
 The two close calls:
@@ -228,6 +231,8 @@ The words in brackets are the checks that failed.
   [ZEUS](https://x.com/zeuuss_01/status/2096337882931712076). The words are the authors'. For the crab the author asks for the text to be
   saved as a file and for one line that points to it, so every tool found the file in its folder. We left out the `/goal` in front of that
   line, which is a command of one tool. We have no connection with the authors.
+- **Jude Code reached GPT-6.2 Sol over Bedrock's Converse API.** Since 0.2.0-alpha.5 it uses Bedrock's Responses API for GPT, where the account
+  allows it. We did not repeat these runs with it.
 - None of these prompts was used while Jude Code was being changed.
 - Each run had a fresh container with 4 processors, 12 GB, Chromium and internet access. Three ran at a time. The four setups of a prompt ran
   one after another, in random order.

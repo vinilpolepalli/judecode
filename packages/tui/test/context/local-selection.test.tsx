@@ -34,6 +34,25 @@ test("uses the last configured model and variant ahead of recents", async () => 
   expect(setup.local.model.selection()).toEqual({ providerID: "provider", modelID: "second", variant: "high" })
 })
 
+test("says so when the model in the settings is missing and another one starts", async () => {
+  const start = (name: string) =>
+    renderLocal({
+      models: [model("first"), model("second")],
+      fetch: (url) =>
+        url.pathname === "/api/config" ? json([{ type: "document", info: { model: `provider/${name}` } }]) : undefined,
+    })
+  await using setup = await start("gone")
+  expect(setup.local.model.current()?.modelID).toBe("first")
+  expect(setup.toast.currentToast).toBeNull()
+  await Bun.sleep(2_200)
+  expect(setup.toast.currentToast?.message).toStartWith(
+    "Your settings name the model provider/gone, which isn't available.",
+  )
+  await using fine = await start("second")
+  await Bun.sleep(2_200)
+  expect(fine.toast.currentToast).toBeNull()
+}, 10_000)
+
 test("switching agents restores their model and variant within the session", async () => {
   await using setup = await renderLocal({
     models: [model("first", ["low", "high"]), model("second", ["low", "high"]), model("third", ["low", "high"])],

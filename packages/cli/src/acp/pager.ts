@@ -363,6 +363,11 @@ export function wrap(input: {
         }
         if (method === "session/prompt" && signedOut.has(params.sessionId))
           return reply(Effect.fail({ code: Said, message: SignedOut, data: SignedOut }))
+        // With the first message there is a conversation to show it in, unless a model was picked before.
+        const replaced =
+          method === "session/prompt" || method === "session/set_model" ? input.models.replaced() : undefined
+        if (replaced && method === "session/prompt")
+          void send({ jsonrpc: "2.0", method: "_x.ai/judecode/notice", params: { message: replaced } })
         if (method === "session/prompt") return prompt(request)
         if (method === "session/set_mode" && params.modeId === "default") {
           asked.set(request.id, { method, params })
@@ -438,7 +443,11 @@ export function wrap(input: {
         if (mode && sessionID) modes.set(sessionID, mode)
         if (question.method === "session/set_model") {
           const { modelId, _meta } = question.params
-          void input.models.chosen(modelId, _meta?.reasoningEffort).catch(() => undefined)
+          // The list names the effort last used with each model, so it changes with every pick.
+          void input.models
+            .chosen(modelId, _meta?.reasoningEffort)
+            .then(() => input.run(offerModels(sessionID)))
+            .catch(() => undefined)
         }
         if (!reply.result.configOptions) return send(reply)
         const current = selected(reply.result.configOptions)

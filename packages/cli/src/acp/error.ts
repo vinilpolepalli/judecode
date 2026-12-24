@@ -18,6 +18,7 @@ export class InvalidConfigOptionError extends Schema.TaggedError<InvalidConfigOp
 export class InvalidModelError extends Schema.TaggedError<InvalidModelError>()("ACPInvalidModelError", {
   modelId: Schema.String,
   providerId: Schema.optional(Schema.String),
+  help: Schema.optional(Schema.String),
 }) {}
 
 export class InvalidEffortError extends Schema.TaggedError<InvalidEffortError>()("ACPInvalidEffortError", {
@@ -104,7 +105,7 @@ export function toRequestError(error: Error): RequestError {
     case "ACPInvalidModelError":
       return RequestError.invalidParams(
         { providerId: error.providerId, modelId: error.modelId },
-        `model not found: ${error.modelId}`,
+        `model not found: ${error.modelId}${error.help ? `. ${error.help}` : ""}`,
       )
     case "ACPInvalidEffortError":
       return RequestError.invalidParams({ effort: error.effort }, `effort not found: ${error.effort}`)

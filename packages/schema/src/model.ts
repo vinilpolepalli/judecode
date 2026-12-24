@@ -87,6 +87,8 @@ export const Capabilities = Schema.Struct({
   output: Schema.Array(Schema.String),
   /** Whether the model accepts a sampling temperature. Unknown when unset. */
   temperature: Schema.Boolean.pipe(optional),
+  /** The effort the model runs at when none is asked for. Unknown when unset. */
+  effort: Schema.String.pipe(optional),
 })
   .annotate({ identifier: "Model.Capabilities" })
   .pipe(

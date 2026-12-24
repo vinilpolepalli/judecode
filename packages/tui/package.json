@@ -23,6 +23,8 @@
     "./model-preference": "./src/model-preference.ts",
     "./util/direct": "./src/util/direct.ts",
     "./util/fast": "./src/util/fast.ts",
+    "./util/model": "./src/util/model.ts",
+    "./util/unavailable-model": "./src/util/unavailable-model.ts",
     "./util/form": "./src/util/form.ts",
     "./util/step-waiting": "./src/util/step-waiting.ts",
     "./logo": "./src/logo.ts",

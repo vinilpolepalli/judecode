@@ -23370,6 +23370,9 @@
           },
           "temperature": {
             "type": "boolean"
+          },
+          "effort": {
+            "type": "string"
           }
         },
         "required": ["tools", "input", "output"],

@@ -854,7 +854,7 @@ describe("ChatGPTPlugin", () => {
           expires: Date.now() + 60_000,
         }),
       })
-      yield* addPlugin()
+      yield* addPlugin().pipe(Effect.provideService(ModelsDev.Service, subscriptionCatalog({ current: {} })))
 
       const direct = yield* request(Provider.ID.openai, "https://api.openai.com/v1")
 
@@ -1156,7 +1156,7 @@ describe("ChatGPTPlugin", () => {
         //       input_modalities: ["text"],
         //     },
         //   ])
-        yield* addPlugin()
+        yield* addPlugin().pipe(Effect.provideService(ModelsDev.Service, subscriptionCatalog({ current: {} })))
         yield* addLegacyPlugin()
         const resolver = yield* ModelResolver.Service
         const resolve = (id: Model.ID, variant?: Model.VariantID) =>

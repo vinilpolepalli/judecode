@@ -206,6 +206,13 @@ export async function afterSignIn(provider: string) {
 
 async function asking(questions: (ask: (question: string) => Promise<string>) => Promise<void>) {
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout })
+  // Without a listener, Ctrl+C at a question is an error with a trace. What was answered so far stays, and the next start
+  // asks the rest again.
+  rl.once("SIGINT", () => {
+    rl.close()
+    process.stdout.write("\n")
+    process.exit(130)
+  })
   try {
     await questions(async (question) => {
       rl.resume()

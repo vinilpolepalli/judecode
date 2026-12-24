@@ -10,6 +10,7 @@ import { KV } from "@opencode/core/kv"
 import { Location } from "@opencode/core/location"
 import { Model } from "@opencode/core/model"
 import { bodyDigest, ModelsDev } from "@opencode/core/models-dev"
+import { PINNED } from "@opencode/core/models-dev/pinned"
 import { Provider } from "@opencode/core/provider"
 import { AbsolutePath } from "@opencode/core/schema"
 import { SessionUsage } from "@opencode/core/session/usage"
@@ -349,6 +350,45 @@ describe("ModelsDev Service", () => {
     }),
   )
 
+  it.live("sends GPT's Bedrock inference profiles over the Responses API, and nothing else there", () =>
+    Effect.gen(function* () {
+      const cache = makeCache()
+      const converse = {
+        converse: {
+          base_url: "https://bedrock-runtime.${AWS_REGION}.amazonaws.com",
+          sdk: { aisdk: "@ai-sdk/amazon-bedrock", opencodeai: "@opencode/ai/providers/amazon-bedrock" },
+          capabilities: { tools: { updates: [], async: false } },
+        },
+      }
+      const gpt = ["global.openai.gpt-6.2-sol", "us.openai.gpt-6.3-astra"]
+      const others = ["global.anthropic.claude-sonnet-5-5", "openai.gpt-oss-120b-1:0", "us-gov.openai.gpt-oss-20b-1:0"]
+      writeCache(cache, {
+        "amazon-bedrock": {
+          id: "amazon-bedrock",
+          name: "Amazon Bedrock",
+          env: ["AWS_REGION"],
+          models: Object.fromEntries([...gpt, ...others].map((id) => [id, sourceModel(id, { api: converse })])),
+        },
+      })
+      const state = yield* Ref.make(initialState)
+      const [bedrock] = yield* provided(
+        state,
+        cache,
+        ModelsDev.Service.use((service) => service.get()),
+      )
+      const found = (id: string) => bedrock?.models.find((model) => model.id === id)
+      for (const id of gpt) {
+        expect(found(id)?.package ?? bedrock?.info.package).toBe("@opencode/ai/providers/amazon-bedrock/responses")
+        expect(found(id)?.capabilities.freeform).toEqual(["text", "lark", "regex"])
+        expect(found(id)?.settings).toBeUndefined()
+      }
+      for (const id of others) {
+        expect(found(id)?.package ?? bedrock?.info.package).toBe("@opencode/ai/providers/amazon-bedrock")
+        expect(found(id)?.capabilities.freeform).toBeUndefined()
+      }
+    }),
+  )
+
   it.live("keeps non-chat models with their type, maps MIME modalities, and skips malformed models", () =>
     Effect.gen(function* () {
       const cache = makeCache()
@@ -659,6 +699,34 @@ describe("ModelsDev Service", () => {
       const model = (id: string) => acme?.models.find((item) => item.id === id)
       expect(model("acme-1")?.cost).toEqual(zeroCost)
       expect(model("acme-1-flex")?.cost).toEqual(zeroCost)
+    }),
+  )
+
+  it.effect("says which effort a model runs at by itself, where the list does", () =>
+    Effect.gen(function* () {
+      const model = (id: string, more: Record<string, unknown>) =>
+        sourceModel(id, {
+          capabilities: {
+            tools: { supported: true },
+            reasoning: { supported: true, effort: ["low", "high"], ...more },
+          },
+        })
+      const catalog = JSON.stringify({
+        acme: {
+          ...fixture.acme,
+          models: {
+            named: model("named", { default: { type: "effort", value: "high" } }),
+            switched: model("switched", { default: { type: "toggle", value: true } }),
+            silent: model("silent", {}),
+          },
+        },
+      })
+      const [acme] = yield* ModelsDev.decodeSnapshot(catalog)
+      expect(acme?.models.map((item) => [String(item.id), item.capabilities.effort])).toEqual([
+        ["named", "high"],
+        ["switched", undefined],
+        ["silent", undefined],
+      ])
     }),
   )
 
@@ -1087,6 +1155,41 @@ describe("ModelsDev Service", () => {
       expect(anthropic?.environment).toContain("ANTHROPIC_API_KEY")
       const final = yield* Ref.get(state)
       expect(final.calls).toEqual([])
+    }),
+  )
+
+  it.live("get() uses the newer of the stored list and the bundled one", () =>
+    Effect.gen(function* () {
+      const state = yield* Ref.make(initialState)
+      const fetched = Date.parse(PINNED.fetched)
+      const stored = (updatedAt: number, meta?: number) => {
+        const cache = makeCache()
+        writeCache(cache, fixture2, updatedAt)
+        if (meta !== undefined) cache.values.set(metaKey, { updatedAt: meta })
+        return provided(
+          state,
+          cache,
+          ModelsDev.Service.use((s) => s.get()),
+        )
+      }
+      expect(yield* stored(fetched + 1)).toEqual(fixture2Snapshot)
+      expect((yield* stored(fetched - 1)).length).toBeGreaterThan(100)
+      // Checked again since, and still current.
+      expect(yield* stored(fetched - 1, fetched + 1)).toEqual(fixture2Snapshot)
+    }),
+  )
+
+  it.live("get() waits for the live list when it is asked for, and falls back to the bundled one", () =>
+    Effect.gen(function* () {
+      const first = (response: MockState) =>
+        Effect.gen(function* () {
+          const state = yield* Ref.make(response)
+          return yield* ModelsDev.Service.use((s) => s.get()).pipe(
+            Effect.provide(buildLayer(state, makeCache(), { fetch: true })),
+          )
+        })
+      expect(yield* first({ ...initialState, body: JSON.stringify(fixture2) })).toEqual(fixture2Snapshot)
+      expect((yield* first({ ...initialState, status: 404 })).length).toBeGreaterThan(100)
     }),
   )
 

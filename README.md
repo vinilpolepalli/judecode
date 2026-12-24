@@ -86,7 +86,7 @@ from start to end with the keys alone. Building three 3D games, it [cost 62% les
 - For one task: `judecode run --model amazon-bedrock/global.anthropic.claude-sonnet-5-5#direct "..."`. With an Anthropic API key the model is
   `anthropic/claude-sonnet-5-5#direct`.
 - In the new terminal UI: `/effort direct`. In the classic UI: `/variants`, then `direct`. Both remember it: new sessions with Sonnet 5.5 start in
-  `direct` until you pick another effort.
+  `direct` until you pick another effort. "Default" in the same lists is normal mode.
 
 For bug fixes and other work in code you already have, use normal or fast mode. We tried an earlier version of `direct` on 60 small bug
 fixes: it cost more and took longer than fast mode and solved about as many. The version in this release has not been measured on bug fixes.
@@ -174,6 +174,10 @@ agent searches the web or opens a page, the search text or the address goes to t
 tool ripgrep from GitHub if you don't have it. The first time the classic UI shows code in a language, it downloads that
 language's syntax highlighting from GitHub. The new UI has its highlighting built in and makes no connections of its own.
 
+**Claude Opus 5.6 on Amazon Bedrock** works only after an administrator of the AWS account has set its data retention mode to
+`aws_review`. AWS then keeps prompts and answers for up to 30 days and may review them. The setting is for the whole account in that
+region. judecode never changes it, and says so when AWS refuses the model without it.
+
 A task makes one request for each step of the agent. A new session makes one more, which sends your first message to a
 small model of the family you chose for a session title: Claude Haiku if you use Claude, GPT Luna if you use GPT, and
 otherwise your own model. Subagents, and long sessions that have to be summarised, make requests of their own. Every
@@ -229,7 +233,8 @@ forgets more.
 | `JUDE_CC_HOOKS=off` | the Claude Code add-on logs nothing |
 
 Two OpenCode features that contact OpenCode's servers are off in this fork: the update check and the refresh of the model
-catalog, which comes with the program instead. `OPENCODE_DISABLE_MODELS_FETCH=0` turns the refresh on.
+catalog, which comes with the program instead. The one in 0.2.0-alpha.5 is from 24 December 2026.
+`OPENCODE_DISABLE_MODELS_FETCH=0` turns the refresh on.
 
 ## Results
 
@@ -239,8 +244,8 @@ claims held. On 23 December we ran jcode, Goose, Crush and Grok Build on the sam
 
 **These results were measured on build bf13a4666a.** Release 0.2.0-alpha.1 differs from it only by an unused
 package that was taken out and an added licence file. Release 0.2.0-alpha.2 has a new terminal UI, a new setup and fixes, 0.2.0-alpha.3
-has changes in the engine, and 0.2.0-alpha.4 has `direct`. We did not repeat the tests with them. In the cases we compared, a task's
-first requests to Claude in fast and normal mode are the same.
+has changes in the engine, 0.2.0-alpha.4 has `direct`, and 0.2.0-alpha.5 has a newer model list and more changes in the engine. We did
+not repeat the tests with them. In the cases we compared, a task's first requests to Claude in fast and normal mode are the same.
 
 | Agent | Solved | Cost per task | Cost against Claude Code, on Bedrock | Time per task | Typical time against Claude Code |
 | --- | --- | --- | --- | --- | --- |
@@ -340,7 +345,8 @@ prompts, three runs each, both on Claude Sonnet 5.5 and Amazon Bedrock. judecode
 
 **An earlier round of games, with four setups.** They got three other published prompts, three runs each, also on Amazon Bedrock. With GPT-6.2 Sol
 at low effort, which is what Codex uses, judecode cost 36% less than Codex and took 39% less time. Its nine games passed 124 of 126 checks,
-Codex's 122. On Claude Sonnet 5.5 judecode ran an earlier version of `direct`, which was not released. It cost 58% less than Claude Code and
+Codex's 122. judecode reached GPT over Bedrock's Converse API in these runs. Since 0.2.0-alpha.5 it uses the Responses API there,
+where the account allows it, and we did not repeat the runs. On Claude Sonnet 5.5 judecode ran an earlier version of `direct`, which was not released. It cost 58% less than Claude Code and
 took 42% less time, but its games were worse: 119 checks against 126, and two of the nine couldn't be finished. The savings differed a lot
 between repeats, from 13% to 53% of the cost against Codex and from 50% to 63% against Claude Code. We don't add the two rounds together: the
 prompts were different, and `direct` was changed in between.

@@ -11,6 +11,7 @@ import {
 } from "@opencode/tui/model-preference"
 import { DIRECT, DIRECT_USE } from "@opencode/tui/util/direct"
 import { fastVariant } from "@opencode/tui/util/fast"
+import { replacedHelp } from "@opencode/tui/util/unavailable-model"
 import { Effect } from "effect"
 import type { Catalog } from "./catalog"
 import { PagerLogin } from "./pager-login"
@@ -23,10 +24,12 @@ import { PagerLogin } from "./pager-login"
  */
 
 type Json = Record<string, any>
-type Listed = Pick<Model.Info, "id" | "providerID" | "name" | "variants" | "experimental" | "limit">
+type Listed = Pick<Model.Info, "id" | "providerID" | "name" | "variants" | "experimental" | "limit"> &
+  Partial<Pick<Model.Info, "capabilities" | "settings" | "body">>
 
 const Efforts = new Set(["none", "minimal", "low", "medium", "high", "xhigh", "max", DIRECT])
 const WithoutPlanning = `Starts without planning: ${DIRECT_USE}`
+const OwnEffort = "The model's own effort"
 const Nothing: ModelPreference = { recent: [], favorite: [], variant: {}, speed: {} }
 
 export interface Interface {
@@ -40,6 +43,8 @@ export interface Interface {
   readonly state: (directory: string, current: Model.Ref | undefined) => Effect.Effect<Json, unknown>
   /** The model a new session starts with, or nothing when there is none to choose from. */
   readonly initial: (catalog: Catalog, directory: string) => Effect.Effect<Model.Ref | undefined>
+  /** Says once that the model in the settings is missing and which one a session started with instead. */
+  readonly replaced: () => string | undefined
   /** The effort last used with a model. */
   readonly effort: (id: string) => Promise<string | undefined>
   readonly chosen: (id: string, effort?: string) => Promise<void>
@@ -57,6 +62,7 @@ export function make(input: {
   const repository = createModelPreferenceRepository(input.file)
   const remembered = () => repository.load().catch(() => Nothing)
   const known = { models: new Map<string, Listed>(), providers: new Map<string, string>() }
+  let replaced: { readonly text: string; told: boolean } | undefined
   return {
     names: ({ providerID, id }) => ({
       model: known.models.get(`${providerID}/${id}`)?.name,
@@ -98,15 +104,27 @@ export function make(input: {
         { concurrency: "unbounded" },
       )
       const entry = entries.findLast((entry) => entry.type === "document" && entry.info.model !== undefined)
-      return choose({
+      const asked = entry?.type === "document" ? configured(entry.info.model) : undefined
+      const agent = agents.find((agent) => agent.id === catalog.defaultModeID)?.model
+      const find = (model: Picked) =>
+        catalog.models.find((item) => item.providerID === model.providerID && item.id === model.id)
+      const picked = choose({
         models: catalog.models,
         first: catalog.defaultModel,
-        agent: agents.find((agent) => agent.id === catalog.defaultModeID)?.model,
-        configured: entry?.type === "document" ? configured(entry.info.model) : undefined,
+        agent,
+        configured: asked,
         saved,
         fast: input.fast(),
       })
+      if (!replaced && !agent && asked && picked && !find(asked))
+        replaced = { text: replacedHelp(asked, find(picked)?.name ?? picked.id, catalog.models), told: false }
+      return picked
     }),
+    replaced: () => {
+      if (!replaced || replaced.told) return undefined
+      replaced.told = true
+      return replaced.text
+    },
     effort: async (id) => normalizeModelVariant((await remembered()).variant[id]),
     async chosen(id, effort) {
       const { providerID, modelID } = split(id)
@@ -155,13 +173,22 @@ export function describe(input: {
             ...(levels.length > 0
               ? {
                   supportsReasoningEffort: true,
-                  reasoningEfforts: levels.map((value) => ({
-                    value,
-                    ...(value === fast
-                      ? { description: "Fast mode: faster and cheaper, solves somewhat fewer tasks" }
-                      : {}),
-                    ...(value === DIRECT ? { description: WithoutPlanning } : {}),
-                  })),
+                  reasoningEfforts: [
+                    // No effort is sent for it, as for someone who never picks one.
+                    {
+                      value: "default",
+                      label: ["Default", ...own(model).map((level) => `(${level})`)].join(" "),
+                      description: fast ? `Normal mode: ${OwnEffort.toLowerCase()}` : OwnEffort,
+                      default: true,
+                    },
+                    ...levels.map((value) => ({
+                      value,
+                      ...(value === fast
+                        ? { description: "Fast mode: faster and cheaper, solves somewhat fewer tasks" }
+                        : {}),
+                      ...(value === DIRECT ? { description: WithoutPlanning } : {}),
+                    })),
+                  ],
                 }
               : {}),
             ...(fast ? { fastEffort: fast } : {}),
@@ -171,6 +198,17 @@ export function describe(input: {
       }),
     _meta: { signIn: input.signIn },
   }
+}
+
+/** The effort a model runs at by itself, if the model list says so and the settings don't ask for another. */
+function own(model: Listed): string[] {
+  const level = model.capabilities?.effort
+  const variant = model.variants.find((variant) => variant.id === level)
+  if (!level || !variant) return []
+  const set = (["settings", "body"] as const).some((part) =>
+    Object.keys(variant[part] ?? {}).some((key) => model[part]?.[key] !== undefined),
+  )
+  return set ? [] : [level]
 }
 
 type Picked = { readonly providerID: string; readonly id: string; readonly variant?: string }

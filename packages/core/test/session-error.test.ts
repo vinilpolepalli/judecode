@@ -305,6 +305,14 @@ describe("toSessionError", () => {
     }
   })
 
+  test("says what an AWS account needs for a model that is only offered with data retention", () => {
+    const message =
+      "The model returned the following errors: data retention mode 'default' is not available for this model"
+    const error = toSessionError(llm(new InvalidRequestError({ message, body: JSON.stringify({ message }) })))
+    expect(error.message).toContain("aws_review")
+    expect(error.type).toBe("provider.invalid-request")
+  })
+
   test("preserves unresolved provider endpoint errors", () => {
     const error = new ModelResolver.UnresolvedProviderVariablesError({
       providerID: Provider.ID.make("cloudflare-workers-ai"),

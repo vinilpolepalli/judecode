@@ -68,6 +68,7 @@ export interface Route<
   readonly supportsEffortUpdates?: (request: LLMRequest) => boolean
   readonly toolUpdates?: ToolUpdateEncoding
   readonly sanitizer?: LanguageModelSanitizerCompatibility
+  readonly fallback?: Fallback
   readonly with: {
     <Next extends CompactionOperations | undefined>(
       patch: RoutePatch<Body, Prepared> & { readonly compact: Next },
@@ -93,6 +94,16 @@ export interface Route<
   ) => Stream.Stream<LLMEvent, AIError>
 }
 
+/** Another route to a model whose endpoint some accounts may not use. */
+export interface Fallback {
+  /** Whether the endpoint refuses this model, by an earlier answer or by the error given. */
+  readonly refused: (error?: AIError) => boolean
+  /** The request to send in place of a refused one. */
+  readonly request: (request: LLMRequest) => LLMRequest
+  /** What to tell the user, once. It is a failure that callers retry. */
+  readonly notice: () => AIError | undefined
+}
+
 // Route registries intentionally erase body generics after construction.
 // Normal call sites use `OpenAIChat.route`; callers only need body types
 // when preparing a request with a protocol-specific type assertion.
@@ -115,6 +126,7 @@ export interface RoutePatch<Body, Prepared> extends RequestOptions {
   readonly auth?: Auth.Definition
   readonly transport?: Transport<Body, Prepared, unknown>
   readonly endpoint?: EndpointPatch<Body>
+  readonly fallback?: Fallback
 }
 
 type RouteMappedLanguageModelInput = RouteLanguageModelInput | RouteRoutedLanguageModelInput
@@ -146,6 +158,8 @@ export interface Interface {
 export interface StreamOptions {
   readonly http?: HttpMiddleware
   readonly webSocket?: WebSocketChannelExecutor
+  /** Fail the first request that a route's fallback would take, with what to tell the user. For callers that retry. */
+  readonly failOnFallback?: boolean
 }
 
 export interface StreamMethod {
@@ -296,6 +310,7 @@ export interface MakeTransportInput<Body, Prepared, Frame, Event, State> {
   readonly headers?: (input: { readonly request: LLMRequest }) => Record<string, string>
   /** Runnable transport route. */
   readonly transport: Transport<Body, Prepared, Frame>
+  readonly fallback?: Fallback
   /** Options every model built on this route starts from. */
   readonly options?: RequestOptions
 }
@@ -380,8 +395,9 @@ function makeFromTransport<Body, Prepared, Frame, Event, State>(
       supportsEffortUpdates: protocol.supportsEffortUpdates,
       toolUpdates: protocol.toolUpdates,
       sanitizer: protocol.sanitizer,
+      fallback: routeInput.fallback,
       with: (patch: RoutePatch<Body, Prepared>) => {
-        const { compact, id, provider, providerMetadataKey, auth, transport, endpoint, ...options } = patch
+        const { compact, id, provider, providerMetadataKey, auth, transport, endpoint, fallback, ...options } = patch
         return build({
           ...routeInput,
           compact: "compact" in patch ? compact : routeInput.compact,
@@ -393,6 +409,7 @@ function makeFromTransport<Body, Prepared, Frame, Event, State>(
           auth: auth ?? routeInput.auth,
           endpoint: endpoint ? Endpoint.merge(routeInput.endpoint, endpoint) : routeInput.endpoint,
           transport: (transport as Transport<Body, Prepared, Frame> | undefined) ?? routeInput.transport,
+          fallback: fallback ?? routeInput.fallback,
           options: mergeRequestOptions(route.options, options),
         })
       },
@@ -609,13 +626,30 @@ export const compileRequest = Effect.fn("LLM.compileRequest")(function* (request
   }
 })
 
-const streamRequestWith = (runtime: TransportRuntime) => (request: LLMRequest, options?: StreamOptions) =>
-  Stream.unwrap(
-    Effect.gen(function* () {
-      const compiled = yield* compile(request, options)
-      return compiled.route.streamPrepared(compiled.prepared, compiled.request, runtime, options)
-    }),
-  )
+const streamRequestWith = (runtime: TransportRuntime) => {
+  const stream = (request: LLMRequest, options?: StreamOptions) =>
+    Stream.unwrap(
+      Effect.gen(function* () {
+        const compiled = yield* compile(request, options)
+        return compiled.route.streamPrepared(compiled.prepared, compiled.request, runtime, options)
+      }),
+    )
+  return (request: LLMRequest, options?: StreamOptions) => {
+    const fallback = request.model.route.fallback
+    if (!fallback) return stream(request, options)
+    const instead = () => {
+      const notice = options?.failOnFallback ? fallback.notice() : undefined
+      return notice ? Stream.fail(notice) : stream(fallback.request(request), options)
+    }
+    return Stream.suspend(() =>
+      fallback.refused()
+        ? instead()
+        : stream(request, options).pipe(
+            Stream.catch((error) => (fallback.refused(error) ? instead() : Stream.fail(error))),
+          ),
+    )
+  }
+}
 
 export const generateWith = (stream: Interface["stream"]) =>
   Effect.fn("LLM.generate")(function* (request: LLMRequest, options?: StreamOptions) {

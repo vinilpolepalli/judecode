@@ -18,6 +18,7 @@ import PROMPT_META from "../../src/plugin/system-prompt/meta.txt"
 import PROMPT_GPT from "../../src/plugin/system-prompt/gpt.txt"
 import PROMPT_GPT_6_2 from "../../src/plugin/system-prompt/gpt-6.2.txt"
 import PROMPT_ASTRA from "../../src/plugin/system-prompt/gpt-astra.txt"
+import PROMPT_ASTRA_6_3 from "../../src/plugin/system-prompt/gpt-astra-6.3.txt"
 import PROMPT_TRINITY from "../../src/plugin/system-prompt/trinity.txt"
 import PROMPT_ANTHROPIC from "../../src/plugin/system-prompt/anthropic.txt"
 
@@ -73,6 +74,9 @@ describe("OptimizePlugin", () => {
           "gpt-sol-latest",
           "gpt-latest",
           "gpt-6.3-sol",
+          "gpt-6.3-astra",
+          "global.openai.gpt-6.3-astra",
+          "gpt-astra-latest",
           "gpt-7",
         ])
           editor.models.update(Provider.ID.make("test"), Model.ID.make(id), () => {})
@@ -104,6 +108,9 @@ describe("OptimizePlugin", () => {
         ["gpt-sol-latest", PROMPT_GPT_6_2],
         ["gpt-latest", PROMPT_GPT_6_2],
         ["gpt-6.3-sol", PROMPT_GPT],
+        ["gpt-6.3-astra", PROMPT_ASTRA_6_3],
+        ["global.openai.gpt-6.3-astra", PROMPT_ASTRA_6_3],
+        ["gpt-astra-latest", PROMPT_ASTRA_6_3],
         ["gpt-7", PROMPT_GPT],
         ["gemini-2.5-pro", fallback],
         ["claude-sonnet-4", appended],

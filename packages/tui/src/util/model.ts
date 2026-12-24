@@ -1,6 +1,18 @@
+import type { ConfigEntry } from "@opencode/client"
+
 export function parse(value: string) {
   const [providerID, ...modelID] = value.split("/")
   return { providerID, modelID: modelID.join("/") }
+}
+
+/** The model the settings name. The last document that names one counts. */
+export function settingsModel(entries: readonly ConfigEntry[] | undefined) {
+  const entry = entries?.findLast((entry) => entry.type === "document" && entry.info.model !== undefined)
+  const configured = entry?.type === "document" ? entry.info.model : undefined
+  if (!configured) return
+  return typeof configured === "string"
+    ? { ...parse(configured), variant: undefined }
+    : { providerID: configured.providerID, modelID: configured.model, variant: configured.variant }
 }
 
 export function formatRef(model: { providerID: string; id: string; variant?: string }) {

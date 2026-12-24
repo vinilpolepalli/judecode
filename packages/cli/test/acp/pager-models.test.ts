@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { Model } from "@opencode/schema/model"
 import { Provider } from "@opencode/schema/provider"
 import type { IntegrationInfo } from "@opencode/client"
+import { Effect } from "effect"
 import { PagerLogin } from "../../src/acp/pager-login"
 import { PagerModels } from "../../src/acp/pager-models"
 
@@ -55,8 +56,40 @@ describe("acp pager model of a new session", () => {
   })
 })
 
+describe("acp pager model in the settings", () => {
+  const start = async (asked: string, own?: object) => {
+    const reply = (value: unknown) => ({ pipe: () => Effect.succeed(value) })
+    const models = PagerModels.make({
+      client: {
+        agent: { list: () => reply([{ id: "build", model: own }]) },
+        config: { get: () => reply([{ type: "document", info: { model: asked } }]) },
+      } as never,
+      file: "/nonexistent/model.json",
+      fast: () => false,
+    })
+    const catalog = { models: [gpt, sonnet].map((item) => ({ ...item, time: { released: 0 } })), defaultModel: gpt }
+    const picked = await Effect.runPromise(models.initial({ ...catalog, defaultModeID: "build" } as never, "/project"))
+    return { picked: picked?.id as string | undefined, models }
+  }
+
+  test("is spoken of once when it is missing", async () => {
+    const { picked, models } = await start("openai/gpt-5")
+    expect(picked).toBe("gpt-6.2")
+    expect(models.replaced()).toStartWith(
+      "Your settings name the model openai/gpt-5, which isn't available. New sessions start on gpt-6.2 instead. Similar",
+    )
+    expect(models.replaced()).toBeUndefined()
+  })
+
+  test("is not spoken of when it is there or the agent has its own", async () => {
+    expect((await start("anthropic/claude-sonnet-5-5")).models.replaced()).toBeUndefined()
+    expect((await start("openai/gpt-5", sonnet)).models.replaced()).toBeUndefined()
+  })
+})
+
 describe("acp pager model list", () => {
   const names = new Map([["anthropic", "Anthropic"]])
+  const own = { value: "default", label: "Default", description: "The model's own effort", default: true }
 
   test("lists each model with its efforts, and leaves out its speeds", () => {
     const saved = { ...nothing, variant: { "openai/gpt-6.2": "low" } }
@@ -69,13 +102,29 @@ describe("acp pager model list", () => {
       ["anthropic/claude-sonnet-5-5", "Anthropic", "medium"],
       ["openai/gpt-6.2", "openai", "low"],
     ])
-    expect(state.availableModels[1]._meta.reasoningEfforts).toEqual([{ value: "low" }, { value: "high" }])
+    expect(state.availableModels[1]._meta.reasoningEfforts).toEqual([own, { value: "low" }, { value: "high" }])
+  })
+
+  test("begins the efforts with the model's own, and says which that is where the list does", () => {
+    const row = (more: object) =>
+      PagerModels.describe({ models: [{ ...gpt, ...more }], names, signIn: [], current: undefined, saved: nothing })
+        .availableModels[0]._meta.reasoningEfforts[0]
+    const variants = ["low", "high"].map((level) => ({
+      id: Model.VariantID.make(level),
+      settings: { reasoningEffort: level },
+    }))
+    const capabilities = { tools: true, input: ["text"], output: ["text"], effort: "high" }
+    expect(row({ variants })).toEqual(own)
+    expect(row({ variants, capabilities })).toEqual({ ...own, label: "Default (high)" })
+    expect(row({ variants, capabilities, settings: { reasoningEffort: "low" } })).toEqual(own)
+    expect(row({ variants, capabilities: { ...capabilities, effort: "gone" } })).toEqual(own)
   })
 
   test("offers the effort that starts without planning, and says what it is for", () => {
     const direct = model("anthropic", "claude-sonnet-5-5", ["medium", "direct"])
     const state = PagerModels.describe({ models: [direct], names, signIn: [], current: undefined, saved: nothing })
     expect(state.availableModels[0]._meta.reasoningEfforts).toEqual([
+      { ...own, description: "Normal mode: the model's own effort" },
       { value: "medium", description: "Fast mode: faster and cheaper, solves somewhat fewer tasks" },
       { value: "direct", description: "Starts without planning: for building something new from one request" },
     ])

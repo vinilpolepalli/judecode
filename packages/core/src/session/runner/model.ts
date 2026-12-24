@@ -1,6 +1,7 @@
 export * as SessionRunnerModel from "./model.js"
 
 import { makeLocationNode } from "@opencode/util/effect/app-node"
+import { unavailableModelHelp } from "@opencode/util/unavailable-model"
 import { LanguageModel } from "@opencode/ai/effect"
 import { Model } from "@opencode/schema/model"
 import { Provider } from "@opencode/schema/provider"
@@ -8,6 +9,7 @@ import { Context, Effect, Layer, Schema } from "effect"
 import type { SessionRequestKind } from "@opencode/plugin/effect/session"
 import { Agent } from "../../agent.js"
 import { ModelResolver } from "../../model-resolver.js"
+import { PINNED } from "../../models-dev/pinned.js"
 import { PluginHooks } from "../../plugin/hooks.js"
 import { Slim } from "../../slim.js"
 import { SessionSchema } from "../schema.js"
@@ -23,14 +25,14 @@ export class ModelNotSelectedError extends Schema.TaggedError<ModelNotSelectedEr
 
 export class ModelUnavailableError extends Schema.TaggedError<ModelUnavailableError>()(
   "SessionRunnerModel.ModelUnavailableError",
-  { providerID: Provider.ID, modelID: Model.ID },
+  { providerID: Provider.ID, modelID: Model.ID, help: Schema.optional(Schema.String) },
 ) {
   override get message() {
     if (this.providerID === "azure-cognitive-services")
       return `Model unavailable: ${this.providerID}/${this.modelID}. This provider has been deprecated; use azure/${this.modelID} instead.`
     if (this.providerID === "google-vertex-anthropic")
       return `Model unavailable: ${this.providerID}/${this.modelID}. This provider has been deprecated; use google-vertex/${this.modelID} instead.`
-    return `Model unavailable: ${this.providerID}/${this.modelID}`
+    return `Model unavailable: ${this.providerID}/${this.modelID}${this.help ? `. ${this.help}` : ""}`
   }
 }
 export type Error = ModelNotSelectedError | ModelUnavailableError | ModelResolver.Error
@@ -79,6 +81,9 @@ export const resolved = (
   transport: options.transport,
 })
 
+const listed = () =>
+  ["1", "true"].includes(process.env.OPENCODE_DISABLE_MODELS_FETCH?.toLowerCase() ?? "") ? PINNED.fetched : undefined
+
 // A session stores "default" when nobody chose a variant.
 const chosen = (info: Model.Info, variant: Model.VariantID | undefined) => {
   if (variant !== undefined && variant !== "default") return variant
@@ -104,7 +109,11 @@ const layer = Layer.effect(
       if (session.model) {
         const info = yield* find(session.model)
         if (info) return { info, variant: chosen(info, session.model.variant) }
-        return yield* new ModelUnavailableError({ providerID: session.model.providerID, modelID: session.model.id })
+        return yield* new ModelUnavailableError({
+          providerID: session.model.providerID,
+          modelID: session.model.id,
+          help: unavailableModelHelp(session.model, yield* available(), listed()),
+        })
       }
       const agent = (yield* agents.select(session.agent)).info?.model
       const preferred = agent && (yield* find(agent))

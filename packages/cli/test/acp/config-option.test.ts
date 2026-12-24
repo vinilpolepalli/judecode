@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test"
+import { Effect } from "effect"
 import { Agent } from "@opencode/schema/agent"
 import { Model } from "@opencode/schema/model"
 import { Provider } from "@opencode/schema/provider"
 import type { Catalog } from "../../src/acp/catalog"
-import { configOptions, parseModelSelection } from "../../src/acp/config-option"
+import { configOptions, parseModelSelection, resolveChange } from "../../src/acp/config-option"
 
 const model = (providerID: string, id: string, name: string, variants: string[] = []) => ({
   ...Model.Info.default(Provider.ID.make(providerID), Model.ID.make(id)),
@@ -64,11 +65,25 @@ describe("acp config options", () => {
     })
   })
 
+  test("a model's own effort takes the place of the one in use", async () => {
+    const low = { providerID: Provider.ID.openai, id: Model.ID.make("gpt-5"), variant: Model.VariantID.make("low") }
+    const change = (value: string) => Effect.runPromise(resolveChange(catalog, { model: low }, "model", value))
+    expect(await change("openai/gpt-5/default")).toEqual({
+      model: { ...low, variant: Model.VariantID.make("default") },
+    })
+    expect(await change("openai/gpt-5")).toEqual({ model: low })
+    await expect(change("openai/gone/default")).rejects.toThrow()
+  })
+
   test.each([
     ["openai/gpt-5", { providerID: Provider.ID.openai, id: Model.ID.make("gpt-5") }],
     [
       "openai/gpt-5/low",
       { providerID: Provider.ID.openai, id: Model.ID.make("gpt-5"), variant: Model.VariantID.make("low") },
+    ],
+    [
+      "openai/gpt-5/default",
+      { providerID: Provider.ID.openai, id: Model.ID.make("gpt-5"), variant: Model.VariantID.make("default") },
     ],
     ["anthropic/claude/sonnet-4", { providerID: Provider.ID.anthropic, id: Model.ID.make("claude/sonnet-4") }],
     [

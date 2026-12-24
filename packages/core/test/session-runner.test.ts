@@ -6926,6 +6926,66 @@ describe("SessionRunnerLLM", () => {
     expect(yield* s.context).toMatchObject(context)
   })
 
+  const blankAnswer = () => [
+    LLMEvent.stepStart({ index: 0 }),
+    LLMEvent.textStart({ id: "text-before-blank" }),
+    LLMEvent.textDelta({ id: "text-before-blank", text: "Writing it now" }),
+    LLMEvent.textEnd({ id: "text-before-blank" }),
+    LLMEvent.toolInputStart({ id: "call-blank", name: "echo" }),
+    LLMEvent.toolInputDelta({ id: "call-blank", name: "echo", text: '{"text":"node -e "' }),
+    ...Array.from({ length: 60 }, () =>
+      LLMEvent.toolInputDelta({ id: "call-blank", name: "echo", text: ("\n" + " ".repeat(49)).repeat(10) }),
+    ),
+  ]
+
+  scenario("stops an answer that runs on in blank space, throws it away and asks again", function* (s) {
+    yield* s.admit("Write the page")
+    // The provider would go on for as long as it is read.
+    yield* s.llm.push(TestLLM.hangAfter(...blankAnswer()))
+    yield* s.llm.push(TestLLM.text("Recovered", "after-blank"))
+
+    const scheduled = yield* subscribeRetries(s)
+    const run = yield* s.resume.pipe(Effect.forkChild)
+    yield* Queue.take(scheduled)
+    yield* TestClock.adjust("2400 millis")
+    yield* Fiber.join(run)
+
+    expect(s.requests).toHaveLength(2)
+    expect(s.requests[1]?.messages).toEqual(s.requests[0]?.messages)
+    expect(s.executions).toEqual([])
+    expect(yield* s.context).toMatchObject([
+      Expected.user("Write the page"),
+      Expected.assistant(
+        {
+          finish: "error",
+          error: {
+            type: "provider.invalid-output",
+            message: "The model's answer had turned into blank space, so it was stopped and thrown away.",
+          },
+        },
+        [
+          Expected.text("Writing it now"),
+          Expected.failedTool({ id: "call-blank" }, { error: { type: "provider.invalid-output" } }),
+        ],
+      ),
+      Expected.assistant({ finish: "stop" }, [Expected.text("Recovered")]),
+    ])
+  })
+
+  scenario("gives up after two blank answers were thrown away", function* (s) {
+    yield* s.admit("Write the page")
+    yield* s.llm.push(...Array.from({ length: 4 }, () => TestLLM.hangAfter(...blankAnswer())))
+
+    const scheduled = yield* subscribeRetries(s)
+    const run = yield* s.resume.pipe(Effect.flip, Effect.forkChild)
+    for (const gap of ["2400 millis", "4800 millis"] as const) {
+      yield* Queue.take(scheduled)
+      yield* TestClock.adjust(gap)
+    }
+    expect((yield* Fiber.join(run)).message).toContain("blank space")
+    expect(s.requests).toHaveLength(3)
+  })
+
   scenario("retries an unknown finish cleanly after observable text when no tool ran", function* (s) {
     yield* s.admit("Continue unknown finish")
     yield* s.llm.push([

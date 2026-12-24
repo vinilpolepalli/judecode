@@ -772,6 +772,7 @@ export type ModelCapabilities = {
   input: Array<string>
   output: Array<string>
   temperature?: boolean
+  effort?: string
 }
 
 export type ModelCost = {

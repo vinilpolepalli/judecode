@@ -1,5 +1,5 @@
 import { Service, type Endpoint } from "@opencode/client/effect/service"
-import { OpenCode, type SessionMessageAssistantTool } from "@opencode/client/promise"
+import { OpenCode, type OpenCodeClient, type SessionMessageAssistantTool } from "@opencode/client/promise"
 import { FSUtil } from "@opencode/util/fs-util"
 import { noTimeoutFetch } from "@opencode/util/no-timeout-fetch"
 import { ONE_OFF } from "@opencode/schema/session-metadata"
@@ -17,6 +17,8 @@ import {
 } from "../session-target"
 import { toolInlineInfo } from "@opencode/tui/mini/tool"
 import { CACHE_REWRITE, effortRewritesCache, fastVariant } from "@opencode/tui/util/fast"
+import { settingsModel } from "@opencode/tui/util/model"
+import { replacedHelp } from "@opencode/tui/util/unavailable-model"
 import { startKeeper } from "./keeper"
 import { runNonInteractivePrompt } from "./noninteractive"
 import { UI } from "./ui"
@@ -133,6 +135,8 @@ async function execute(input: RunCommandInput, prepared: Prepared, endpoint: End
     return undefined
   })
   if (!target) return
+  // The task runs whether or not this can be told.
+  if (!target.resume && !target.model) await noteReplaced(client, target.location, target.agent).catch(() => undefined)
   const title =
     !target.resume && input.title !== undefined
       ? input.title || prepared.message.slice(0, 50) + (prepared.message.length > 50 ? "..." : "")
@@ -169,9 +173,7 @@ async function execute(input: RunCommandInput, prepared: Prepared, endpoint: End
 /** The session's model at fast mode's effort, or the model as it was where there is no fast mode. Exported for tests. */
 export async function fastModel(next: Parameters<SessionTargetPreparation>[0], asked: boolean) {
   const location = { location: { directory: next.location.directory } }
-  // A cold location lists no plugins until its configuration is read, and names another default model before that.
-  for (const until = Date.now() + 5_000; Date.now() < until; await setTimeout(25))
-    if ((await next.client.plugin.list(location)).data.length > 0) break
+  await settled(next.client, location)
   const [agents, models] = await Promise.all([next.client.agent.list(location), next.client.model.list(location)])
   const agent = next.agent
     ? agents.data.find((item) => item.id === next.agent)
@@ -188,6 +190,30 @@ export async function fastModel(next: Parameters<SessionTargetPreparation>[0], a
   if (next.session?.model && next.session.model.variant !== variant && effortRewritesCache(chosen, next.session))
     note(`The effort changed. ${CACHE_REWRITE}`)
   return { providerID: chosen.providerID, id: chosen.id, variant }
+}
+
+/** A cold location lists no plugins until its configuration is read, and names another default model before that. */
+async function settled(client: OpenCodeClient, location: { location: { directory: string } }) {
+  for (const until = Date.now() + 5_000; Date.now() < until; await setTimeout(25))
+    if ((await client.plugin.list(location)).data.length > 0) return
+}
+
+/** Says that the settings name a model that isn't there, before another one runs the task. Exported for tests. */
+export async function noteReplaced(client: OpenCodeClient, place: { directory: string }, agentID?: string) {
+  const location = { location: { directory: place.directory } }
+  const asked = settingsModel(await client.config.get(location))
+  if (!asked) return
+  await settled(client, location)
+  const [agents, models, started] = await Promise.all([
+    client.agent.list(location),
+    client.model.list(location),
+    client.model.default(location),
+  ])
+  const agent = agents.data.find((item) => (agentID ? item.id === agentID : item.mode !== "subagent" && !item.hidden))
+  const offered = models.data.filter((item) => item.enabled)
+  if (agent?.model || !started.data) return
+  if (offered.some((item) => item.providerID === asked.providerID && item.id === asked.modelID)) return
+  note(replacedHelp({ providerID: asked.providerID, id: asked.modelID }, started.data.name, offered))
 }
 
 function note(message: string) {

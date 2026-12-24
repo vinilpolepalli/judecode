@@ -45,6 +45,11 @@ const NO_WORKSPACE = /key is not scoped to a workspace/i
 const NO_WORKSPACE_MESSAGE =
   "This Anthropic key isn't tied to a workspace. Set ANTHROPIC_WORKSPACE_ID to a workspace's ID and start judecode again. Still failing? Run judecode service restart."
 
+// Bedrock offers some models, such as Claude Opus 5.6, only to accounts that let AWS keep and review what is sent.
+const NO_RETENTION = /data retention mode '[\w-]+' is not available for this model/i
+const NO_RETENTION_MESSAGE =
+  "AWS refuses this model until an administrator of your AWS account sets its data retention mode to aws_review. AWS then keeps prompts and answers for up to 30 days and may review them. The setting is for the whole account in this region. Without it, pick another model."
+
 export function toSessionError(cause: unknown): SessionError.Error {
   if (cause instanceof AIError) {
     // ChatGPT's usage limit arrives in HTTP and stream errors alike, whatever their reason, so its code decides the type.
@@ -154,7 +159,9 @@ function providerError(type: string, reason: AIError["reason"]): SessionError.Er
   const status = reason.http?.status
   const known = NO_WORKSPACE.test(reason.message)
     ? NO_WORKSPACE_MESSAGE
-    : Object.entries(tokenSharingMessages).find(([code]) => reason.body?.includes(code))?.[1]
+    : NO_RETENTION.test(reason.message)
+      ? NO_RETENTION_MESSAGE
+      : Object.entries(tokenSharingMessages).find(([code]) => reason.body?.includes(code))?.[1]
   const retryAfterMs = "retryAfterMs" in reason ? reason.retryAfterMs : undefined
   return {
     type,

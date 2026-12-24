@@ -35,6 +35,7 @@ import { Snapshot } from "../../snapshot.js"
 import { makeLocationNode } from "@opencode/util/effect/app-node"
 import { llmClient } from "../../effect/app-node-platform.js"
 import { StepFailedError } from "../error.js"
+import { BlankOutput } from "./blank-output.js"
 import { SessionRunnerRetry } from "./retry.js"
 import { SessionStep } from "./step.js"
 import { PersistentPty } from "../../persistent-pty/index.js"
@@ -269,6 +270,7 @@ const layer = Layer.effect(
       let recoverOverflow = true
       let recoverContinuation = true
       let reasoned = 0
+      let blank = 0
       let recoverUnbound = true
       let retryAttempt: number | undefined
       while (true) {
@@ -352,7 +354,7 @@ const layer = Layer.effect(
                 agent: loaded.agent.id,
                 model: loaded.model.ref,
                 hook: prepared.retry,
-                retry: proposed,
+                retry: proposed && (!BlankOutput.is(cause) || ++blank <= BlankOutput.TRIES),
               }),
             recoverContinuation,
             recoverReasoned: reasoned < REASONING_TRIES,

@@ -634,6 +634,7 @@ const PROTOCOLS: Readonly<Record<string, Protocol>> = {
   "@opencode/ai/providers/openai/responses": openaiResponses,
   "@opencode/ai/providers/azure": openaiResponses,
   "@opencode/ai/providers/azure/responses": openaiResponses,
+  "@opencode/ai/providers/amazon-bedrock/responses": openaiResponses,
   "@opencode/ai/providers/amazon-bedrock/mantle": openaiResponses,
   "@opencode/ai/providers/amazon-bedrock/mantle/responses": openaiResponses,
   "@opencode/ai/providers/alibaba/responses": openaiResponses,

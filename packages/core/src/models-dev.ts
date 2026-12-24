@@ -18,6 +18,7 @@ import { Variant } from "./variant.js"
 import { KV } from "./kv.js"
 import snapshotText from "./models-dev/snapshot.txt" with { type: "text" }
 import prebuilt from "./models-dev/prebuilt.js"
+import { PINNED } from "./models-dev/pinned.js"
 import { isV1, toV2 } from "./models-dev/v1.js"
 
 // Only the fields opencode reads are decoded. Unknown keys are ignored, and a model that
@@ -97,6 +98,16 @@ const SourceMode = Schema.Struct({
 })
 type SourceMode = typeof SourceMode.Type
 
+const [WithoutReasoning, WithReasoning] = ConfigProvider.Reasoning.members
+const SourceReasoning = Schema.Union([
+  WithoutReasoning,
+  // An effort for some models, for others whether they think, and for most of them nothing.
+  WithReasoning.mapFields((fields) => ({ ...fields, default: Schema.optional(Schema.Unknown) })),
+])
+const decodeOwnEffort = Schema.decodeUnknownOption(
+  Schema.Struct({ type: Schema.Literal("effort"), value: Schema.String }),
+)
+
 const SourceModel = Schema.Struct({
   id: Schema.String,
   type: Schema.String,
@@ -107,7 +118,7 @@ const SourceModel = Schema.Struct({
   modalities: Schema.Struct({ input: Schema.Array(Schema.String), output: Schema.Array(Schema.String) }),
   capabilities: Schema.Struct({
     tools: Schema.Struct({ supported: Schema.Boolean }),
-    reasoning: ConfigProvider.Reasoning,
+    reasoning: SourceReasoning,
     temperature: Schema.optional(Schema.Boolean),
     // The faster and slower ways the provider serves the model, such as "priority" or "flex".
     service_tier: Schema.optional(Schema.Array(Schema.String)),
@@ -199,6 +210,7 @@ type Route = {
 // only happens when no baseURL is set. The catalog's URL for them is a template or SDK default.
 const BUILDS_OWN_URL = new Set([
   "@opencode/ai/providers/amazon-bedrock",
+  "@opencode/ai/providers/amazon-bedrock/responses",
   "@opencode/ai/providers/azure/chat",
   "@opencode/ai/providers/azure/images",
   "@opencode/ai/providers/azure/messages",
@@ -363,6 +375,10 @@ function entries<A>(record: Record<string, unknown> | undefined, decode: (input:
   )
 }
 
+// GPT's inference profiles on Bedrock, such as `global.openai.gpt-6.2-sol`. models.dev lists only Converse for them, but
+// the Responses API serves them at the same prices, and takes a program as raw text where Converse needs JSON.
+const BEDROCK_GPT = /^[a-z-]+\.openai\.gpt-\d/
+
 function route(
   providerID: Provider.ID,
   model: SourceModel,
@@ -408,6 +424,12 @@ function route(
       }) ??
         Provider.aisdk(aisdk)))
   if (!packageName) return undefined
+  if (packageName === "@opencode/ai/providers/amazon-bedrock" && BEDROCK_GPT.test(model.id))
+    return {
+      protocol: "responses",
+      package: "@opencode/ai/providers/amazon-bedrock/responses",
+      freeform: ["text", "lark", "regex"],
+    }
   const maxTokensField = Option.getOrUndefined(decodeMaxTokensField(api.compatibility?.max_tokens_field))
   const mediaInput = Option.getOrUndefined(decodeMediaInput(api.compatibility?.media_input))
   const compatibility = {
@@ -654,6 +676,8 @@ function modelInfo(
   } = {},
 ): Model.Info {
   const model = source.model
+  const reasoning = model.capabilities.reasoning
+  const effort = reasoning.supported ? Option.getOrUndefined(decodeOwnEffort(reasoning.default))?.value : undefined
   // Per model, so it never merges into a model that overrides to a different package. Compatible
   // packages are told the real host, so requests and saved provider state carry its ID.
   const settings = {
@@ -679,6 +703,7 @@ function modelInfo(
       input: modalities(model.modalities.input),
       output: modalities(model.modalities.output),
       temperature: model.capabilities.temperature,
+      ...(effort ? { effort } : {}),
     },
     variants: [...(input.variants ?? [])],
     ...(input.speed ? { experimental: { speed: input.speed } } : {}),
@@ -770,8 +795,7 @@ export const restore = (built: Prebuilt | undefined, today = utcDay()) => {
 
 // Bundled snapshot of the catalog at `catalogPath`, committed at
 // packages/core/src/models-dev/snapshot.txt and refreshed via
-// `bun run script/update-models-snapshot.ts`. Release builds bundle the live
-// catalog in its place when it can be fetched. Decoded and normalized once per
+// `bun run script/update-models-snapshot.ts`, which pins it in pinned.ts. Decoded and normalized once per
 // flag value per isolate: the snapshot is a multi-MB module-level constant and one isolate can
 // host many runtimes (Cloudflare colocates Durable Object instances), so
 // per-runtime decoding would multiply the cost.
@@ -842,6 +866,12 @@ export const layer = (options?: Options) =>
         yield* kv.remove(metaKey)
       })
 
+      // The time it was last found to be current, which a check that brought nothing new moves on.
+      const isNewer = Effect.fnUntraced(function* (updatedAt: number) {
+        const meta = Option.getOrUndefined(Schema.decodeUnknownOption(CacheMeta)(yield* kv.get(metaKey)))
+        return Math.max(updatedAt, meta?.updatedAt ?? 0) >= Date.parse(PINNED.fetched)
+      })
+
       const fetchPath = (path: string, etag?: string) =>
         HttpClientRequest.get(`${source}${path}`).pipe(
           HttpClientRequest.setHeader("User-Agent", userAgent),
@@ -909,10 +939,23 @@ export const layer = (options?: Options) =>
         const fromFile = yield* loadFromFile
         if (fromFile) return yield* normalize(fromFile, recommended)
         const cached = options?.file ? undefined : yield* loadFromCache()
-        if (cached) return yield* normalize(cached.catalog, recommended)
-        // The bundled snapshot is the boot-time floor until the periodic fetch refreshes it.
+        // A list stored by an earlier version must not hide the newer one that came with this version.
+        if (cached && (options?.snapshot === false || (yield* isNewer(cached.updatedAt))))
+          return yield* normalize(cached.catalog, recommended)
         const bundled = options?.snapshot === false ? undefined : yield* bundledSnapshot(recommended)
-        if (bundled) return bundled
+        if (bundled) {
+          if (!fetch || options?.file) return bundled
+          // Someone who asked for the live list may start with a model that only it has, so it is waited for once.
+          const live = yield* lock
+            .withPermit(
+              Effect.gen(function* () {
+                const stored = yield* loadFromCache()
+                return stored && (yield* isNewer(stored.updatedAt)) ? stored.catalog : yield* fetchAndWrite()
+              }),
+            )
+            .pipe(Effect.timeout("10 seconds"), Effect.option)
+          return Option.isSome(live) ? yield* normalize(live.value, recommended) : bundled
+        }
         if (!fetch) return []
         const catalog = yield* lock.withPermit(
           Effect.gen(function* () {

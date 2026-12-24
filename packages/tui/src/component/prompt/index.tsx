@@ -73,6 +73,7 @@ import { truncateFilePath } from "../../ui/file-path"
 import { PromptMetadataRow } from "./metadata"
 import { limitLabel, useUsageLimits } from "../usage"
 import { StepWaiting } from "../../util/step-waiting"
+import { unavailableHelp } from "../../util/unavailable-model"
 
 export type PromptProps = {
   sessionID?: string
@@ -1268,8 +1269,12 @@ export function Prompt(props: PromptProps) {
     if (usesModel && !local.model.available(selection)) {
       toast.show({
         title: "Model unavailable",
-        message: `${selection.providerID}/${selection.modelID} is not available in this session's location`,
+        message: `${selection.providerID}/${selection.modelID} is not available in this session's location. ${unavailableHelp(
+          { providerID: selection.providerID, id: selection.modelID },
+          (data.location.model.list(currentLocation.ref) ?? []).filter((model) => model.enabled),
+        )}`,
         variant: "warning",
+        duration: 20_000,
       })
       return false
     }

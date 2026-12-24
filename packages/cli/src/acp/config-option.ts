@@ -3,6 +3,7 @@ import type { Agent } from "@opencode/schema/agent"
 import { Model } from "@opencode/schema/model"
 import { Provider } from "@opencode/schema/provider"
 import { DIRECT, DIRECT_USE } from "@opencode/tui/util/direct"
+import { unavailableHelp } from "@opencode/tui/util/unavailable-model"
 import { Effect, Order } from "effect"
 import { builtinCommands, findModel, type Catalog } from "./catalog"
 import { ACPError } from "./error"
@@ -117,7 +118,8 @@ export function parseModelSelection(value: string, models: ReadonlyArray<Model.I
   const variant = Model.VariantID.make(value.slice(separator + 1))
   const base = models.find(
     (model) =>
-      advertisedModel(model) === value.slice(0, separator) && model.variants.some((item) => item.id === variant),
+      advertisedModel(model) === value.slice(0, separator) &&
+      (variant === DEFAULT_VARIANT_VALUE || model.variants.some((item) => item.id === variant)),
   )
   if (base) return { providerID: base.providerID, id: base.id, variant }
   const providerEnd = value.indexOf("/")
@@ -128,7 +130,13 @@ export function parseModelSelection(value: string, models: ReadonlyArray<Model.I
 const requireModel = Effect.fnUntraced(function* (catalog: Catalog, value: string, current: Model.Ref | undefined) {
   const selected = parseModelSelection(value, catalog.models)
   const model = findModel(catalog.models, selected)
-  if (!model) return yield* new ACPError.InvalidModelError({ providerId: selected.providerID, modelId: value })
+  if (model && selected.variant === DEFAULT_VARIANT_VALUE) return selected
+  if (!model)
+    return yield* new ACPError.InvalidModelError({
+      providerId: selected.providerID,
+      modelId: value,
+      help: unavailableHelp(selected, catalog.models),
+    })
   const selectedVariant = model.variants.find((variant) => variant.id === selected.variant)
   if (selected.variant && !selectedVariant) return yield* new ACPError.InvalidEffortError({ effort: selected.variant })
   const variant =

@@ -1,7 +1,7 @@
 import { createStore } from "solid-js/store"
 import { dedupeWith } from "effect/Array"
 import { createSimpleContext } from "./helper"
-import { batch, createMemo, onCleanup } from "solid-js"
+import { batch, createEffect, createMemo, onCleanup } from "solid-js"
 import { useEvent } from "./event"
 import path from "path"
 import { useTuiPaths } from "./runtime"
@@ -26,8 +26,12 @@ import { useRoute } from "./route"
 import { useData } from "./data"
 import { usePermission } from "./permission"
 import { useLocation } from "./location"
-import { parse } from "../util/model"
+import { parse, settingsModel } from "../util/model"
+import { replacedHelp } from "../util/unavailable-model"
 import { CACHE_REWRITE, effortRewritesCache, fastVariant } from "../util/fast"
+
+/** Milliseconds to wait before saying that the model in the settings is missing. */
+const REPLACED_AFTER = 2_000
 
 export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
   name: "Local",
@@ -205,16 +209,7 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
 
       onCleanup(repository.subscribe(applyPreferences))
 
-      const configuredModel = createMemo(() => {
-        const entry = data.location.config
-          .list(location.ref)
-          ?.findLast((entry) => entry.type === "document" && entry.info.model !== undefined)
-        const configured = entry?.type === "document" ? entry.info.model : undefined
-        if (!configured) return
-        return typeof configured === "string"
-          ? { ...parse(configured), variant: undefined }
-          : { providerID: configured.providerID, modelID: configured.model, variant: configured.variant }
-      })
+      const configuredModel = createMemo(() => settingsModel(data.location.config.list(location.ref)))
 
       const fallbackModel = createMemo(() => {
         if (args.model) {
@@ -258,6 +253,29 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
         const model = newSessionModel()
         if (!model) return
         return preferredSelection(model)
+      })
+
+      // The list can grow for a moment after the start, so a missing model is only spoken of once it stays missing.
+      let told = false
+      createEffect(() => {
+        const asked = configuredModel()
+        const started = newSessionModel()
+        if (told || route.data.type !== "home" || args.model || agent.current()?.model) return
+        if (!asked || !started || isModelValid(asked)) return
+        const timer = setTimeout(() => {
+          told = true
+          toast.show({
+            title: "Model unavailable",
+            message: replacedHelp(
+              { providerID: asked.providerID, id: asked.modelID },
+              findModel(started)?.name ?? started.modelID,
+              models() ?? [],
+            ),
+            variant: "warning",
+            duration: 20_000,
+          })
+        }, REPLACED_AFTER)
+        onCleanup(() => clearTimeout(timer))
       })
 
       const currentModel = createMemo(() => {

@@ -293,7 +293,7 @@ function connect(client = {} as OpenCodeClient) {
     },
     client,
     run: (effect) => Effect.runPromise(effect),
-    models: {} as PagerModels.Interface,
+    models: { replaced: () => undefined } as unknown as PagerModels.Interface,
     openUrl: () => {},
     clientIn: () => Effect.succeed({} as OpenCodeClient),
   })
