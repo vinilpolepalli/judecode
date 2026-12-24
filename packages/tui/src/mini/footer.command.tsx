@@ -14,6 +14,7 @@ import {
   footerMenuText,
   type RunFooterMenuItem,
 } from "./footer.menu"
+import { DIRECT, DIRECT_USE } from "../util/direct"
 import { stringWidth } from "../util/string-width"
 import { monoShortcut } from "./mono"
 import type { RunFooterTheme } from "./theme"
@@ -1059,6 +1060,7 @@ export function RunVariantSelectBody(props: {
     ...props.variants().map((variant) => ({
       category: "",
       display: variant,
+      description: variant === DIRECT ? DIRECT_USE : undefined,
       footer: props.current() === variant ? "current" : undefined,
       footerTone: "selection" as const,
       keywords: variant,

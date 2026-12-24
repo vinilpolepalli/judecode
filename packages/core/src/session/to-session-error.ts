@@ -41,7 +41,6 @@ const BUDGET_LIMIT_MESSAGE = "Workspace usage limit reached. Model use is paused
 const MODEL_BUDGET_LIMIT_MESSAGE = "You've reached the spend limit for this model. Switch models to keep going."
 
 // Anthropic names the header it wants, which nobody can set here. This says what to do instead.
-// The new terminal UI shows 164 characters of an error, so it has to fit in those.
 const NO_WORKSPACE = /key is not scoped to a workspace/i
 const NO_WORKSPACE_MESSAGE =
   "This Anthropic key isn't tied to a workspace. Set ANTHROPIC_WORKSPACE_ID to a workspace's ID and start judecode again. Still failing? Run judecode service restart."

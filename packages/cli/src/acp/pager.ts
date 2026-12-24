@@ -413,13 +413,13 @@ export function wrap(input: {
         const waiting = reply.method === undefined ? own.get(reply.id) : undefined
         if (waiting) {
           own.delete(reply.id)
-          return waiting(reply)
+          return waiting(worded(reply))
         }
         const compaction = reply.method === undefined ? compactions.get(reply.id) : undefined
         if (compaction) {
           compactions.delete(reply.id)
           queueMicrotask(() => over(compaction.sessionID))
-          if (!compaction.error) return send({ ...reply, id: compaction.id })
+          if (!compaction.error) return send(worded({ ...reply, id: compaction.id }, true))
           const error = { code: Failed, message: compaction.error.message, data: compaction.error }
           return send({ jsonrpc: "2.0", id: compaction.id, error })
         }
@@ -428,7 +428,8 @@ export function wrap(input: {
         asked.delete(reply.id)
         if (question.method === "session/load") loading.delete(question.params.sessionId)
         if (question.method === "session/prompt") queueMicrotask(() => over(question.params.sessionId))
-        if (!reply.result) return send(question.method === "session/prompt" ? refused(reply) : reply)
+        if (!reply.result)
+          return send(question.method === "session/prompt" ? worded(refused(reply), true) : worded(reply))
         const sessionID = reply.result.sessionId ?? question.params.sessionId
         if (question.params.cwd && sessionID) cwds.set(sessionID, question.params.cwd)
         if (question.method === "session/new") made.add(sessionID)
@@ -533,6 +534,19 @@ export function refused(reply: Json): Json {
   const details: string = reply.error.data?.details ?? "The model provider did not accept your sign-in"
   const text = `${details.trim().replace(/[.\s]+$/, "")}. Type /login to sign in again or add an API key, or /model to use another model.`
   return { ...reply, error: { code: Said, message: text, data: text } }
+}
+
+/**
+ * Leaves an error its own words only. The UI would show the kind of error before them and the technical data behind them.
+ * `said` marks the ones it shows without a sentence of its own.
+ */
+export function worded(reply: Json, said = false): Json {
+  const words = /^(?:Internal error|Invalid params): ([^]+)$/.exec(reply.error?.message ?? "")?.[1]
+  if (!words) return reply
+  return {
+    ...reply,
+    error: said ? { code: Said, message: words, data: words } : { code: reply.error.code, message: words },
+  }
 }
 
 /** The session on screen that a form belongs to: its own, the one that started its subagent, or else the last opened. */

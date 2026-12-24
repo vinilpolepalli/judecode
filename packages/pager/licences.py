@@ -67,7 +67,13 @@ for key in outside:
         same = first != f"{key[0]} {key[1]}, {name}"
         parts.append(f"{'-' * 118}\n{key[0]} {key[1]}, {name}\n{'-' * 118}\n" + (f"The same text as {first}." if same else text))
 
-where = lambda key: f"https://crates.io/crates/{key[0]}/{key[1]}"
+
+def where(key):
+    # A package can come from a commit instead of crates.io, and then its source is not the one crates.io has.
+    commit = re.match(r"git\+(https://github\.com/[^?#]+?)(?:\.git)?(?:\?[^#]*)?#([0-9a-f]{40})$", known[key]["source"] or "")
+    return f"{commit[1]}/tree/{commit[2]}" if commit else f"https://crates.io/crates/{key[0]}/{key[1]}"
+
+
 git = next(k for k in outside if k[0] == "libgit2-sys")
 mpl_list = "\n".join(f"  {name} {version}, {where((name, version))}" for name, version in mpl)
 packages = "\n".join(f"{name} {version}  {known[(name, version)]['license']}  {known[(name, version)]['repository'] or where((name, version))}{f' ({CHANGED[name]})' if name in CHANGED else ''}" for name, version in outside)

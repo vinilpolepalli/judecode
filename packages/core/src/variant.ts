@@ -35,7 +35,7 @@ export function resolve(model: Model.Info, supports: readonly Support[] = [{ typ
   const effort = supports.find((support) => support.type === "effort")
   const budget = supports.find((support) => support.type === "budget_tokens")
   const main = effort ? protocol(model, effort, supports) : budget ? protocol(model, budget, supports) : toggle
-  const variants = [...toggle.filter((variant) => variant.id === "none"), ...main, ...(process.env.JUDE_DIRECT === "on" ? direct(model, main) : [])]
+  const variants = [...toggle.filter((variant) => variant.id === "none"), ...main, ...direct(model, main)]
   return variants.filter((variant, index) => variants.findIndex((other) => other.id === variant.id) === index)
 }
 
@@ -45,8 +45,7 @@ export const DIRECT = Model.VariantID.make("direct")
 /**
  * Claude Sonnet 5.5 at medium effort that doesn't think before it answers. On a large build from one request it
  * otherwise plans for minutes before each small step. No other model has it: Sonnet 5.6 refuses the setting.
- *
- * Not ready: it can call a build finished that isn't. So nothing offers or accepts it, unless `JUDE_DIRECT=on`.
+ * It runs only where someone picked it.
  */
 function direct(model: Model.Info, variants: Variants): Variants {
   if (!/claude-sonnet-5[.-]5(?!\d)/.test(modelID(model))) return []

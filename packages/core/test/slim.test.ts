@@ -95,7 +95,7 @@ test("only the variant without thinking first is told how to work without it", (
   expect(text("direct")).toStartWith(`${name}\n\nBetween tool calls`)
   expect(text("direct")).toContain("Write a long file with a direct call")
   expect(text("direct")).toContain("Keep checks short.")
-  expect(text("direct")).toContain("through its own keys and buttons")
+  expect(text("direct")).toContain("with key and pointer events alone")
 })
 
 describe("catalog", () => {

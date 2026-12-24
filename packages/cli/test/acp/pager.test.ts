@@ -165,6 +165,21 @@ describe("acp pager sign-in errors", () => {
   })
 })
 
+describe("acp pager errors", () => {
+  const words = `The provider said ${"no ".repeat(200)}{"and": "why"}`
+  const failed = { id: 1, error: { code: -32603, message: `Internal error: ${words}`, data: { service: "session" } } }
+
+  test("shows a failed turn in the provider's own words, however long", () => {
+    expect(ACPPager.worded(failed, true)).toEqual({ id: 1, error: { code: -32602, message: words, data: words } })
+  })
+
+  test("keeps the code of every other error, and drops the technical data behind it", () => {
+    expect(ACPPager.worded(failed)).toEqual({ id: 1, error: { code: -32603, message: words } })
+    const other = { id: 1, error: { code: -32601, message: "Not available in Jude Code yet" } }
+    expect(ACPPager.worded(other)).toBe(other)
+  })
+})
+
 describe("acp pager rows", () => {
   test("keeps two messages of a turn apart, and starts a turn's text without empty lines", () => {
     const rows = ACPPager.makeRows()

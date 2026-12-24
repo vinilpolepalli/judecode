@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from "bun:test"
+import { expect, test } from "bun:test"
 import { Model } from "@opencode/core/model"
 import { Provider } from "@opencode/core/provider"
 import { Variant } from "@opencode/core/variant"
@@ -575,12 +575,6 @@ test("reads models.dev v2 reasoning as variant support", () => {
 })
 
 test("offers Claude Sonnet 5.5, and no other model, without thinking first", () => {
-  const before = process.env.JUDE_DIRECT
-  onTestFinished(() => {
-    if (before === undefined) delete process.env.JUDE_DIRECT
-    else process.env.JUDE_DIRECT = before
-  })
-  process.env.JUDE_DIRECT = "on"
   const supports: Variant.Support[] = [{ type: "effort", values: ["low", "medium", "high"] }]
   const direct = (packageName: string, id: string) =>
     resolve(model(packageName, id), supports).find((item) => item.id === "direct")
@@ -596,11 +590,4 @@ test("offers Claude Sonnet 5.5, and no other model, without thinking first", () 
   })
   for (const id of ["claude-sonnet-5-6", "claude-opus-5-5", "claude-sonnet-5"])
     expect(direct("@opencode/ai/providers/anthropic", id)).toBeUndefined()
-
-  delete process.env.JUDE_DIRECT
-  for (const [name, id] of [
-    ["@opencode/ai/providers/amazon-bedrock", "global.anthropic.claude-sonnet-5-5"],
-    ["@opencode/ai/providers/anthropic", "claude-sonnet-5-5"],
-  ])
-    expect(resolve(model(name, id), supports).map((item) => String(item.id))).toEqual(["low", "medium", "high"])
 })

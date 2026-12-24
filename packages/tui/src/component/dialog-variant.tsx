@@ -3,6 +3,7 @@ import { useLocal } from "../context/local"
 import { DialogSelect } from "../ui/dialog-select"
 import { useDialog } from "../ui/dialog"
 import { useNewDesigns } from "../config"
+import { DIRECT, DIRECT_USE } from "../util/direct"
 
 export function DialogVariant() {
   const local = useLocal()
@@ -24,6 +25,7 @@ export function DialogVariant() {
       .map((variant) => ({
         value: variant,
         title: variant,
+        description: variant === DIRECT ? DIRECT_USE : undefined,
         onSelect: () => {
           dialog.clear()
           local.model.variant.set(variant)

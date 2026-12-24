@@ -72,6 +72,18 @@ describe("acp pager model list", () => {
     expect(state.availableModels[1]._meta.reasoningEfforts).toEqual([{ value: "low" }, { value: "high" }])
   })
 
+  test("offers the effort that starts without planning, and says what it is for", () => {
+    const direct = model("anthropic", "claude-sonnet-5-5", ["medium", "direct"])
+    const state = PagerModels.describe({ models: [direct], names, signIn: [], current: undefined, saved: nothing })
+    expect(state.availableModels[0]._meta.reasoningEfforts).toEqual([
+      { value: "medium", description: "Fast mode: faster and cheaper, solves somewhat fewer tasks" },
+      { value: "direct", description: "Starts without planning: for building something new from one request" },
+    ])
+    const start = { ...rule, models: [direct], first: direct }
+    expect(PagerModels.choose(start)?.variant).toBeUndefined()
+    expect(PagerModels.choose({ ...start, fast: true })?.variant).toBe(Model.VariantID.make("medium"))
+  })
+
   test("has no model when nobody signed in", () => {
     const signIn = [{ id: "openai", name: "OpenAI", note: "" }]
     const state = PagerModels.describe({ models: [], names, signIn, current: undefined, saved: nothing })

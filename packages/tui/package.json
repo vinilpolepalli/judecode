@@ -21,6 +21,7 @@
     "./mini": "./src/mini/index.ts",
     "./mini/tool": "./src/mini/tool.public.ts",
     "./model-preference": "./src/model-preference.ts",
+    "./util/direct": "./src/util/direct.ts",
     "./util/fast": "./src/util/fast.ts",
     "./util/form": "./src/util/form.ts",
     "./util/step-waiting": "./src/util/step-waiting.ts",

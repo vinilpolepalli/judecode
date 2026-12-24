@@ -22,3 +22,10 @@ test("variant picker can explicitly reset an agent variant", async () => {
   await setup.waitFor(() => setup.dialog.stack.length === 0)
   expect(setup.local.model.variant.current()).toBeUndefined()
 })
+
+test("variant picker says what the effort without planning is for", async () => {
+  await using setup = await renderLocal({ models: [model("first", ["low", "medium", "high", "direct"])] })
+  expect(setup.local.model.variant.current()).toBeUndefined()
+  setup.dialog.replace(() => <DialogVariant />)
+  await setup.waitForFrame((frame) => frame.includes("direct for building something new from one request"))
+})

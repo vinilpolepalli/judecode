@@ -72,6 +72,14 @@ describe("commandWatch", () => {
     expect(await at(60)).toBe("quiet")
   })
 
+  test("a command that sleeps for a set time before its next step is waited for", async () => {
+    const still = () => ({})
+    expect(await pretend(still, { 10: "bash -c sleep 280; tail play.log", 11: "sleep 280" })(200)).toBe("working")
+    expect(await pretend(still, { 10: "/bin/sh -c sleep 5m && ls ", 11: "/usr/bin/sleep 5m " })(200)).toBe("working")
+    expect(await pretend(still, { 10: "bash -c sleep 280", 11: "sleep 280" })(200)).toBe("quiet")
+    expect(await pretend(still, { 10: "bash -c sleep 280; nc host 1", 11: "nc host 1" })(200)).toBe("quiet")
+  })
+
   test("output and new processes keep a command from going quiet", async () => {
     expect(await pretend((second) => ({ size: Math.floor(second / 50) }))(149)).toBe("working")
     expect(await pretend((second) => ({ pids: [11 + Math.floor(second / 50)] }))(149)).toBe("working")

@@ -15,8 +15,8 @@ PART 1. PARTS OF THE TERMINAL UI WITH FURTHER TERMS
 Under the Mozilla Public License 2.0, unchanged. Their source is at these addresses:
   cssparser 0.34.0, https://crates.io/crates/cssparser/0.34.0
   dtoa-short 0.3.5, https://crates.io/crates/dtoa-short/0.3.5
-  nucleo 0.5.0, https://crates.io/crates/nucleo/0.5.0
-  nucleo-matcher 0.3.1, https://crates.io/crates/nucleo-matcher/0.3.1
+  nucleo 0.5.0, https://github.com/helix-editor/nucleo/tree/5b74652e482f7c07d827f18c6d21e7540c242c69
+  nucleo-matcher 0.3.1, https://github.com/helix-editor/nucleo/tree/5b74652e482f7c07d827f18c6d21e7540c242c69
   option-ext 0.2.0, https://crates.io/crates/option-ext/0.2.0
   selectors 0.26.0, https://crates.io/crates/selectors/0.26.0
   smartstring 1.0.1, https://crates.io/crates/smartstring/1.0.1

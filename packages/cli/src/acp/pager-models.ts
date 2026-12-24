@@ -9,6 +9,7 @@ import {
   type ModelPreference,
   type ModelPreferenceModel,
 } from "@opencode/tui/model-preference"
+import { DIRECT, DIRECT_USE } from "@opencode/tui/util/direct"
 import { fastVariant } from "@opencode/tui/util/fast"
 import { Effect } from "effect"
 import type { Catalog } from "./catalog"
@@ -24,7 +25,8 @@ import { PagerLogin } from "./pager-login"
 type Json = Record<string, any>
 type Listed = Pick<Model.Info, "id" | "providerID" | "name" | "variants" | "experimental" | "limit">
 
-const Efforts = new Set(["none", "minimal", "low", "medium", "high", "xhigh", "max"])
+const Efforts = new Set(["none", "minimal", "low", "medium", "high", "xhigh", "max", DIRECT])
+const WithoutPlanning = `Starts without planning: ${DIRECT_USE}`
 const Nothing: ModelPreference = { recent: [], favorite: [], variant: {}, speed: {} }
 
 export interface Interface {
@@ -158,6 +160,7 @@ export function describe(input: {
                     ...(value === fast
                       ? { description: "Fast mode: faster and cheaper, solves somewhat fewer tasks" }
                       : {}),
+                    ...(value === DIRECT ? { description: WithoutPlanning } : {}),
                   })),
                 }
               : {}),

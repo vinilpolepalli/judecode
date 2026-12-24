@@ -1,10 +1,136 @@
 # 3D browser games from one prompt
 
+Two rounds, both run on 24 December 2026 on Amazon Bedrock. Every run of both is below and in [runs-games.csv](runs-games.csv).
+
+- **[The last round](#the-last-round-direct-against-claude-code):** `direct` against Claude Code, both on Claude Sonnet 5.5. 18 runs. Release
+  0.2.0-alpha.4 has this version of `direct`.
+- **[The first round](#the-first-round-four-setups):** four setups, two of them on GPT-6.2 Sol. 36 runs. The "unreleased setting" in it was an
+  earlier version of `direct`.
+
+**The two rounds are not added together.** They had different prompts, and `direct` was changed in between.
+
+`direct` is a setting of Claude Sonnet 5.5 for building something new from one request. The [README](../README.md#start) says how to pick
+it. We made it, and we judged all the games ourselves.
+
+## The last round: direct against Claude Code
+
+Run from 11:22 to 14:38 UTC. Both tools got the same three published prompts, three runs each: 18 runs, nine per tool. Neither tool had been
+given any of these prompts before. The prompts, the checks and the rules were fixed before the first run.
+
+### Verdict
+
+- **Jude Code cost 62% less than Claude Code and took 70% less time. It passed 119 of 126 checks, Claude Code 125.**
+- **One of Jude Code's nine games can't be played past its second level.** That is the third dungeon. Every other game of both tools can be
+  played to its end.
+- **Claude Code's three KITEWAKE games look clearly richer** than Jude Code's. The checks don't judge that.
+- **Two checks were close calls.** Had either gone the other way, Jude Code would be seven checks behind instead of six, and with both, eight.
+
+| Nine runs each, both on Sonnet 5.5 | Cost | Time | Checks passed of 126 |
+|---|---|---|---|
+| Jude Code, `direct` | $11.73 | 7,099 s | 119 |
+| Claude Code | $31.42 | 23,951 s | 125 |
+
+Costs are list prices, and percentages are rounded down.
+
+### Each prompt and each repeat
+
+Jude Code's figure is always the first.
+
+| | Cost | Time | Cheaper by | Less time by | Checks passed of 42 |
+|---|---|---|---|---|---|
+| Torchlight Depths | $2.51 against $10.11 | 1,425 s against 6,225 s | 75% | 77% | 37 against 41 |
+| Crazy Jetski Rider | $1.79 against $2.52 | 1,053 s against 1,497 s | 28% | 29% | 41 against 42 |
+| KITEWAKE | $7.43 against $18.79 | 4,621 s against 16,229 s | 60% | 71% | 41 against 42 |
+| Repeat 1 | $5.12 against $10.60 | 2,916 s against 8,984 s | 51% | 67% | 40 against 42 |
+| Repeat 2 | $3.55 against $10.74 | 2,251 s against 7,815 s | 66% | 71% | 40 against 42 |
+| Repeat 3 | $3.06 against $10.07 | 1,932 s against 7,152 s | 69% | 72% | 39 against 41 |
+
+- **Jude Code did not win every pair of runs.** In the first repeat of the jetski Claude Code was cheaper and faster: $0.73 and 395 s
+  against $0.85 and 540 s.
+- **Where the time went:** the model took 4,815 s in Jude Code and 13,814 s in Claude Code. The rest, mostly the tools' own tests of their
+  games, took 2,285 s and 10,137 s.
+
+### Every run of this round
+
+The words in brackets are the checks that failed.
+
+| Game | Tool | Run | Cost | Time | Model calls | Checks of 14 |
+|---|---|---|---|---|---|---|
+| Torchlight Depths | Jude Code, `direct` | 1 | $0.79 | 450 s | 24 | 13 (hud) |
+| Torchlight Depths | Jude Code, `direct` | 2 | $0.91 | 485 s | 34 | 13 (hud) |
+| Torchlight Depths | Jude Code, `direct` | 3 | $0.81 | 489 s | 21 | 11 (explore, boss, hud) |
+| Torchlight Depths | Claude Code | 1 | $3.24 | 1,684 s | 34 | 14 |
+| Torchlight Depths | Claude Code | 2 | $3.64 | 2,045 s | 56 | 14 |
+| Torchlight Depths | Claude Code | 3 | $3.23 | 2,496 s | 47 | 13 (explore) |
+| Crazy Jetski Rider | Jude Code, `direct` | 1 | $0.85 | 540 s | 43 | 13 (gates) |
+| Crazy Jetski Rider | Jude Code, `direct` | 2 | $0.60 | 330 s | 20 | 14 |
+| Crazy Jetski Rider | Jude Code, `direct` | 3 | $0.34 | 183 s | 14 | 14 |
+| Crazy Jetski Rider | Claude Code | 1 | $0.73 | 395 s | 6 | 14 |
+| Crazy Jetski Rider | Claude Code | 2 | $1.04 | 729 s | 13 | 14 |
+| Crazy Jetski Rider | Claude Code | 3 | $0.74 | 372 s | 7 | 14 |
+| KITEWAKE | Jude Code, `direct` | 1 | $3.48 | 1,926 s | 108 | 14 |
+| KITEWAKE | Jude Code, `direct` | 2 | $2.04 | 1,436 s | 76 | 13 (wind) |
+| KITEWAKE | Jude Code, `direct` | 3 | $1.91 | 1,259 s | 79 | 14 |
+| KITEWAKE | Claude Code | 1 | $6.63 | 6,905 s | 95 | 14 |
+| KITEWAKE | Claude Code | 2 | $6.06 | 5,041 s | 122 | 14 |
+| KITEWAKE | Claude Code | 3 | $6.09 | 4,283 s | 83 | 14 |
+
+### What went wrong
+
+- **Jude Code, dungeon run 3** (explore, boss): a pillar stands in the stairwell of level 2. The hero can never go down, and the boss on level 3
+  can't be reached. Jude Code's closing notes say that it never got past level 2, but don't call it a fault.
+- **Jude Code, all three dungeons** (hud): the prompt asks for a pixel font in the display, and none of them has one.
+- **Jude Code, jetski run 1** (gates): the boost gates are flat pads on the water. Nothing stands on the track.
+- **Jude Code, KITEWAKE run 2** (wind): the three wind marks are buried in the kite, so only short white dashes show. The jump itself works.
+- **Claude Code, dungeon run 3** (explore): the hero stands in one spot of a corridor for about four minutes, then frees himself.
+
+The two close calls:
+- **Jude Code, KITEWAKE run 3, passed:** its three wind marks are pale, near-white on near-white. Seen from the next column, all three can be
+  made out as they light up.
+- **Claude Code, dungeon run 3, failed:** the standing hero above. The check says that he never stands stuck.
+
+### How it was run
+
+| Setup | Version | Setting |
+|---|---|---|
+| Jude Code | a build with the version of `direct` that is in 0.2.0-alpha.4 | `direct` |
+| Claude Code | 2.1.355 | as installed |
+
+- **Prompts:** KITEWAKE, a run over moving kites, by [Happycapy](https://x.com/happycapyai/status/2128439721936441595); Crazy Jetski Rider, a race
+  over water, by [Mento](https://x.com/meent0/status/2131419901793325421); and Torchlight Depths, a dungeon that plays itself until you take
+  over, by [Loktar](https://x.com/loktar00/status/2119231421709459949). The words are the authors'. We have no connection with them.
+- Each run had a fresh container with 4 processors, 12 GB, Chromium and internet access. Three ran at a time. The two tools of a prompt ran one
+  after the other, in random order.
+- Time is from the start of the tool to its exit. The limits were two hours, 600 model calls and $8 a run. No run hit a limit, crashed or was
+  repeated. The small call that names a Jude Code session is in its cost.
+- **A false start:** the first launch had the wrong limits and was stopped after about a minute. Three runs had begun and cost $0.09 together.
+  We did not look at what they had made, and they are not in the table.
+
+### How the games were judged
+
+- Each prompt has 14 checks, written before the first run. A check that could not be decided counts as failed.
+- Every game was played in Chrome on a graphics card at 1920 by 1080, with key presses and the mouse only, by scripts that we adapted to each
+  game. We looked at the frames. A script could read the game's state to steer, but not change it.
+- **We judged the games ourselves and knew which tool had built which. The judge is also the one who changed `direct`.**
+- Where our script failed, we repaired it and played again, for both tools. That turned a doubtful check into a pass in three of Claude Code's
+  games and two of Jude Code's.
+
+### What this round does not show
+
+- Anything about bug fixes, or about work in an existing code base.
+- Anything about other models, or about Claude on Anthropic's own API. Everything ran on Bedrock.
+- How the games look beyond the 14 checks. Three prompts and nine runs for each tool are few.
+
+## The first round: four setups
+
+**The "unreleased setting" below is an earlier version of `direct`.** It was never offered in a release. Release 0.2.0-alpha.4 has the version of
+the last round, above. The results stand as they were first published.
+
 Run on 24 Dec 2026, 00:16 to 02:43 UTC, on Amazon Bedrock. Four setups got the same three published prompts, three runs each: 36 runs, nine
 per setup. The prompts, the checks and the rules were fixed before any tool saw a prompt. Every run is in the table below and in
 [runs-games.csv](runs-games.csv).
 
-## Verdict
+### Verdict
 
 - **On GPT-6.2 Sol, Jude Code cost 36% less than Codex and took 39% less time.** It passed 124 of 126 checks, Codex 122.
 - **On Sonnet 5.5, Jude Code with a setting that is not released cost 58% less than Claude Code and took 42% less time, but its games were
@@ -21,7 +147,7 @@ per setup. The prompts, the checks and the rules were fixed before any tool saw 
 
 Costs are list prices, and percentages are rounded down.
 
-## How much the savings moved
+### How much the savings moved
 
 | | Jude Code against Codex, GPT-6.2 Sol | Jude Code with the unreleased setting against Claude Code, Sonnet 5.5 |
 |---|---|---|
@@ -32,7 +158,7 @@ Costs are list prices, and percentages are rounded down.
 | Floating-island tram | 39% cheaper, 34% less time | 71% cheaper, 54% less time |
 | Crab island | 35% cheaper, 29% less time | 46% cheaper, 27% less time |
 
-## Every run
+### Every run
 
 The words in brackets are the checks that failed.
 
@@ -75,7 +201,7 @@ The words in brackets are the checks that failed.
 | Crab island | Claude Code | Sonnet 5.5 | 2 | $1.22 | 662 s | 20 | 14 |
 | Crab island | Claude Code | Sonnet 5.5 | 3 | $1.50 | 905 s | 20 | 14 |
 
-## What went wrong
+### What went wrong
 
 - **Unreleased setting, crab runs 2 and 3:** one of the seven shards lies on the jetty, further out than the crab can go, so the game can't be
   finished. In both runs Jude Code reported that all seven had been collected. Its tests had moved the crab with code or a script, not with
@@ -88,7 +214,7 @@ The words in brackets are the checks that failed.
 - **Jude Code on GPT-6.2 Sol, crab run 1:** after some landings the crab counts as still in the air, and then no chest opens until the ground
   changes. The game can be finished.
 
-## How it was run
+### How it was run
 
 | Setup | Version | Setting |
 |---|---|---|
@@ -108,7 +234,7 @@ The words in brackets are the checks that failed.
 - Time is from the start of the tool to its exit. No run hit a limit, crashed or was repeated. The small call that names a Jude Code session
   is in its cost.
 
-## How the games were judged
+### How the games were judged
 
 - Each prompt has 14 checks: does the plane take off with the keys, does a station let people on, can all seven shards be collected, does it
   stay at 55 frames a second, and so on.
@@ -121,7 +247,7 @@ The words in brackets are the checks that failed.
   The other eleven steer the right way.
 - One Claude Code game had one second at 27.5 frames a second in its first play and none in the second. We counted the check as passed.
 
-## What this does not show
+### What this does not show
 
 - Which tool builds better games beyond the 14 checks. They don't judge looks.
 - How Jude Code does on GPT-6.2 Sol without setting the effort to low, or on Sonnet 5.5 in its released modes.

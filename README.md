@@ -66,7 +66,7 @@ and says why, if the new one cannot start on your computer. A few commands, such
 For one task without the terminal UI: `judecode run "fix the failing test in parser.ts"`. It ends with the answer, unless a
 command is still working in the background, such as a long test suite. Then it waits up to 30 minutes, so that the agent
 gets the result; `--wait 5` makes that 5 minutes. It does not wait for a server, for a browser it left open to test with,
-or for a command that has done nothing for a minute. Those keep running after it ends, and it prints how to stop each one.
+or for a command that has done nothing for a minute, unless it sleeps for a set time before its next step. Those keep running after it ends, and it prints how to stop each one.
 
 **Fast mode** runs Claude Sonnet 5.5 at medium effort, for when you want speed more than solves. In [our
 test](#results) a typical short task took 0.61 of the time it took OpenCode (0.38 over all tasks together) and cost
@@ -77,6 +77,19 @@ less than half, but fast mode solved 6.3 points fewer tasks. So it is off by def
   for new sessions. On Amazon Bedrock, changing the effort in the middle of a session costs extra: the next message writes
   the whole conversation to the cache again, and judecode says so when you do it.
 - As a setting for both: `judecode config fast on`. An effort you pick yourself goes first.
+
+**`direct`** is for building something new from one request, such as a game or a web page. It is a setting of Claude Sonnet 5.5 and of no
+other model. The model starts to work without thinking first, and when it has built something with a screen, it is sent back once to use it
+from start to end with the keys alone. Building three 3D games, it [cost 62% less than Claude Code and took 70% less time, and passed 119 of
+126 checks against 125](#results). We measured that on Amazon Bedrock only.
+
+- For one task: `judecode run --model amazon-bedrock/global.anthropic.claude-sonnet-5-5#direct "..."`. With an Anthropic API key the model is
+  `anthropic/claude-sonnet-5-5#direct`.
+- In the new terminal UI: `/effort direct`. In the classic UI: `/variants`, then `direct`. Both remember it: new sessions with Sonnet 5.5 start in
+  `direct` until you pick another effort.
+
+For bug fixes and other work in code you already have, use normal or fast mode. We tried an earlier version of `direct` on 60 small bug
+fixes: it cost more and took longer than fast mode and solved about as many. The version in this release has not been measured on bug fixes.
 
 A Claude Pro or Max plan cannot be used here, because Anthropic does not allow plan sign-in in other apps.
 
@@ -225,9 +238,9 @@ judecode, with two runs of each. The plan and its two claims, one for each mode,
 claims held. On 23 December we ran jcode, Goose, Crush and Grok Build on the same tasks.
 
 **These results were measured on build bf13a4666a.** Release 0.2.0-alpha.1 differs from it only by an unused
-package that was taken out and an added licence file. Release 0.2.0-alpha.2 has a new terminal UI, a new setup and fixes, and
-0.2.0-alpha.3 has changes in the engine. We did not repeat the tests with them. In the cases we compared, a task's first requests to
-Claude are the same.
+package that was taken out and an added licence file. Release 0.2.0-alpha.2 has a new terminal UI, a new setup and fixes, 0.2.0-alpha.3
+has changes in the engine, and 0.2.0-alpha.4 has `direct`. We did not repeat the tests with them. In the cases we compared, a task's
+first requests to Claude in fast and normal mode are the same.
 
 | Agent | Solved | Cost per task | Cost against Claude Code, on Bedrock | Time per task | Typical time against Claude Code |
 | --- | --- | --- | --- | --- | --- |
@@ -302,12 +315,37 @@ took 0.62 of Claude Code's time and 0.49 of its cost on the same model on Bedroc
 expensive: 1.64 times what Claude Code cost there. Three runs per request are a demo, not a benchmark.
 [Every run](benchmarks/demos) is in this repository.
 
-**Building 3D browser games from one prompt.** On 24 December four setups got the same three published prompts, three runs each, all
-on Amazon Bedrock. With GPT-6.2 Sol at low effort, which is what Codex uses, judecode cost 36% less than Codex and took 39% less
-time. Its nine games passed 124 of 126 checks, Codex's 122. With Claude Sonnet 5.5 and a setting that is not released, judecode cost
-58% less than Claude Code and took 42% less time, but its games were worse: 119 checks against 126, and two of the nine couldn't be
-finished. The savings differed a lot between repeats, from 13% to 53% of the cost against Codex and from 50% to 63% against Claude
-Code. [Every run](benchmarks/GAMES.md) is in this repository, also [as a file](benchmarks/runs-games.csv).
+**Building 3D browser games from one prompt, with `direct`.** On 24 December [`direct`](#start) and Claude Code got the same three published
+prompts, three runs each, both on Claude Sonnet 5.5 and Amazon Bedrock. judecode cost 62% less and took 70% less time, and passed 119 of
+126 checks against Claude Code's 125.
+
+| judecode against Claude Code | Cost | Time | Cheaper by | Less time by | Checks passed |
+| --- | --- | --- | --- | --- | --- |
+| **All 18 runs** | $11.73 against $31.42 | 7,099 s against 23,951 s | 62% | 70% | 119 against 125 of 126 |
+| Torchlight Depths, a dungeon | $2.51 against $10.11 | 1,425 s against 6,225 s | 75% | 77% | 37 against 41 of 42 |
+| Crazy Jetski Rider, a race | $1.79 against $2.52 | 1,053 s against 1,497 s | 28% | 29% | 41 against 42 of 42 |
+| KITEWAKE, a run over kites | $7.43 against $18.79 | 4,621 s against 16,229 s | 60% | 71% | 41 against 42 of 42 |
+| Repeat 1 | $5.12 against $10.60 | 2,916 s against 8,984 s | 51% | 67% | 40 against 42 of 42 |
+| Repeat 2 | $3.55 against $10.74 | 2,251 s against 7,815 s | 66% | 71% | 40 against 42 of 42 |
+| Repeat 3 | $3.06 against $10.07 | 1,932 s against 7,152 s | 69% | 72% | 39 against 41 of 42 |
+
+- **Not every run was a win.** In the jetski's first repeat Claude Code was cheaper and faster.
+- **What was wrong with judecode's games:** the third dungeon can't be played past level 2. None of its three dungeons has the pixel font the
+  prompt asks for. In the second KITEWAKE the three marks that show where the wind lifts you are buried in the kite. In one jetski race
+  the gates are flat pads on the water.
+- **Claude Code's KITEWAKEs look clearly richer.** The checks don't judge that. One of its dungeons failed a check too: the hero stood still for
+  about four minutes.
+- **Two checks were close calls.** Had either gone the other way, judecode would be seven checks behind instead of six, and with both, eight.
+- **We judged the games ourselves,** and knew which tool had built which.
+
+**An earlier round of games, with four setups.** They got three other published prompts, three runs each, also on Amazon Bedrock. With GPT-6.2 Sol
+at low effort, which is what Codex uses, judecode cost 36% less than Codex and took 39% less time. Its nine games passed 124 of 126 checks,
+Codex's 122. On Claude Sonnet 5.5 judecode ran an earlier version of `direct`, which was not released. It cost 58% less than Claude Code and
+took 42% less time, but its games were worse: 119 checks against 126, and two of the nine couldn't be finished. The savings differed a lot
+between repeats, from 13% to 53% of the cost against Codex and from 50% to 63% against Claude Code. We don't add the two rounds together: the
+prompts were different, and `direct` was changed in between.
+
+[Every run of both rounds](benchmarks/GAMES.md) is in this repository, with its faults, also [as a file](benchmarks/runs-games.csv).
 
 **What this does not show.** The SWE-bench tasks are short: no request of either mode was longer than 28,429 tokens,
 so this says nothing about sessions of hours. They are also old and public, so the models may have seen the fixes. No

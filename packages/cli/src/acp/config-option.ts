@@ -2,6 +2,7 @@ import type { SessionConfigOption } from "@agentclientprotocol/sdk"
 import type { Agent } from "@opencode/schema/agent"
 import { Model } from "@opencode/schema/model"
 import { Provider } from "@opencode/schema/provider"
+import { DIRECT, DIRECT_USE } from "@opencode/tui/util/direct"
 import { Effect, Order } from "effect"
 import { builtinCommands, findModel, type Catalog } from "./catalog"
 import { ACPError } from "./error"
@@ -55,6 +56,7 @@ export function configOptions(catalog: Catalog, selection: Selection): SessionCo
                 .split(/[_-]/)
                 .map((part) => (part ? part.charAt(0).toUpperCase() + part.slice(1) : part))
                 .join(" "),
+              ...(variant === DIRECT ? { description: DIRECT_USE } : {}),
             })),
           } satisfies SessionConfigOption,
         ]

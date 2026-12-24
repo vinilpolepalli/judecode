@@ -7,7 +7,8 @@ export type Command = { readonly id: string; readonly pid?: number; readonly fil
 /**
  * What a running command is doing, as far as its processes show:
  *
- * - `working`: it uses the CPU, starts processes or prints, or nothing can be seen of it.
+ * - `working`: it uses the CPU, starts processes or prints, sleeps for a set time before its next step, or
+ *   nothing can be seen of it.
  * - `serving`: it listens on a port and does nothing else, as a server does. A browser opened for other programs to drive
  *   counts too, although it draws its page for as long as it is open.
  * - `quiet`: nothing at all for a while, as a file watcher, a hung command or one that waits for another machine.
@@ -68,7 +69,7 @@ export function commandWatch(system: System = local) {
         if (tree.length === 0) result.set(command.id, "working")
         else if (now - computed >= SERVING_AFTER && (await system.listening(tree.map((item) => item.pid))))
           result.set(command.id, "serving")
-        else result.set(command.id, now - moved >= QUIET_AFTER ? "quiet" : "working")
+        else result.set(command.id, now - moved >= QUIET_AFTER && !(await timed(tree, system)) ? "quiet" : "working")
       }
       for (const id of seen.keys()) if (!result.has(id)) seen.delete(id)
       return result
@@ -86,6 +87,15 @@ function family(processes: readonly Process[], leader: number) {
     for (const item of processes) if (found.has(item.parent)) found.add(item.pid)
   }
   return processes.filter((item) => found.has(item.pid))
+}
+
+/** Whether a shell in it sleeps for a set time before it does something else, such as a look at another program's log. */
+async function timed(tree: readonly Process[], system: System) {
+  const lines = await Promise.all(tree.map((item) => system.line(item.pid)))
+  return (
+    lines.some((line) => /^(\S*\/)?sleep(\s+[\d.]+[smhd]?)+\s*$/.test(line)) &&
+    lines.some((line) => /^\S*sh\s.*\bsleep\s+[\d.]+[smhd]?\s*(;|&&|\n)\s*\S/s.test(line))
+  )
 }
 
 /** Whether a browser with a port for other programs to drive it is all there is, but for the shell that started it. */
