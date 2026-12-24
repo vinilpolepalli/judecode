@@ -19,7 +19,7 @@ of that day are those of 22 Dec. Every new run is in [runs-peers.csv](runs-peers
 Typical time is the geometric mean over the tasks, so one very long task does not decide it. All on Claude Sonnet 5.5, except Codex on
 GPT-6.2 Sol.
 
-| Tool | Effort | Solved | Cost per task | Cost against Claude Code | Typical time against Claude Code |
+| Tool | Effort | Solved | Cost per task | Cost against Claude Code, on Bedrock | Typical time against Claude Code |
 |---|---|---|---|---|---|
 | **Jude Code fast** | medium | 78.7% | $0.026 | **64% cheaper** | **20% less** |
 | pi | medium | 78.3% | $0.026 | 64% cheaper | 11% less |
@@ -34,6 +34,9 @@ GPT-6.2 Sol.
 | Grok Build (one run) | model's own | 86.0% | $0.098 | 38% dearer | 88% more |
 
 Every cost and time difference in this table is outside chance (95%).
+
+**These costs hold for Amazon Bedrock, where every tool ran.** On Anthropic's own API Claude Code costs less, so the savings against
+it are smaller there: see [OPUS56.md](OPUS56.md).
 
 ## The four new tools, with 95% intervals
 

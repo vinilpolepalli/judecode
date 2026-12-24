@@ -49,7 +49,8 @@ in your environment, an AWS profile for Amazon Bedrock, or an API key that Codex
 one is, never its value. If there is none, it helps you sign in with ChatGPT or add a key for another provider. Then it
 asks what it may keep on your computer, and whether it may learn from your past sessions. It gets ready while you watch,
 or in the background if you press Enter and start working. `judecode setup` asks again later, and `judecode setup --yes`
-takes the first one it finds without questions.
+takes the first one it finds without questions. An Anthropic API key that isn't tied to a workspace also needs
+`ANTHROPIC_WORKSPACE_ID` set where judecode starts.
 
 **Two terminal UIs.** `judecode` opens the new one. The classic UI, which comes from OpenCode, is one flag away:
 
@@ -226,7 +227,7 @@ claims held. On 23 December we ran jcode, Goose, Crush and Grok Build on the sam
 package that was taken out and an added licence file. Release 0.2.0-alpha.2 has a new terminal UI, a new setup and fixes, and
 we did not repeat the tests with it. In the cases we compared, it sends Claude the same requests.
 
-| Agent | Solved | Cost per task | Cost against Claude Code | Time per task | Typical time against Claude Code |
+| Agent | Solved | Cost per task | Cost against Claude Code, on Bedrock | Time per task | Typical time against Claude Code |
 | --- | --- | --- | --- | --- | --- |
 | **judecode, fast mode** | 78.7% | $0.026 | 64% cheaper | 13 s | 20% less |
 | **judecode, normal mode** | 84.0% | $0.036 | 49% cheaper | 31 s | 22% more |
@@ -241,25 +242,32 @@ we did not repeat the tests with it. In the cases we compared, it sends Claude t
 | Crush 1.1.0 | 84.7% | $0.087 | 22% dearer | 35 s | 57% more |
 | Grok Build 1.0.116 | 86.0% | $0.098 | 38% dearer | 49 s | 88% more |
 
-*150 SWE-bench Verified tasks on Claude Sonnet 5.5, cost at list price, each tool at its default effort unless its name says
-otherwise. Two runs per task; Goose, Crush and Grok Build one. jcode, Goose, Crush and Grok Build ran on 23 Dec 2026, the others
-on 22 Dec.*
+*Everything in this table ran on Amazon Bedrock: 150 SWE-bench Verified tasks on Claude Sonnet 5.5, cost at list price, each tool
+at its default effort unless its name says otherwise. Two runs per task; Goose, Crush and Grok Build one. jcode, Goose, Crush and
+Grok Build ran on 23 Dec 2026, the others on 22 Dec.*
 
-Codex is the exception: it only runs OpenAI's models, so it ran GPT-6.2 Sol, which has the same list price. All models ran on
-Amazon Bedrock. Cost and time per task are averages over all runs. Typical time is the geometric mean, so that a few very long
-tasks do not decide it. Square brackets below are 95% intervals.
+Codex did not run Sonnet 5.5: it only runs OpenAI's models, so it ran GPT-6.2 Sol, also on Bedrock and at the same list price.
+Cost and time per task are averages over all runs. Typical time is the geometric mean, so that a few very long tasks do not
+decide it. Square brackets below are 95% intervals.
+
+> **The saving depends on where Claude runs.** The numbers above are from Amazon Bedrock. On Anthropic's own API, Claude Code
+> reads about 11,900 tokens of its prompt from a cache that all its users share, so it costs less there and judecode's lead is
+> smaller. On 24 December we ran both on Claude Opus 5.6 on Anthropic's API, at medium effort, on 138 of the same tasks, once
+> each. judecode cost 8% less [1%, 15%], took about as long and solved about as many (89.9%, Claude Code 90.6%). We have not
+> measured Sonnet 5.5 there. From these numbers we estimate that fast mode would cost about 39% less than Claude Code there, not
+> 64%, and normal mode about 15% less, not 49%.
 
 ![Bar chart of the average cost per short coding task, with the share of tasks solved. pi 2.6¢, 78.3%; Jude Code fast 2.6¢, 78.7%; Jude Code normal 3.6¢, 84.0%; mini-swe-agent 4.3¢, 87.7%; Goose 4.9¢, 84.0%; Codex 5.4¢, 77.3%; OpenCode 5.8¢, 85.0%; Claude Code 7.1¢, 79.0%; jcode 8.7¢, 78.7%; Crush 8.7¢, 84.7%; Grok Build 9.8¢, 86.0%. 150 SWE-bench Verified tasks, 2 runs each (Crush, Goose and Grok Build: 1 run). Claude Sonnet 5.5 on Amazon Bedrock; Codex on GPT-6.2 Sol. Cost at list price. Each tool at the effort it ships with. jcode, Crush, Goose and Grok Build ran on 23 Dec 2026, the others on 22 Dec.](benchmarks/graphs/cost.png)
 
 ![Bar chart of the time on a typical short coding task (geometric mean). jcode 9.3 s, average 12.0 s, 78.7% solved; Jude Code fast 9.8 s, average 12.9 s, 78.7% solved; pi 10.9 s, average 14.0 s, 78.3% solved; Claude Code 12.3 s, average 21.1 s, 79.0% solved; Goose 14.0 s, average 27.9 s, 84.0% solved; Codex 14.6 s, average 16.9 s, 77.3% solved; Jude Code normal 15.0 s, average 31.3 s, 84.0% solved; OpenCode 16.0 s, average 34.3 s, 85.0% solved; Crush 19.3 s, average 34.7 s, 84.7% solved; Grok Build 23.1 s, average 49.3 s, 86.0% solved; mini-swe-agent 28.7 s, average 41.1 s, 87.7% solved. 150 SWE-bench Verified tasks, 2 runs each (Crush, Goose and Grok Build: 1 run). Claude Sonnet 5.5 on Amazon Bedrock; Codex on GPT-6.2 Sol. Cost at list price. Each tool at the effort it ships with. jcode, Crush, Goose and Grok Build ran on 23 Dec 2026, the others on 22 Dec.](benchmarks/graphs/time.png)
 
-- **Normal mode costs less. It is not faster.** A task cost 0.51 of what it cost with Claude Code, 0.67 of Codex and
-  0.62 of OpenCode. Normal mode solved 1.0 point fewer than OpenCode, the best of the three [-4.0, +1.7]. A typical
+- **Normal mode costs less. It is not faster.** A task cost 0.51 of what it cost with Claude Code on Bedrock,
+  0.67 of Codex and 0.62 of OpenCode. Normal mode solved 1.0 point fewer than OpenCode, the best of the three [-4.0, +1.7]. A typical
   task took 1.22 times as long as with Claude Code, 1.03 times Codex and 0.94 of OpenCode; all tasks together took
   1.48, 1.86 and 0.91. On the longest third of these tasks the lead in cost over Codex was within chance: 0.90
   [0.80, 1.02].
-- **Fast mode costs less and is faster on a typical task, but it solves fewer.** A task cost 0.36 of Claude Code, 0.48
-  of Codex and 0.45 of OpenCode. A typical task took 0.80, 0.67 and 0.61 of their time; all tasks together took 0.61,
+- **Fast mode costs less and is faster on a typical task, but it solves fewer.** A task cost 0.36 of Claude Code on
+  Bedrock, 0.48 of Codex and 0.45 of OpenCode. A typical task took 0.80, 0.67 and 0.61 of their time; all tasks together took 0.61,
   0.76 and 0.38. Fast mode solved 6.3 points fewer than OpenCode [-10.0, -3.0], and about as many as Claude Code and
   Codex.
 - **Most of fast mode's speed is the effort setting.** OpenCode at medium effort, which any OpenCode user can choose,
@@ -280,16 +288,16 @@ the new one yet.
 
 **On longer tasks the results did not repeat.** We also ran 41 tasks from Terminal-Bench 2.1, once each. Neither mode
 was cheaper or faster than Codex: in total, normal mode cost 1.81 times as much and fast mode 1.09 times, and a
-typical task took 2.25 and 1.92 times as long. Normal mode was not clearly cheaper than Claude Code, 1.04
+typical task took 2.25 and 1.92 times as long. Normal mode was not clearly cheaper than Claude Code on Bedrock, 1.04
 [0.76, 1.32], or OpenCode, 0.96 [0.76, 1.19], either. Fast mode did cost less than those two (0.62 and 0.58), but it
 was not clearly faster than Claude Code. 41 tasks with one run each cannot rank agents.
 
 ![Two bar charts for longer tasks, average cost and time on a typical task (geometric mean). Jude Code did not beat Codex on either. Codex: 7.7¢, 24.3 s typical, 67 s average, 31 of 41 solved. Jude Code fast: 8.4¢, 46.6 s typical, 184 s average, 35 of 41 solved. Jude Code normal: 13.9¢, 54.7 s typical, 130 s average, 37 of 41 solved. 41 Terminal-Bench 2.1 tasks, 1 run each, all on Claude Sonnet 5.5 except Codex, on GPT-6.2 Sol. Too few tasks to rank tools.](benchmarks/graphs/longer-tasks.png)
 
 **Building small web pages from scratch.** We also gave four setups the same six requests, three runs each. Fast mode
-took 0.62 of Claude Code's time and 0.49 of its cost on the same model, but passed fewer checks: 157 of 177, against
+took 0.62 of Claude Code's time and 0.49 of its cost on the same model on Bedrock, but passed fewer checks: 157 of 177, against
 173. Codex took 0.76 of fast mode's time, cost less and passed 162. Normal mode was the slowest and the most
-expensive: 1.64 times what Claude Code cost. Three runs per request are a demo, not a benchmark.
+expensive: 1.64 times what Claude Code cost there. Three runs per request are a demo, not a benchmark.
 [Every run](benchmarks/demos) is in this repository.
 
 **What this does not show.** The SWE-bench tasks are short: no request of either mode was longer than 28,429 tokens,
@@ -299,7 +307,8 @@ partly from the effort setting.
 
 The [plan](benchmarks/PLAN.md), the [full results](benchmarks/RESULTS.md) and [every run](benchmarks/runs.csv) are in
 this repository. So are the [results of jcode, Goose, Crush and Grok Build](benchmarks/PEERS.md) and
-[their runs](benchmarks/runs-peers.csv).
+[their runs](benchmarks/runs-peers.csv), and the [results on Opus 5.6](benchmarks/OPUS56.md) and
+[those runs](benchmarks/runs-opus56.csv).
 
 **Keep-alive** was measured by itself. One long session, built to have three waits of seven minutes, cost $0.46 with
 it and $0.92 without, in one run each. A session without long waits saves nothing.
