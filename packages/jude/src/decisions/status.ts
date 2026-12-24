@@ -1,10 +1,12 @@
 import fs from "node:fs"
 import path from "node:path"
 import { db } from "../db.ts"
+import * as Learned from "../chats/set.ts"
 import { price } from "../prices.ts"
+import * as Dataset from "./dataset.ts"
+import { lastCycle, running, untilNext } from "./daemon.ts"
 import * as Model from "./model.ts"
 import * as Policy from "./policy.ts"
-import * as Store from "./store.ts"
 import { SEED, spec } from "./types.ts"
 
 /**
@@ -42,15 +44,46 @@ function lastGates() {
   return Object.fromEntries(Object.entries(gate.challenger).map(([t, r]) => [t, { ...r, model: newest }]))
 }
 
+const count = (n: number, what: string) => `${n.toLocaleString("en-US")} ${what}${n === 1 ? "" : "s"}`
+
+function ago(t: string) {
+  const minutes = Math.round((Date.now() - Date.parse(t)) / 60_000)
+  return minutes < 1 ? "just now" : minutes < 90 ? `${count(minutes, "minute")} ago` : minutes < 36 * 60 ? `${count(Math.round(minutes / 60), "hour")} ago` : `${count(Math.round(minutes / 1440), "day")} ago`
+}
+
+/** When the small models last trained and on how much, and what the next training waits for. */
+function training() {
+  const last = lastCycle((c) => Boolean(c.name))
+  const next = Object.entries(untilNext()).filter(([type]) => spec(type).lever)
+  const learned = fs.existsSync(Learned.file()) ? Learned.summary() : undefined
+  const on = Policy.improverOn()
+  return [
+    last
+      ? `Last trained ${ago(last.t)} (${new Date(last.t).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}), in ${last.seconds} s, on ${count(Object.keys(last.types ?? {}).reduce((sum, type) => sum + (last.labelled?.[type] ?? 0), 0), "labelled decision")}: ${Object.entries(last.types ?? {}).map(([type, t]) => `${type} ${(last.labelled?.[type] ?? 0).toLocaleString("en-US")} (${t.on ? (Policy.acts(type) ? "on" : "passed") : "off"})`).join(", ")}`
+      : "Not trained yet",
+    !on
+      ? "Training is off (judecode config improver on)"
+      : !running()
+        ? "Training is not running (judecode daemon start)"
+        : next.some(([, n]) => n === 0)
+          ? "Training goes on in the background; the next one is due"
+          : next.length
+          ? `Training goes on in the background; next after ${next.map(([type, n]) => `${n.toLocaleString("en-US")} more ${type}`).join(" or ")}`
+          : "Training goes on in the background, once there is something to learn from",
+    ...(learned?.sources.length ? [`Past sessions read: ${learned.sources.map((s) => `${s.sessions.toLocaleString("en-US")} from ${s.source}`).join(", ")}; new ones are ${Policy.learningOn() ? "read as they come" : "not read (judecode config learn on)"}`] : []),
+  ]
+}
+
 export async function render(file?: string) {
   const policy = Policy.read()
   const fallback = lastGates() as Record<string, Record<string, unknown> & { reasons: string[] }>
-  const counts = new Map(Store.counts(file).map((c) => [c.type, c]))
+  const counts = new Map(Dataset.counts(file).map((c) => [c.type, c]))
   const types = [...new Set([...Object.keys(SEED), ...counts.keys(), ...Object.keys(policy.types)])]
   const server = await Model.health()
   const f = (x: unknown, d = 2) => (typeof x === "number" ? x.toFixed(d) : "-")
   const lines = [
     `Jude Code decisions: ${Policy.decisionsOn() ? "on" : "OFF (agent decides everything)"}; improver ${Policy.improverOn() ? "on" : "off"}; champion ${policy.champion?.name ?? "none"}; decision server ${server ? `up (pid ${server.pid})` : "not running"}`,
+    ...training(),
     "",
     `${"type".padEnd(16)} ${"records".padStart(7)} ${"labels".padStart(6)} ${"jude".padStart(5)} ${"state".padEnd(5)} ${"thresh".padStart(6)} ${"cover".padStart(5)} ${"acc".padStart(5)} ${"low".padStart(5)} ${"agent".padStart(5)}  lever / why`,
   ]
@@ -61,7 +94,9 @@ export async function render(file?: string) {
     const s = spec(type)
     const min = Policy.config().minRecords[type] ?? s.minRecords
     const why = p?.enabled
-      ? (s.lever ?? "on (no lever in the loop yet)")
+      ? Policy.acts(type)
+        ? (s.lever ?? "on (no lever in the loop yet)")
+        : "passed, and changes nothing: long output is sent whole (judecode config trim ask)"
       : (p?.reason ?? (fallback[type] ? `gate (${fallback[type]!.model}): ${fallback[type]!.reasons.join("; ")}` : (c?.labelled ?? 0) < min ? `needs ${min} labels` : "not gated yet"))
     lines.push(
       `${type.padEnd(16)} ${String(c?.records ?? 0).padStart(7)} ${String(c?.labelled ?? 0).padStart(6)} ${String(c?.jude ?? 0).padStart(5)} ${(p?.enabled ? "ON" : "OFF").padEnd(5)} ${f(p?.enabled ? p.threshold : undefined, 3).padStart(6)} ${f(g.coverage).padStart(5)} ${f(g.accuracy).padStart(5)} ${f(g.wilsonLow).padStart(5)} ${f(g.agentAccuracy).padStart(5)}  ${String(why).slice(0, 90)}`,

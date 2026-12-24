@@ -54,6 +54,9 @@ const login = Effect.fn("cli.auth.login.run")(function* (input: {
   const answer = yield* answerForm(method.type === "command" ? undefined : method.form, input.answer)
   yield* authenticate(client, integration, method, answer)
   outro("Done")
+  if (integration.metadata?.source === "mcp") return
+  const { afterSignIn } = yield* Effect.promise(() => import("@opencode/jude/onboarding"))
+  yield* Effect.promise(() => afterSignIn(integration.id))
 })
 
 const findIntegration = Effect.fn("cli.auth.login.integration")(function* (client: OpenCodeClient, target?: string) {

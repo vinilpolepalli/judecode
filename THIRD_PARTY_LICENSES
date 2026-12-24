@@ -1,6 +1,6 @@
 SOFTWARE BY OTHERS IN JUDECODE
 
-The three judecode programs of release 0.2.0-alpha.1 (macOS arm64, Linux arm64, Linux x64) are built from Jude Code,
+The three judecode programs of release 0.2.0-alpha.2 (macOS arm64, Linux arm64, Linux x64) are built from Jude Code,
 which is a fork of OpenCode under the MIT licence (see LICENSE and NOTICE), and from the software listed here. Most of
 the list is in all three programs. Some parts are only in the macOS program or only in the Linux ones.
 
@@ -13,12 +13,14 @@ permissive one.
 PART 1. PARTS WITH FURTHER TERMS
 ======================================================================================================================
 
-The source of the parts under the LGPL is attached to the release, in the files whose names start with
-judecode-0.2.0-alpha.1-lgpl-sources, at https://github.com/vinilpolepalli/judecode/releases/tag/v0.2.0-alpha.1. They
-also have Bun's own source and OpenTUI's build script. judecode itself is open source, so you can change one of these
-parts and build judecode again with it: build Bun or OpenTUI's native library with the changed part, and then run
-script/release.sh from the repository with that Bun, on the kind of computer the program is for. You may modify these
-parts for your own use, and reverse engineer the programs to debug such changes.
+The source of the parts under the LGPL is attached to the release, at
+https://github.com/vinilpolepalli/judecode/releases/tag/v0.2.0-alpha.2, in judecode-0.2.0-alpha.1-lgpl-sources.tar.xz.
+It is the file of release 0.2.0-alpha.1, because these parts have not changed since. It also has Bun's own source and
+OpenTUI's build script. judecode itself is open source, so you can change one of these parts and build judecode again
+with it: build Bun or OpenTUI's native library with the changed part, and then run script/release.sh from the repository
+with that Bun, on the kind of computer the program is for. You may modify these parts for your own use, and reverse
+engineer the programs to debug such changes. The terminal UI is a program of its own, factory/judecode-tui, with a list
+of its own: packages/pager/THIRD_PARTY_LICENSES in the repository, and the end of this file in a download.
 
 * WebKit: JavaScriptCore, WTF, bmalloc and files from WebCore. GNU LGPL 2 and 2.1, or later. [89], [76]
   Part of Bun 1.4.4, the JavaScript runtime inside each program. Bun links it statically. This is Bun's changed
@@ -39,7 +41,7 @@ parts for your own use, and reverse engineer the programs to debug such changes.
 * libgit2 1.9.6. GNU GPL 2 with an exception that allows linking it into other programs without restriction; its diff
   code (xdiff) is under the GNU LGPL 2.1 or later. [84]
   Part of the file finder fff 0.10.5, unchanged, by way of the Rust package libgit2-sys 0.18.7+1.9.6. Source:
-  https://github.com/libgit2/libgit2 at tag v1.9.6, and in the files named above.
+  https://github.com/libgit2/libgit2 at tag v1.9.6, and in the file named above.
 
 * GCC's runtime libraries (libstdc++, libgcc, libatomic). GNU GPL 3 or later with the GCC Runtime Library Exception
   3.1. [100], [101]

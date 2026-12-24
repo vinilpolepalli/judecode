@@ -5,6 +5,7 @@ import { ensure } from "../home.ts"
 import * as Policy from "./policy.ts"
 import { render, targets } from "./question.ts"
 import * as Store from "./store.ts"
+import * as Learned from "../chats/set.ts"
 import { spec, type DecisionRecord, type DecisionState } from "./types.ts"
 
 /**
@@ -97,12 +98,43 @@ export interface Built {
   readonly trainExamples: number
 }
 
-const jsonl = (file: string, rows: unknown[]) => fs.writeFileSync(file, rows.map((r) => JSON.stringify(r)).join("\n") + (rows.length ? "\n" : ""))
+/** In parts, because the text of a long history in one piece takes several times its size in memory. */
+function jsonl(file: string, rows: unknown[]) {
+  fs.writeFileSync(file, "")
+  for (let i = 0; i < rows.length; i += 500) fs.appendFileSync(file, rows.slice(i, i + 500).map((r) => JSON.stringify(r) + "\n").join(""))
+}
+
+/**
+ * What there is to learn from: the agent's own log, and what `judecode learn` made of past sessions. That stays in a file
+ * of its own and is read there, so learning writes nothing into the log that the agent is writing to. (Earlier versions
+ * copied it into the log. Those copies are left out.)
+ */
+const learned = (file?: string) => (file === undefined && fs.existsSync(Learned.file()) ? Learned.file() : undefined)
+
+function labelled(type: string, options: { file?: string; newest?: number }) {
+  const chats = learned(options.file)
+  const own = Store.list({ type, labelled: true, own: Boolean(chats), newest: options.newest }, options.file)
+  if (!chats) return own
+  const all = [...own, ...Store.list({ type, labelled: true, newest: options.newest }, chats)].sort((a, b) => a.ts - b.ts)
+  return options.newest ? all.slice(-options.newest) : all
+}
+
+/** Per type: records, labelled records, Jude-decided records, shadow checks. */
+export function counts(file?: string) {
+  const chats = learned(file)
+  const own = Store.counts(file, { own: Boolean(chats) })
+  if (!chats) return own
+  const by = new Map(own.map((c) => [c.type, c]))
+  for (const c of Store.counts(chats)) {
+    const o = by.get(c.type)
+    by.set(c.type, o ? { type: c.type, records: o.records + c.records, labelled: o.labelled + c.labelled, jude: o.jude + c.jude, shadows: o.shadows + c.shadows } : c)
+  }
+  return [...by.values()].sort((a, b) => a.type.localeCompare(b.type))
+}
 
 /** Repeat the rarer answer of a yes/no type so the split is at most 3:1 (training only). */
 function balance(rows: Example[]) {
-  const by = new Map<string, Example[]>()
-  for (const r of rows) by.set(r.targets[0]!, [...(by.get(r.targets[0]!) ?? []), r])
+  const by = Map.groupBy(rows, (r) => r.targets[0]!)
   if (by.size !== 2) return rows
   const [a, b] = [...by.values()].sort((x, y) => y.length - x.length) as [Example[], Example[]]
   const out = [...a, ...b]
@@ -110,21 +142,18 @@ function balance(rows: Example[]) {
   return out
 }
 
-export function build(dir: string, options: { file?: string; config?: Policy.Config } = {}): Built {
+/** `newest`: only the types trained as heads, and of each only this many of its latest records. */
+export function build(dir: string, options: { file?: string; config?: Policy.Config; newest?: number } = {}): Built {
   const config = options.config ?? Policy.config()
-  const records = Store.list({ labelled: true }, options.file)
-  const all = [...records, ...Store.list({ type: "task_tier" }, options.file).filter((r) => r.label === null && r.meta.outcomes)]
-  // One task_tier example per task (its runs on several tiers share one question and one label).
-  const seen = new Set<string>()
   const costs = new Map((Store.table(options.file).query("SELECT id, cost_usd FROM calls WHERE kind = 'primary' AND cost_usd IS NOT NULL").all() as { id: string; cost_usd: number }[]).map((c) => [c.id, c.cost_usd]))
-  const examples = all.flatMap((r) => example(r, (id) => costs.get(id)) ?? []).filter((e) => {
-    if (e.type !== "task_tier") return true
-    if (seen.has(e.group)) return false
-    seen.add(e.group)
-    return true
-  })
-  const byType = new Map<string, Example[]>()
-  for (const e of examples) byType.set(e.type, [...(byType.get(e.type) ?? []), e])
+  const load = (type: string) => {
+    const records = labelled(type, options)
+    if (type === "task_tier") records.push(...Store.list({ type }, options.file).filter((r) => r.label === null && r.meta.outcomes))
+    const examples = records.flatMap((r) => example(r, (id) => costs.get(id)) ?? [])
+    // One task_tier example per task (its runs on several tiers share one question and one label).
+    const seen = new Set<string>()
+    return type === "task_tier" ? examples.filter((e) => !seen.has(e.group) && seen.add(e.group)) : examples
+  }
   ensure(path.join(dir, "data"))
   ensure(path.join(dir, "heads"))
   ensure(path.join(dir, "valid"))
@@ -133,7 +162,10 @@ export function build(dir: string, options: { file?: string; config?: Policy.Con
   const train: { prompt: string; completion: string }[] = []
   const valid: { prompt: string; completion: string }[] = []
   const holdout: Example[] = []
-  for (const [type, rows] of [...byType].sort(([a], [b]) => a.localeCompare(b))) {
+  const kinds = counts(options.file).map((c) => c.type).filter((type) => !options.newest || spec(type).head)
+  for (const type of kinds.sort((a, b) => a.localeCompare(b))) {
+    const rows = load(type)
+    if (!rows.length) continue
     const min = config.minRecords[type] ?? spec(type).minRecords
     const parts = { train: [] as Example[], valid: [] as Example[], holdout: [] as Example[] }
     for (const e of rows) {

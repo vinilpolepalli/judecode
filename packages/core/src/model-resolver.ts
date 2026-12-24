@@ -137,6 +137,8 @@ export interface Resolved {
   readonly transport?: Provider.Transport
   /** Milliseconds without streamed data before a WebSocket exchange fails; `false` disables the limit. */
   readonly chunkTimeout?: number | false
+  /** Milliseconds a request waits for the provider's first sign of an answer; omitted means no limit. */
+  readonly answerTimeout?: number
 }
 
 export type MediaError =
@@ -525,6 +527,7 @@ export const layer = Layer.effect(
         // The WebSocket transport can't present a client certificate, so `tls` keeps the model on HTTP.
         transport: Provider.tls(provider?.settings ?? {}) ? "http" : provider?.settings?.transport,
         chunkTimeout: Provider.timeout(provider?.settings?.chunkTimeout),
+        answerTimeout: Provider.timeout(provider?.settings?.headerTimeout) || undefined,
       }
     })
     const loadMedia = Effect.fnUntraced(function* <Runtime>(

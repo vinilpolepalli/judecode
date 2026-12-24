@@ -40,6 +40,7 @@ import { stringWidth } from "../util/string-width"
 import { formatContextUsage } from "../util/session"
 import { errorMessage } from "../util/error"
 import { createSingleFlight } from "../util/single-flight"
+import { StepWaiting } from "../util/step-waiting"
 
 import type {
   FooterPromptRoute,
@@ -394,6 +395,20 @@ export function RunFooterView(props: RunFooterViewProps) {
   const menu = createMemo(() => prompt() && composer.visible())
   const stateStatus = createMemo(() => props.state().status.trim())
   const notice = createMemo(() => props.state().notice.trim())
+  const [now, setNow] = createSignal(Date.now())
+  createEffect(() => {
+    if (!props.state().waiting) return
+    setNow(Date.now())
+    const timer = setInterval(() => setNow(Date.now()), 1_000)
+    onCleanup(() => clearInterval(timer))
+  })
+  const waiting = createMemo(() => {
+    const value = props.state().waiting
+    if (!value || !busy() || !footerDetails()) return ""
+    const names = modelInfo(props.providers(), { providerID: value.provider, modelID: value.model })
+    const text = StepWaiting.describe({ ...value, ...names, elapsed: Math.max(0, now() - value.since) })
+    return props.mono ? ` - ${text.replaceAll(" \u00b7 ", " - ")}` : ` \u00b7 ${text}`
+  })
   const statusText = createMemo(() => {
     if (exiting() || (busy() && armed())) {
       const key = exiting() ? clearShortcut() : interruptLabel()
@@ -412,7 +427,7 @@ export function RunFooterView(props: RunFooterViewProps) {
     if (!footerDetails()) return shell() ? "Shell" : ""
     if (busy()) {
       if (stateStatus() === "reconnecting") return "reconnecting"
-      return interruptLabel() ? `${interruptLabel()} stop` : "Running"
+      return (interruptLabel() ? `${interruptLabel()} stop` : "Running") + waiting()
     }
     return stateStatus() || (shell() ? "Shell" : "")
   })
@@ -476,7 +491,8 @@ export function RunFooterView(props: RunFooterViewProps) {
       mono: props.mono,
       status: {
         text: statusText(),
-        expanded: footerDetails() && busy() && interruptLabel() ? `${interruptLabel()} interrupt` : undefined,
+        expanded:
+          footerDetails() && busy() && interruptLabel() ? `${interruptLabel()} interrupt${waiting()}` : undefined,
       },
       escape: shell() && !takeover() ? { key: "esc", label: "normal" } : undefined,
       work: contextHintCandidates(),

@@ -15,6 +15,7 @@ import {
 import { SessionMessage } from "@opencode/schema/session-message"
 import { EOL } from "node:os"
 import { toolOutputText, type MiniToolPart } from "@opencode/tui/mini/tool"
+import { StepWaiting } from "@opencode/tui/util/step-waiting"
 import { commandWatch, type Activity } from "./command-watch"
 import { UI } from "./ui"
 
@@ -485,6 +486,7 @@ function renderer(input: Input) {
   const starts = new Map<string, { id: string; timestamp: number }>()
   const tools = new Map<string, Tool>()
   const steps = new Map<string, "started" | "ended">()
+  const waited = new Map<string, { phase: string; elapsed: number }>()
   // The session can go idle before the last live events arrive; reconcile prints what they missed.
   const printed = new Map<string, string>()
 
@@ -632,6 +634,19 @@ function renderer(input: Input) {
         UI.println(
           UI.Style.TEXT_WARNING_BOLD + "!",
           UI.Style.TEXT_NORMAL + `retrying (attempt ${retry.attempt}): ${retry.error.message}`,
+        )
+        return
+      }
+      if (event.type === "session.step.waiting") {
+        if (input.format === "json") return
+        const { assistantMessageID, model, ...waiting } = event.data
+        const last = waited.get(assistantMessageID)
+        if (last?.phase === waiting.phase && waiting.elapsed - last.elapsed < 60_000) return
+        waited.set(assistantMessageID, waiting)
+        UI.println(
+          UI.Style.TEXT_DIM +
+            StepWaiting.describe({ ...waiting, provider: model.providerID, model: model.id }) +
+            UI.Style.TEXT_NORMAL,
         )
         return
       }

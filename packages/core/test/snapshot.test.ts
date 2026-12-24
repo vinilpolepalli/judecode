@@ -491,10 +491,34 @@ describe("Snapshot", () => {
   )
 })
 
-function snapshotLayer(data: string, directory: string) {
+describe("Snapshot in the home folder", () => {
+  testEffect(Layer.empty).live("copies a project in the home folder, but not the home folder itself", () =>
+    withTempDir((tmp) =>
+      Effect.gen(function* () {
+        const home = path.join(tmp.path, "home")
+        const project = path.join(home, "project")
+        yield* Effect.promise(async () => {
+          await fs.mkdir(project, { recursive: true })
+          await fs.writeFile(path.join(project, "tracked.txt"), "one\n")
+          await initGit(home)
+        })
+        const capture = (directory: string) =>
+          Effect.gen(function* () {
+            return yield* (yield* Snapshot.Service).capture()
+          }).pipe(Effect.provide(snapshotLayer(tmp.path, directory, home)))
+
+        expect(yield* capture(home)).toBeUndefined()
+        expect(yield* exists(path.join(tmp.path, "snapshot"))).toBe(false)
+        expect(yield* capture(project)).toBeDefined()
+      }),
+    ),
+  )
+})
+
+function snapshotLayer(data: string, directory: string, home?: string) {
   return AppNodeBuilder.build(Snapshot.node, [
     Location.node.replace(Location.boundNode(Location.Ref.make({ directory: AbsolutePath.make(directory) }))),
-    Global.node.replace(Global.layerWith({ data, config: path.join(data, "config") })),
+    Global.node.replace(Global.layerWith({ data, config: path.join(data, "config"), ...(home ? { home } : {}) })),
   ])
 }
 

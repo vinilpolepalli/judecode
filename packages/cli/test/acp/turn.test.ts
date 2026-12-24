@@ -266,7 +266,20 @@ describe("acp turn events over the wire", () => {
 
     acp.server.active.add(acp.sessionId)
     expect(await steer()).toEqual({ outcome: "injected" })
-    expect(acp.server.prompts).toEqual([expect.objectContaining({ text: "redirect", delivery: "steer", resume: false })])
+    expect(acp.server.prompts).toEqual([
+      expect.objectContaining({ text: "redirect", delivery: "steer", resume: false }),
+    ])
+  })
+
+  test("lets a client that follows the session steer one that has just gone idle", async () => {
+    await using acp = await startSession({ capabilities: { follow: true } })
+    const prompt = [{ type: "text", text: "redirect" }]
+    expect(await acp.requestExt("_session/steering", { sessionId: acp.sessionId, prompt })).toEqual({
+      outcome: "injected",
+    })
+    expect(acp.server.prompts).toEqual([
+      expect.objectContaining({ text: "redirect", delivery: "steer", resume: undefined }),
+    ])
   })
 })
 

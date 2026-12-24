@@ -1562,6 +1562,7 @@ export type SessionStepEnded = {
     native?: SessionMessageNative1
     cost: MoneyUSD
     tokens: TokenUsageInfo
+    startSnapshot?: SnapshotID
     snapshot?: SnapshotID
     files?: Array<RelativePath>
   }
@@ -1583,6 +1584,7 @@ export type SessionStepFailed = {
     native?: SessionMessageNative1
     cost?: MoneyUSD
     tokens?: TokenUsageInfo
+    startSnapshot?: SnapshotID
     snapshot?: SnapshotID
     files?: Array<RelativePath>
   }
@@ -1857,6 +1859,22 @@ export type SessionUsageUpdated = {
   type: "session.usage.updated"
   location?: LocationRef
   data: { sessionID: SessionID; cost: MoneyUSD; tokens: TokenUsageInfo }
+}
+
+export type SessionStepWaiting = {
+  id: EventID
+  created: number
+  metadata?: { [x: string]: any }
+  type: "session.step.waiting"
+  location?: LocationRef
+  data: {
+    sessionID: SessionID
+    assistantMessageID: SessionMessageID
+    model: ModelRef
+    phase: "sent" | "accepted" | "thinking"
+    elapsed: number
+    timeout?: number
+  }
 }
 
 export type SessionTextDelta = {
@@ -2696,6 +2714,7 @@ export type ConfigEntry =
           auto?: boolean
           background?: boolean
           keep?: { tokens?: number }
+          limit?: number | false
           buffer?: ConfigCompactionPercent | number
         }
         skills?: Array<string>
@@ -3136,6 +3155,7 @@ export type V2Event =
   | SessionShellEnded
   | SessionStepStarted
   | SessionStepFirstToken
+  | SessionStepWaiting
   | SessionStepStreamed
   | SessionStepEnded
   | SessionStepFailed
@@ -4708,6 +4728,7 @@ export type EventSubscribeInput = {
         | "session.shell.ended"
         | "session.step.started"
         | "session.step.first-token"
+        | "session.step.waiting"
         | "session.step.streamed"
         | "session.step.ended"
         | "session.step.failed"

@@ -177,6 +177,7 @@ type Catalog = {
 
 export type InitializeOptions = {
   readonly childSessionUpdates?: boolean
+  readonly follow?: boolean
   readonly terminalAuth?: boolean
   readonly elicitation?: boolean
   readonly compaction?: CompactionCapabilities | null
@@ -555,6 +556,7 @@ export async function startWire(options: WireOptions = {}) {
         ...(capabilities.compaction !== undefined ? { session: { compaction: capabilities.compaction } } : {}),
         _meta: {
           ...(capabilities.childSessionUpdates ? { "opencode/child-session-updates": true } : {}),
+          ...(capabilities.follow ? { "judecode/follow": true } : {}),
           ...(capabilities.terminalAuth ? { "terminal-auth": true } : {}),
         },
       },

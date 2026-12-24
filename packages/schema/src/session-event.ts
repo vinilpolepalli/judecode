@@ -357,6 +357,26 @@ export namespace Step {
   })
   export type FirstToken = typeof FirstToken.Type
 
+  /** Live-only: what a step that has shown nothing for several seconds is waiting for. Repeated while it lasts. */
+  export const Waiting = Event.ephemeral({
+    type: "session.step.waiting",
+    schema: {
+      ...Base,
+      assistantMessageID: SessionMessage.ID,
+      model: Model.Ref,
+      /**
+       * `sent`: nothing has answered the request. `accepted`: the provider answered, without output so far.
+       * `thinking`: the model reasons without showing it.
+       */
+      phase: Schema.Literals(["sent", "accepted", "thinking"]),
+      /** Milliseconds since the request was dispatched. */
+      elapsed: NonNegativeInt,
+      /** Milliseconds after dispatch at which an unanswered request fails, when it has such a limit. */
+      timeout: NonNegativeInt.pipe(optional),
+    },
+  })
+  export type Waiting = typeof Waiting.Type
+
   /** Records the provider response-body boundary independently of tool settlement. */
   export const Streamed = Event.durable({
     type: "session.step.streamed",
@@ -379,6 +399,8 @@ export namespace Step {
       native: SessionMessage.Native.pipe(optional),
       cost: Money.USD,
       tokens: TokenUsage.Info,
+      /** The start snapshot, when it was not ready in time for `Step.Started`. */
+      startSnapshot: Snapshot.ID.pipe(optional),
       snapshot: Snapshot.ID.pipe(optional),
       files: Schema.Array(RelativePath).pipe(optional),
     },
@@ -397,6 +419,8 @@ export namespace Step {
       native: SessionMessage.Native.pipe(optional),
       cost: Money.USD.pipe(optional),
       tokens: TokenUsage.Info.pipe(optional),
+      /** The start snapshot, when it was not ready in time for `Step.Started`. */
+      startSnapshot: Snapshot.ID.pipe(optional),
       snapshot: Snapshot.ID.pipe(optional),
       files: Schema.Array(RelativePath).pipe(optional),
     },
@@ -691,6 +715,7 @@ export const Definitions = Event.inventory(
   Shell.Ended,
   Step.Started,
   Step.FirstToken,
+  Step.Waiting,
   Step.Streamed,
   Step.Ended,
   Step.Failed,

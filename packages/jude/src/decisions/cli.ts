@@ -6,8 +6,10 @@ export const DECISION_COMMANDS = ["status", "daemon", "decisions", "outcome"] as
 
 export const DECISION_HELP: Record<string, string> = {
   status: `judecode status   each decision type: records, labels, ON/OFF, gate numbers, and measured savings`,
-  daemon: `judecode daemon start|stop|status   the background improver (launchd agent on a Mac, a supervised loop elsewhere)
+  daemon: `judecode daemon start|stop|status   the background improver (launchd agent on a Mac, a supervised loop elsewhere).
+                                    It trains the small models at low priority as new sessions come in
 judecode daemon cycle [--force] [--settle-ms N] [--iters N]   run one improver cycle now (mine, train, gate, promote)
+judecode daemon pass                                         look once for something new to learn from (what the loop does)
 judecode daemon run [--once]                                  the loop itself (what start launches)
 judecode daemon serve|unserve                                 start or stop the decision server by hand`,
   decisions: `judecode decisions [--type T] [--session S] [--limit N]   the latest decision records
@@ -48,9 +50,7 @@ export async function main(command: string, args: string[]): Promise<number> {
     }
     if (args[0] === "train") {
       const { importLogs } = await import("./store.ts")
-      const chats = (await import("../chats/set.ts")).file()
-      const { existsSync } = await import("node:fs")
-      for (const file of [...(existsSync(chats) ? [chats] : []), ...args.slice(1)]) out(`${file}: ${importLogs(file).decisions} new decision records`)
+      for (const file of args.slice(1)) out(`${file}: ${importLogs(file).decisions} new decision records`)
       const r = await (await import("./daemon.ts")).cycle({ force: true, log: out })
       for (const [type, t] of Object.entries(r.types ?? {})) out(`${type}: ${t.on ? "ON" : "off"}${t.reasons.length ? ` (${t.reasons.join("; ")})` : ""}`)
       if (r.skipped) out(r.skipped)
@@ -89,6 +89,13 @@ export async function main(command: string, args: string[]): Promise<number> {
     }
     if (sub === "status" || sub === undefined) {
       out(JSON.stringify(await Daemon.status(), null, 2))
+      return 0
+    }
+    if (sub === "pass" || sub === "prepare") {
+      const { pass, prepare } = await import("./pass.ts")
+      const log = (text: string) => out(`${new Date().toISOString()} ${text}`)
+      const r = sub === "prepare" ? await prepare() : await pass({ log: rest.includes("-v") ? log : undefined })
+      if (r && "types" in r && r.types) log(`${r.promoted ? `promoted ${r.name}` : `trained ${r.name}, kept what was in use`} in ${r.seconds}s`)
       return 0
     }
     if (sub === "run") {

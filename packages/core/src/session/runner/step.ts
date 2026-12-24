@@ -26,6 +26,8 @@ import { SessionUsage } from "../usage.js"
 import { SessionRunnerModel } from "./model.js"
 import { createLLMEventPublisher } from "./publish-llm-event.js"
 import { SessionRunnerRetry } from "./retry.js"
+import { StepSnapshot } from "./step-snapshot.js"
+import { StepWaiting } from "./step-waiting.js"
 
 export type Outcome = Data.TaggedEnum<{
   Completed: { readonly needsContinuation: boolean }
@@ -75,11 +77,12 @@ export const make = Effect.gen(function* () {
   const llm = yield* LLMClient.Service
   const snapshots = yield* Snapshot.Service
   const toolOutput = yield* ToolOutput.Service
+  const stepSnapshots = yield* StepSnapshot.make
 
   const attempt = Effect.fn("SessionStep.attempt")(function* (input: Input) {
-    // The start snapshot only has to exist before local tools run, which cannot happen before Step.Started,
-    // so it is captured while the provider request is in flight instead of delaying it.
-    const pendingStartSnapshot = yield* snapshots.capture().pipe(Effect.forkScoped)
+    // The start snapshot only has to exist before local tools run, so it is captured while the provider request is in
+    // flight instead of delaying it. Tools wait for it; an answer does not.
+    const before = yield* stepSnapshots.begin()
     const started = yield* Clock.currentTimeMillis
     let firstOutputAt: number | undefined
     const modelAttributes = {
@@ -91,13 +94,23 @@ export const make = Effect.gen(function* () {
       "gen_ai.agent.name": input.agent,
       ...(input.retryAttempt === undefined ? {} : { "opencode.retry.attempt": input.retryAttempt }),
     })
+    const waiting = yield* StepWaiting.make({
+      bus,
+      sessionID: input.sessionID,
+      assistantMessageID: input.assistantMessageID,
+      model: input.model.ref,
+      started,
+      answerTimeout: input.model.answerTimeout,
+    })
+    let announced: Snapshot.ID | undefined
     const publisher = createLLMEventPublisher(bus, {
       sessionID: input.sessionID,
       assistantMessageID: input.assistantMessageID,
       agent: input.agent,
       model: input.model.ref,
       providerMetadataKey: input.model.model.route.providerMetadataKey ?? input.model.model.provider,
-      pendingSnapshot: Fiber.join(pendingStartSnapshot),
+      // An answer goes out without a snapshot that is not ready; the end of the step brings it.
+      pendingSnapshot: Effect.sync(() => (announced = before.current())),
       started,
     })
     let endsTurn = false
@@ -135,13 +148,14 @@ export const make = Effect.gen(function* () {
     // A local execution starts only after its Tool.Called publication completes.
     // Read to the end, not just the finish event, so the next request can reuse this response.
     // The span covers only the provider stream, so model time separates from tools, which run in this consumer.
-    const providerStream = llm.stream(input.prepared.request, input.prepared.options).pipe(
+    const providerStream = llm.stream(input.prepared.request, waiting.watch(input.prepared.options)).pipe(
+      StepWaiting.endSilence(input.model.ref),
       Stream.withSpan("LLM.stream", { attributes: modelAttributes }),
       Stream.runForEach((event) =>
         Effect.gen(function* () {
           if (publisher.record().providerFailed) return
-          // Wait here, where cancellation still works, rather than inside the uninterruptible publish.
-          if (!publisher.hasStarted()) yield* Fiber.join(pendingStartSnapshot)
+          if (!publisher.hasStarted()) yield* before.soon
+          waiting.event(event)
           yield* publisher.publish(event)
           if (firstOutputAt === undefined && publisher.record().outputStarted)
             firstOutputAt = yield* Clock.currentTimeMillis
@@ -151,7 +165,7 @@ export const make = Effect.gen(function* () {
             call: event,
             cancel,
             fiber: yield* Effect.uninterruptibleMask((restore) =>
-              restore(executeTool(event, cancel)).pipe(
+              restore(before.settled.pipe(Effect.andThen(executeTool(event, cancel)))).pipe(
                 Effect.flatMap(toolOutput.truncate),
                 Effect.flatMap((outcome) => {
                   if (input.endsTurnTool !== undefined && event.name === input.endsTurnTool) endsTurn = true
@@ -175,12 +189,7 @@ export const make = Effect.gen(function* () {
         const streamFailure = Option.getOrUndefined(Exit.findErrorOption(stream))
         const streamInterrupted = Exit.hasInterrupts(stream)
         // Cancelled before the start snapshot existed: record nothing, as when the capture preceded the request.
-        if (
-          Exit.isFailure(stream) &&
-          streamInterrupted &&
-          !publisher.hasStarted() &&
-          !pendingStartSnapshot.pollUnsafe()
-        )
+        if (Exit.isFailure(stream) && streamInterrupted && !publisher.hasStarted() && !before.done())
           return yield* Effect.failCause(stream.cause)
         if (publisher.hasStarted()) yield* publisher.streamed()
         if (streamInterrupted) yield* stopTools
@@ -294,8 +303,12 @@ export const make = Effect.gen(function* () {
 
         const record = publisher.record()
         if (record.finish || record.failure) {
-          const startSnapshot = yield* Fiber.join(pendingStartSnapshot)
-          const snapshot = yield* snapshots.capture()
+          // A step that was stopped before it ran a tool changed nothing, so it doesn't wait for a late snapshot.
+          const unchanged = interrupted && toolRuns.length === 0 && !before.done()
+          const startSnapshot = unchanged ? undefined : yield* before.settled
+          const snapshot = unchanged ? undefined : yield* (yield* stepSnapshots.begin()).settled
+          // Step.Started went out without it when the answer arrived first.
+          const lateSnapshot = startSnapshot === announced ? undefined : startSnapshot
           const files =
             startSnapshot && snapshot
               ? startSnapshot === snapshot
@@ -306,7 +319,8 @@ export const make = Effect.gen(function* () {
               : undefined
           const usage = record.finish ? SessionUsage.record(record.finish.usage, input.model.cost) : undefined
           if (usage) yield* Effect.annotateCurrentSpan("opencode.usage.cost_usd", usage.cost)
-          if (record.failure) yield* publisher.publishStepFailure({ ...usage, snapshot, files })
+          if (record.failure)
+            yield* publisher.publishStepFailure({ ...usage, startSnapshot: lateSnapshot, snapshot, files })
           if (record.finish && usage && !record.failure)
             yield* bus.publish(SessionEvent.Step.Ended, {
               sessionID: input.sessionID,
@@ -315,6 +329,7 @@ export const make = Effect.gen(function* () {
               rawFinish: record.finish.rawFinish,
               native: record.finish.native,
               ...usage,
+              startSnapshot: lateSnapshot,
               snapshot,
               files,
             })

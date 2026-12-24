@@ -35,6 +35,18 @@ export default Runtime.handler(Commands, (input) =>
         })
       process.chdir(requestedDirectory)
     }
+    const auto = input.auto || input.yolo || input.dangerouslySkipPermissions
+    // The new UI has an engine of its own, so a server somewhere else is for the classic one.
+    if (!input.classic && requestedServer === undefined) {
+      const { open } = yield* Effect.promise(() => import("../../new-ui"))
+      open({
+        continue: input.continue,
+        session: Option.getOrUndefined(input.session),
+        prompt: Option.getOrUndefined(input.prompt),
+        auto,
+        inline: input.inline,
+      })
+    }
     const preflight = UpdatePreflight.make()
     yield* Effect.addFinalizer(() => Effect.promise(() => preflight.close()))
     const serviceStarts = yield* Queue.unbounded<{
@@ -70,7 +82,10 @@ export default Runtime.handler(Commands, (input) =>
       session !== undefined &&
       (yield* Effect.tryPromise({
         try: () =>
-          findSession(OpenCode.make({ baseUrl: server.endpoint.url, headers: Service.headers(server.endpoint) }), session),
+          findSession(
+            OpenCode.make({ baseUrl: server.endpoint.url, headers: Service.headers(server.endpoint) }),
+            session,
+          ),
         catch: (cause) => new Error(errorMessage(cause)),
       })) !== undefined
     const updater = yield* Updater.Service
@@ -131,7 +146,7 @@ export default Runtime.handler(Commands, (input) =>
         newSessionID: sessionExists ? undefined : session,
         prompt: Option.getOrUndefined(input.prompt),
         fast: (yield* Effect.promise(() => import("@opencode/jude/db"))).fastMode(),
-        auto: input.auto || input.yolo || input.dangerouslySkipPermissions,
+        auto,
       },
       config: {
         path: config.path,

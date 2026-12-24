@@ -10531,6 +10531,7 @@
                     "session.shell.ended",
                     "session.step.started",
                     "session.step.first-token",
+                    "session.step.waiting",
                     "session.step.streamed",
                     "session.step.ended",
                     "session.step.failed",
@@ -10644,6 +10645,7 @@
                           "session.shell.ended",
                           "session.step.started",
                           "session.step.first-token",
+                          "session.step.waiting",
                           "session.step.streamed",
                           "session.step.ended",
                           "session.step.failed",
@@ -28219,6 +28221,9 @@
             "$ref": "#/components/schemas/session.step.first-token"
           },
           {
+            "$ref": "#/components/schemas/session.step.waiting"
+          },
+          {
             "$ref": "#/components/schemas/session.step.streamed"
           },
           {
@@ -32281,6 +32286,9 @@
               "tokens": {
                 "$ref": "#/components/schemas/TokenUsage.Info"
               },
+              "startSnapshot": {
+                "$ref": "#/components/schemas/Snapshot.ID"
+              },
               "snapshot": {
                 "$ref": "#/components/schemas/Snapshot.ID"
               },
@@ -32364,6 +32372,9 @@
               },
               "tokens": {
                 "$ref": "#/components/schemas/TokenUsage.Info"
+              },
+              "startSnapshot": {
+                "$ref": "#/components/schemas/Snapshot.ID"
               },
               "snapshot": {
                 "$ref": "#/components/schemas/Snapshot.ID"
@@ -32550,6 +32561,59 @@
           }
         },
         "required": ["id", "created", "type", "durable", "data"],
+        "additionalProperties": false
+      },
+      "session.step.waiting": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Event.ID"
+          },
+          "created": {
+            "type": "number"
+          },
+          "metadata": {
+            "type": "object"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["session.step.waiting"]
+          },
+          "location": {
+            "$ref": "#/components/schemas/Location.Ref"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "sessionID": {
+                "$ref": "#/components/schemas/Session.ID"
+              },
+              "assistantMessageID": {
+                "$ref": "#/components/schemas/Session.Message.ID"
+              },
+              "model": {
+                "$ref": "#/components/schemas/Model.Ref"
+              },
+              "phase": {
+                "type": "string",
+                "enum": ["sent", "accepted", "thinking"]
+              },
+              "elapsed": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "timeout": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": ["sessionID", "assistantMessageID", "model", "phase", "elapsed"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["id", "created", "type", "data"],
         "additionalProperties": false
       },
       "session.synthetic": {

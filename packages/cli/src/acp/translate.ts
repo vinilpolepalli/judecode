@@ -27,7 +27,9 @@ export type TurnContext = {
   readonly cwd: string
   readonly start?: TurnStart
   readonly childUpdates: boolean
+  readonly follow?: boolean
   readonly compaction: boolean
+  readonly toolProgress?: boolean
 }
 
 type Tool = {
@@ -153,7 +155,7 @@ export function projectChild(ctx: TurnContext, child: Child) {
 
 export function failure(state: TurnState) {
   const error = state.stepError ?? state.executionError
-  if (error?.type === "provider.auth") return new ACPError.AuthRequiredError()
+  if (error?.type === "provider.auth") return new ACPError.AuthRequiredError({ details: error.message })
   if (error && error.type !== "aborted" && error.type !== "provider.content-filter") {
     return new ACPError.ServiceFailureError({
       safeMessage: error.message || "Jude Code prompt failed",
@@ -390,6 +392,7 @@ function sessionEvent(state: TurnState, event: OpenCodeEvent, ctx: TurnContext, 
             state: { input: current.input },
             cwd: ctx.cwd,
           }),
+          ...(ctx.toolProgress ? { rawOutput: { metadata: event.data.metadata } } : {}),
         }),
       }
     }

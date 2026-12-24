@@ -23,6 +23,7 @@
     "./model-preference": "./src/model-preference.ts",
     "./util/fast": "./src/util/fast.ts",
     "./util/form": "./src/util/form.ts",
+    "./util/step-waiting": "./src/util/step-waiting.ts",
     "./logo": "./src/logo.ts",
     "./component/spinner": "./src/component/spinner.tsx",
     "./component/spinner-renderable": "./src/component/spinner-renderable.ts"

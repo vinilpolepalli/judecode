@@ -155,6 +155,7 @@ type State = {
   closed: boolean
   initial: boolean
   rootActive: boolean
+  waiting: boolean
   /** Bumped on every root execution lifecycle event; guards paints against stale acks. */
   executionEpoch: number
   buffered?: ReplayBuffer
@@ -381,6 +382,16 @@ function eventIDFromMessage(id: SessionMessage.ID) {
   return Event.ID.make(id.replace(/^msg_/, "evt_"))
 }
 
+// The step shows something, or it is over.
+const endsWaiting = new Set([
+  "session.text.delta",
+  "session.reasoning.delta",
+  "session.tool.input.started",
+  "session.retry.scheduled",
+  "session.step.ended",
+  "session.step.failed",
+])
+
 const catalogEvents = new Set([
   "provider.updated",
   "model.updated",
@@ -506,6 +517,7 @@ export async function createSessionTransport(input: StreamInput): Promise<Sessio
     closed: false,
     initial: true,
     rootActive: false,
+    waiting: false,
     executionEpoch: 0,
     errors: new Set(),
     pending: new Map(),
@@ -560,7 +572,7 @@ export async function createSessionTransport(input: StreamInput): Promise<Sessio
     write([], { phase: "idle", status })
   }
 
-  const write = (commits: StreamCommit[], patch?: Pick<FooterPatch, "phase" | "status" | "usage">) => {
+  const write = (commits: StreamCommit[], patch?: Pick<FooterPatch, "phase" | "status" | "usage" | "waiting">) => {
     if (state.closed || controller.signal.aborted || input.footer.isClosed) return
     if (!state.initial && state.buffered === undefined)
       commits.forEach((commit) => {
@@ -1093,6 +1105,18 @@ export async function createSessionTransport(input: StreamInput): Promise<Sessio
       state.stepModel = { providerID: event.data.model.providerID, modelID: event.data.model.id }
       write([], { phase: "running", status: "assistant responding" })
       return
+    }
+    if (event.type === "session.step.waiting") {
+      const { model, phase, timeout, elapsed } = event.data
+      state.waiting = true
+      write([], {
+        waiting: { phase, timeout, provider: model.providerID, model: model.id, since: Date.now() - elapsed },
+      })
+      return
+    }
+    if (state.waiting && endsWaiting.has(event.type)) {
+      state.waiting = false
+      write([], { waiting: undefined })
     }
     if (event.type === "session.skill.activated") {
       const messageID = messageIDFromEvent(event.id)

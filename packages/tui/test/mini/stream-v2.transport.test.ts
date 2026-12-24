@@ -575,6 +575,44 @@ describe("V2 mini transport", () => {
     await transport.close()
   })
 
+  test("passes on what a quiet step waits for, until it shows something", async () => {
+    const events = feed()
+    events.push(connected())
+    const ui = footer()
+    const transport = await createSessionTransport({
+      sdk: sdk({ streams: [events] }),
+      sessionID: "ses_1",
+      thinking: false,
+      footer: ui.api,
+    })
+    const patches = () =>
+      ui.events.flatMap((event) => (event.type === "stream.patch" && "waiting" in event.patch ? [event.patch] : []))
+    events.push({
+      id: "evt_waiting",
+      created: 1,
+      type: "session.step.waiting",
+      data: {
+        sessionID: "ses_1",
+        assistantMessageID: "msg_assistant",
+        model: { providerID: "openai", id: "gpt" },
+        phase: "sent",
+        elapsed: 5_000,
+        timeout: 60_000,
+      },
+    })
+    while (patches().length < 1) await Bun.sleep(0)
+    expect(patches()[0]!.waiting).toMatchObject({ phase: "sent", provider: "openai", model: "gpt", timeout: 60_000 })
+    events.push({
+      id: "evt_text",
+      created: 2,
+      type: "session.text.delta",
+      data: { sessionID: "ses_1", assistantMessageID: "msg_assistant", ordinal: 0, delta: "Hi" },
+    })
+    while (patches().length < 2) await Bun.sleep(0)
+    expect(patches()[1]!.waiting).toBeUndefined()
+    await transport.close()
+  })
+
   test("preserves numeric footer tokens, context percentage, and cost-only usage", async () => {
     const events = feed()
     events.push(connected())

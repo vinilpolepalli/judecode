@@ -492,6 +492,29 @@ test("tool input deltas are accumulated without being published", async () => {
   })
 })
 
+test("tool input deltas are published for a client that asks for them", async () => {
+  process.env.JUDE_TOOL_INPUT_DELTAS = "1"
+  try {
+    const { published, publisher } = capture()
+    await Effect.runPromise(
+      Effect.forEach(
+        [
+          LLMEvent.toolInputStart({ id: "call", name: "read" }),
+          LLMEvent.toolInputDelta({ id: "call", name: "read", text: '{"path":' }),
+          LLMEvent.toolInputDelta({ id: "call", name: "read", text: '"file.txt"}' }),
+          LLMEvent.toolInputEnd({ id: "call", name: "read" }),
+        ],
+        publisher.publish,
+        { discard: true },
+      ),
+    )
+    const deltas = published.filter((event) => event.type === "session.tool.input.delta")
+    expect(deltas.map((event) => (event.data as { delta: string }).delta).join("")).toBe('{"path":"file.txt"}')
+  } finally {
+    delete process.env.JUDE_TOOL_INPUT_DELTAS
+  }
+})
+
 test("provider-executed tool metadata is flattened using the route key", async () => {
   const { published, publisher } = capture("openai")
   await Effect.runPromise(

@@ -195,17 +195,21 @@ export function get(id: string, file?: string) {
   return row ? decode(row) : undefined
 }
 
-export function list(filter: { type?: string; session?: string; labelled?: boolean; since?: number } = {}, file?: string) {
+/** `open`: what an outcome can still label. `own`: without records of past sessions, which come with their labels. */
+export function list(filter: { type?: string; session?: string; labelled?: boolean; since?: number; open?: boolean; own?: boolean; newest?: number } = {}, file?: string) {
   const where: string[] = []
   const values: (string | number)[] = []
   if (filter.type) where.push("type = ?") && values.push(filter.type)
   if (filter.session) where.push("session = ?") && values.push(filter.session)
   if (filter.labelled) where.push("label IS NOT NULL")
   if (filter.since !== undefined) where.push("ts >= ?") && values.push(filter.since)
+  if (filter.open) where.push("(label_value IS NULL OR label_source LIKE 'heuristic%' OR type IN ('task_tier', 'escalate'))")
+  if (filter.own || filter.open) where.push("tag IS NOT 'chats'")
+  const matching = `FROM decisions ${where.length ? `WHERE ${where.join(" AND ")}` : ""}`
   const rows = table(file)
-    .query(`SELECT * FROM decisions ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY ts, rowid`)
-    .all(...values) as Row[]
-  return rows.map(decode)
+    .query(`SELECT * ${filter.newest ? `FROM decisions WHERE rowid IN (SELECT rowid ${matching} ORDER BY ts DESC, rowid DESC LIMIT ${filter.newest})` : matching} ORDER BY ts, rowid`)
+    .iterate(...values) as IterableIterator<Row>
+  return Array.from(rows, decode)
 }
 
 /** The latest record of a type in a session at or before `ts`. */
@@ -217,11 +221,11 @@ export function latest(session: string, type: string, before = Number.MAX_SAFE_I
 }
 
 /** Per type: records, labelled records, Jude-decided records, shadow checks. */
-export function counts(file?: string) {
+export function counts(file?: string, options: { own?: boolean } = {}) {
   return table(file)
     .query(
       `SELECT type, COUNT(*) AS records, SUM(label IS NOT NULL) AS labelled, SUM(chooser = 'jude') AS jude,
-        SUM(shadow = 1 AND agent_choice IS NOT NULL) AS shadows FROM decisions GROUP BY type ORDER BY type`,
+        SUM(shadow = 1 AND agent_choice IS NOT NULL) AS shadows FROM decisions ${options.own ? "WHERE tag IS NOT 'chats'" : ""} GROUP BY type ORDER BY type`,
     )
     .all() as { type: string; records: number; labelled: number; jude: number; shadows: number }[]
 }
@@ -248,3 +252,6 @@ export function importLogs(source: string, file?: string) {
     handle.query("DETACH DATABASE src").run()
   }
 }
+
+/** Take out the records of past sessions that earlier versions copied into the call log (judecode learn --forget). */
+export const forgetChats = (file?: string) => table(file).query("DELETE FROM decisions WHERE tag = 'chats'").run().changes

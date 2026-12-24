@@ -39,9 +39,10 @@ type DraftAssistant = WritableDraft<SessionMessage.Assistant>
 const decodeAssistantContent = Schema.decodeUnknownSync(Schema.Array(SessionMessage.AssistantContent))
 
 const projectTerminalSnapshot = (draft: DraftAssistant, event: SessionEvent.Step.Ended | SessionEvent.Step.Failed) => {
-  if (event.data.snapshot || event.data.files)
+  if (event.data.startSnapshot || event.data.snapshot || event.data.files)
     draft.snapshot = {
       ...draft.snapshot,
+      ...(event.data.startSnapshot ? { start: event.data.startSnapshot } : {}),
       end: event.data.snapshot,
       files: event.data.files ? Array.from(event.data.files) : undefined,
     }

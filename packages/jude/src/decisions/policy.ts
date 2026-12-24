@@ -47,7 +47,7 @@ export function paths() {
     pid: path.join(base, "daemon.pid"),
     serverPid: path.join(base, "server.pid"),
     log: path.join(base, "daemon.log"),
-    lock: path.join(base, "cycle.lock"),
+    progress: path.join(base, "progress.json"),
   }
 }
 
@@ -159,6 +159,9 @@ export function trimMode(): "off" | "all" | "ask" {
   return mode === "all" || mode === "ask" ? mode : "off"
 }
 
+/** Whether a type that is on changes anything here. Long output is sent whole unless the user asked for Jude's opinion. */
+export const acts = (type: string) => type !== "keep_output" || trimMode() === "ask"
+
 /**
  * Once the work changed and its check passed: ask the decision model whether to end the turn ("ask", the default, which
  * does nothing until stop_now passes its gate), or always end it when tests passed ("always", a rule with no model). JUDE_STOP,
@@ -171,6 +174,19 @@ export function stopMode(): "ask" | "always" {
 export function recordingOn() {
   if (process.env.JUDE_DECISIONS === "record-off" || process.env.JUDE_CALL_LOG === "off") return false
   return safeSetting("log.decisions") !== "off" && safeSetting("log.calls") !== "off"
+}
+
+/** Delete every small model trained here, with the records it was trained on, and switch their decisions off. */
+export function forgetModels() {
+  const { models, policy, cycles } = paths()
+  const n = fs.existsSync(models) ? fs.readdirSync(models).length : 0
+  for (const file of [models, policy, cycles]) fs.rmSync(file, { recursive: true, force: true })
+  return n
+}
+
+/** Whether new sessions of other coding agents here are read as they come, which setup asks about. */
+export function learningOn() {
+  return improverOn() && safeSetting("learn") === "on"
 }
 
 export function improverOn() {

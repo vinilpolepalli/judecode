@@ -1,7 +1,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { parseArgs } from "node:util"
-import { db, fastMode, logText, setSetting } from "./db.ts"
+import { db, fastMode, logText, setSetting, setting } from "./db.ts"
 import { root } from "./home.ts"
 import { cluster, load, nameClusters, table } from "./mine.ts"
 import { refresh } from "./outcomes.ts"
@@ -17,7 +17,8 @@ const UPDATE_HELP = `judecode update [VERSION] [--check]   install the latest re
 const HELP: Record<string, string> = {
   setup: `judecode setup          find the model access you already have, pick one, and choose what judecode may keep
 judecode setup --list   only show what is there: API keys in the environment, AWS profiles, past sessions
-judecode setup --yes    take the first one found, with no questions`,
+judecode setup --yes    take the first one found, with no questions
+judecode setup --yes --learn   the same, and learn from the past and new sessions of the coding agents found here`,
   skill: `judecode skill   print the judecode skill (SKILL.md) for Claude Code or Codex
   Claude Code: mkdir -p ~/.claude/skills/judecode && judecode skill > ~/.claude/skills/judecode/SKILL.md
   Codex:       mkdir -p ~/.agents/skills/judecode && judecode skill > ~/.agents/skills/judecode/SKILL.md`,
@@ -53,10 +54,12 @@ judecode router ask <ask> <file|->  answer one ask through the router (local whe
   Add Jude to your own Claude Code (MCP server + hooks); see packages/jude/CLAUDE_CODE.md.`,
   config: `judecode config log on|off         keep (on, default) or drop (off) full prompt and response text in calls.db
 judecode config decisions on|off   let gated decision models decide (on, default) or let the agent decide everything
-judecode config improver on|off    run the background improver (on, default) or not
+judecode config improver on|off    train small models in the background (on, default) or not
+judecode config learn on|off       also from new sessions of your other coding agents, as they come (off until you say so)
 judecode config fast on|off        new sessions on Claude Sonnet 5.5 start in fast mode: medium effort, which is faster and
                                    cheaper and solves somewhat fewer tasks (off, default)
 judecode config trim off|all|ask   long tool output: sent whole (default), trimmed, or trimmed when Jude says so
+judecode config ui new|classic     the terminal UI that judecode opens (new, default); judecode --classic opens the classic one once
 judecode config show`,
   learn: `judecode learn [--from claude-code|codex|opencode|capy]... [--dir D] [--skip-with REGEX] [--skip-in FOLDER]...
                [--without FILE] [--types T,T] [--pulls DATE]
@@ -110,7 +113,7 @@ export async function main(argv: string[]): Promise<number> {
     case "learn":
       return (await import("./chats/learn.ts")).command(rest)
     case "setup": {
-      const { values } = parseArgs({ args: rest, options: { list: { type: "boolean" }, yes: { type: "boolean", short: "y" } } })
+      const { values } = parseArgs({ args: rest, options: { list: { type: "boolean" }, yes: { type: "boolean", short: "y" }, learn: { type: "boolean" } } })
       return (await import("./onboarding.ts")).setup(values)
     }
     case "skill":
@@ -204,7 +207,7 @@ async function config(args: string[]) {
     out(value === "off" ? "Call log keeps sizes and hashes only; full prompt and response text is no longer stored." : "Call log keeps full prompt and response text locally.")
     return 0
   }
-  if ((key === "decisions" || key === "improver") && (value === "on" || value === "off")) {
+  if ((key === "decisions" || key === "improver" || key === "learn") && (value === "on" || value === "off")) {
     setSetting(key, value)
     out(`${key} ${value}`)
     return 0
@@ -229,9 +232,14 @@ async function config(args: string[]) {
     out(`stop ${value}`)
     return 0
   }
+  if (key === "ui" && (value === "new" || value === "classic")) {
+    setSetting(key, value)
+    out(`ui ${value}`)
+    return 0
+  }
   if (key === "show" || key === undefined) {
-    const { decisionsOn, improverOn, stopMode, trimMode } = await import("./decisions/policy.ts")
-    out(`log text: ${logText() ? "on" : "off"}\nfast: ${fastMode() ? "on" : "off"}\ndecisions: ${decisionsOn() ? "on" : "off"}\nimprover: ${improverOn() ? "on" : "off"}\ntrim: ${trimMode()}\nstop: ${stopMode()}`)
+    const { decisionsOn, improverOn, learningOn, stopMode, trimMode } = await import("./decisions/policy.ts")
+    out(`log text: ${logText() ? "on" : "off"}\nfast: ${fastMode() ? "on" : "off"}\ndecisions: ${decisionsOn() ? "on" : "off"}\nimprover: ${improverOn() ? "on" : "off"}\nlearn: ${learningOn() ? "on" : "off"}\ntrim: ${trimMode()}\nstop: ${stopMode()}\nui: ${setting("ui") ?? "new"}`)
     return 0
   }
   out(HELP.config!)

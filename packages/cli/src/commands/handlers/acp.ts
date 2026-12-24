@@ -2,10 +2,15 @@ import { MessageTooLargeError, ndJsonStream } from "@agentclientprotocol/sdk"
 import { OpenCode } from "@opencode/client/effect"
 import { Service } from "@opencode/client/effect/service"
 import { CrossSpawnSpawner } from "@opencode/util/cross-spawn-spawner"
+import { Global } from "@opencode/util/global"
+import { openUrl } from "@opencode/util/open"
 import { Effect, Option } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
+import path from "node:path"
 import { Writable } from "node:stream"
 import { ACP } from "../../acp/agent"
+import { ACPPager } from "../../acp/pager"
+import { PagerModels } from "../../acp/pager-models"
 import { Commands } from "../commands"
 import { Runtime } from "../../framework/runtime"
 import { Standalone } from "../../services/standalone"
@@ -22,17 +27,42 @@ export default Runtime.handler(
       })
     }
     process.env.OPENCODE_CLIENT = "acp"
+    if (input.pager) process.env.JUDE_TOOL_INPUT_DELTAS = "1"
     const endpoint = yield* Standalone.start()
-    const client = yield* OpenCode.make({ baseUrl: endpoint.url }).pipe(
-      Effect.provideServiceEffect(
-        HttpClient.HttpClient,
-        HttpClient.HttpClient.pipe(
-          Effect.map(HttpClient.mapRequest(HttpClientRequest.setHeaders(Service.headers(endpoint) ?? {}))),
+    const connect = (headers: Record<string, string> = {}) =>
+      OpenCode.make({ baseUrl: endpoint.url }).pipe(
+        Effect.provideServiceEffect(
+          HttpClient.HttpClient,
+          HttpClient.HttpClient.pipe(
+            Effect.map(
+              HttpClient.mapRequest(HttpClientRequest.setHeaders({ ...Service.headers(endpoint), ...headers })),
+            ),
+          ),
         ),
-      ),
-      Effect.provide(FetchHttpClient.layer),
-    )
-    const connection = yield* ACP.connect(client, ndJsonStream(Writable.toWeb(process.stdout), Bun.stdin.stream()))
+        Effect.provide(FetchHttpClient.layer),
+      )
+    const client = yield* connect()
+    const stdio = ndJsonStream(Writable.toWeb(process.stdout), Bun.stdin.stream())
+    const run = Effect.runPromiseWith(yield* Effect.context<never>())
+    const pager = Effect.fnUntraced(function* () {
+      const { fastMode } = yield* Effect.promise(() => import("@opencode/jude/db"))
+      const models = PagerModels.make({
+        client,
+        file: path.join(Global.Path.state, "model.json"),
+        fast: () => fastMode(),
+      })
+      const stream = ACPPager.wrap({
+        stream: stdio,
+        client,
+        run,
+        models,
+        openUrl: (url) => void openUrl(url).catch(() => undefined),
+        clientIn: (directory) => connect({ "x-opencode-directory": encodeURIComponent(directory) }),
+        events: client.event.subscribe(),
+      })
+      return yield* ACP.connect(client, stream, { withoutModels: true, initialModel: models.initial })
+    })
+    const connection = yield* input.pager ? pager() : ACP.connect(client, stdio)
     const failure = yield* Effect.raceFirst(
       Effect.promise(() => connection.closed).pipe(
         Effect.map(() =>

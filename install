@@ -217,6 +217,10 @@ main() {
     running=$("$BIN" service status </dev/null 2>/dev/null || echo stopped)
     if "$BIN" daemon status </dev/null 2>/dev/null | grep -q '"running": true'; then improver=on; fi
   fi
+  # The terminal UI is a program of its own. A Mac checks it now, not when judecode first opens it.
+  if [ -f "$tmpdir/factory/judecode-tui" ] && ! "$tmpdir/factory/judecode-tui" --version </dev/null >/dev/null 2>&1; then
+    say "the new terminal UI does not start on this computer, so judecode opens the classic one"
+  fi
   mkdir -p "$BIN_DIR"
   mv -f "$tmpdir/judecode" "$BIN"
   "$BIN" --version </dev/null >/dev/null

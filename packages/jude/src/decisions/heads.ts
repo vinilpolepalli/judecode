@@ -75,8 +75,8 @@ export function facts(state: DecisionState): Map<string, number> {
   return out
 }
 
-/** Words and word pairs per part of the state, each counted on a log scale. */
-export function words(state: DecisionState, omitTask = false): Map<string, number> {
+/** How often every word and word pair is in each part of the state. */
+function times(state: DecisionState, omitTask = false): Map<string, number> {
   const counts = new Map<string, number>()
   const add = (part: string, text: string | undefined, max: number) => {
     let before = ""
@@ -91,7 +91,15 @@ export function words(state: DecisionState, omitTask = false): Map<string, numbe
   for (const line of state.recent?.slice(-5) ?? []) add("recent", line, 220)
   add("said", state.said, 500)
   add("diff", state.diff, 1_900)
-  for (const [word, n] of counts) counts.set(word, 1 + Math.log(n))
+  return counts
+}
+
+const weigh = (times: number) => 1 + Math.log(times)
+
+/** The same, each counted on a log scale. */
+export function words(state: DecisionState, omitTask = false): Map<string, number> {
+  const counts = times(state, omitTask)
+  for (const [word, n] of counts) counts.set(word, weigh(n))
   return counts
 }
 
@@ -177,19 +185,60 @@ export function regression(rows: ReadonlyArray<Sparse>, yes: ReadonlyArray<boole
   return w
 }
 
+/** A training record. Its words are numbers into one list, because the words of all records together take gigabytes. */
 interface Seen {
   readonly yes: boolean
   readonly group: string
   readonly facts: Map<string, number>
-  readonly words: Map<string, number>
+  readonly at: Uint32Array
+  readonly times: Uint16Array
+  /** `shrink` of all its words, also those too rare for the list. */
+  readonly by: number
 }
 
-type Weights = Pick<Head, "bias" | "facts" | "words">
+interface Weights extends Pick<Head, "bias" | "facts"> {
+  /** By number in the list of words. */
+  readonly words: Float64Array
+}
 
-function fitOn(rows: ReadonlyArray<Seen>, inputs: Inputs, strength: number): Weights {
+const BUCKETS = 1 << 24
+
+/** The words of every record, without those in too few records to ever be used. */
+function index(rows: ReadonlyArray<Row>, omitTask?: boolean) {
+  // Counted by hash first, so that the words that go never take up memory. Words that share a bucket stay.
+  const inRows = new Uint8Array(BUCKETS)
+  const bucket = (word: string) => Bun.hash.xxHash32(word) & (BUCKETS - 1)
+  for (const r of rows)
+    for (const word of words(r.state, omitTask).keys()) {
+      const b = bucket(word)
+      if (inRows[b]! < MIN_ROWS_PER_WORD) inRows[b]!++
+    }
+  const numbers = new Map<string, number>()
+  const seen = rows.map((r): Seen => {
+    const counts = times(r.state, omitTask)
+    const kept = [...counts].filter(([word]) => inRows[bucket(word)]! >= MIN_ROWS_PER_WORD)
+    return {
+      yes: r.yes,
+      group: r.group,
+      facts: facts(r.state),
+      at: Uint32Array.from(kept, ([word]) => {
+        const known = numbers.get(word)
+        if (known !== undefined) return known
+        numbers.set(word, numbers.size)
+        return numbers.size - 1
+      }),
+      times: Uint16Array.from(kept, ([, n]) => n),
+      by: shrink(words(r.state, omitTask)),
+    }
+  })
+  return { seen, list: [...numbers.keys()] }
+}
+
+function fitOn(rows: ReadonlyArray<Seen>, list: ReadonlyArray<string>, inputs: Inputs, strength: number): Weights {
   const yes = rows.map((r) => r.yes)
   const rate = yes.filter(Boolean).length
-  if (inputs === "rule") return { bias: Math.log((rate + 0.5) / (rows.length - rate + 0.5)), facts: {}, words: {} }
+  const words = new Float64Array(list.length)
+  if (inputs === "rule") return { bias: Math.log((rate + 0.5) / (rows.length - rate + 0.5)), facts: {}, words }
   const spread = new Map<string, { mean: number; scale: number }>()
   if (inputs !== "words")
     for (const name of new Set(rows.flatMap((r) => [...r.facts.keys()]))) {
@@ -198,36 +247,50 @@ function fitOn(rows: ReadonlyArray<Seen>, inputs: Inputs, strength: number): Wei
       const deviation = Math.sqrt(values.reduce((a, b) => a + (b - mean) ** 2, 0) / values.length)
       if (deviation > 1e-9) spread.set(name, { mean, scale: 1 / deviation })
     }
-  const rarity = new Map<string, number>()
+  /** The words that take part, and per word its place among the inputs (0: none) and how rare it is. */
+  const kept: number[] = []
+  const place = new Uint32Array(list.length)
+  const rarity = new Float64Array(list.length)
   if (inputs !== "facts") {
-    const inRows = new Map<string, number>()
-    for (const r of rows) for (const word of r.words.keys()) inRows.set(word, (inRows.get(word) ?? 0) + 1)
-    const kept = [...inRows].filter(([, n]) => n >= MIN_ROWS_PER_WORD).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, MAX_WORDS)
-    for (const [word, n] of kept) rarity.set(word, Math.log((1 + rows.length) / (1 + n)) + 1)
+    const inRows = new Uint32Array(list.length)
+    for (const r of rows) for (const word of r.at) inRows[word]!++
+    inRows.forEach((n, word) => n >= MIN_ROWS_PER_WORD && kept.push(word))
+    kept.sort((a, b) => inRows[b]! - inRows[a]! || (list[a]! < list[b]! ? -1 : 1))
+    kept.splice(MAX_WORDS)
+    kept.forEach((word, i) => {
+      place[word] = spread.size + i + 1
+      rarity[word] = Math.log((1 + rows.length) / (1 + inRows[word]!)) + 1
+    })
   }
-  const index = new Map([...spread.keys(), ...rarity.keys()].map((name, i) => [name, i]))
-  // A word can share its name with no fact: words carry their part of the state in front.
-  const sparse = rows.map((r) => {
-    const at: number[] = []
-    const value: number[] = []
+  const used = rows.map((r) => r.at.reduce((n, word) => n + (place[word] ? 1 : 0), spread.size))
+  const total = used.reduce((a, b) => a + b, 0)
+  const at = new Uint32Array(total)
+  const value = new Float64Array(total)
+  let end = 0
+  const sparse = rows.map((r, i) => {
+    const start = end
+    let input = 0
     for (const [name, s] of spread) {
-      at.push(index.get(name)!)
-      value.push(standard(r.facts.get(name) ?? 0, s.mean, s.scale))
+      at[end] = input++
+      value[end++] = standard(r.facts.get(name) ?? 0, s.mean, s.scale)
     }
-    const by = shrink(r.words)
-    for (const [word, n] of r.words) {
-      const i = index.get(word)
-      if (i === undefined) continue
-      at.push(i)
-      value.push(n * rarity.get(word)! * by)
-    }
-    return { at: Uint32Array.from(at), value: Float64Array.from(value) }
+    r.at.forEach((word, k) => {
+      if (!place[word]) return
+      at[end] = place[word]! - 1
+      value[end++] = weigh(r.times[k]!) * rarity[word]! * r.by
+    })
+    return { at: at.subarray(start, start + used[i]!), value: value.subarray(start, start + used[i]!) }
   })
-  const w = regression(sparse, yes, index.size, strength)
+  const size = spread.size + kept.length
+  const w = regression(sparse, yes, size, strength)
+  for (const word of kept) {
+    const weight = w[place[word]! - 1]!
+    if (Math.abs(weight) > 1e-4) words[word] = weight * rarity[word]!
+  }
   return {
-    bias: w[index.size]!,
-    facts: Object.fromEntries([...spread].map(([name, s]) => [name, [s.mean, s.scale, w[index.get(name)!]!]])),
-    words: Object.fromEntries([...rarity].flatMap(([word, r]) => (Math.abs(w[index.get(word)!]!) > 1e-4 ? [[word, w[index.get(word)!]! * r]] : []))),
+    bias: w[size]!,
+    facts: Object.fromEntries([...spread].map(([name, s], i) => [name, [s.mean, s.scale, w[i]!]])),
+    words,
   }
 }
 
@@ -240,14 +303,19 @@ function shrink(counts: Map<string, number>) {
   return 1 / Math.sqrt(length || 1)
 }
 
-function score(head: Weights, row: Pick<Seen, "facts" | "words">) {
+/** What the bias and the facts say. The words add to it. */
+function base(head: Pick<Head, "bias" | "facts">, facts: Map<string, number>) {
   let sum = head.bias
   for (const name in head.facts) {
     const [mean, scale, weight] = head.facts[name]!
-    sum += weight * standard(row.facts.get(name) ?? 0, mean, scale)
+    sum += weight * standard(facts.get(name) ?? 0, mean, scale)
   }
-  const by = shrink(row.words)
-  for (const [word, n] of row.words) sum += (head.words[word] ?? 0) * n * by
+  return sum
+}
+
+function score(head: Weights, row: Seen) {
+  let sum = base(head, row.facts)
+  for (let k = 0; k < row.at.length; k++) sum += head.words[row.at[k]!]! * weigh(row.times[k]!) * row.by
   return sum
 }
 
@@ -284,12 +352,12 @@ function folds(rows: ReadonlyArray<Seen>) {
 }
 
 /** Scores for every row from a head trained without that row's fold. */
-function crossed(rows: ReadonlyArray<Seen>, fold: ReadonlyArray<number>, inputs: Inputs, strength: number) {
+function crossed(rows: ReadonlyArray<Seen>, list: ReadonlyArray<string>, fold: ReadonlyArray<number>, inputs: Inputs, strength: number) {
   const out = new Array<number>(rows.length).fill(0)
   for (let f = 0; f < FOLDS; f++) {
     const rest = rows.filter((_, i) => fold[i] !== f)
     if (rest.length === rows.length || !rest.length) continue
-    const head = fitOn(rest, inputs, strength)
+    const head = fitOn(rest, list, inputs, strength)
     rows.forEach((r, i) => fold[i] === f && (out[i] = score(head, r)))
   }
   return out
@@ -297,16 +365,14 @@ function crossed(rows: ReadonlyArray<Seen>, fold: ReadonlyArray<number>, inputs:
 
 /** Mean loss per group: one long session counts once. */
 function groupLoss(rows: ReadonlyArray<Seen>, scores: ReadonlyArray<number>) {
-  const by = new Map<string, number[]>()
-  rows.forEach((r, i) => by.set(r.group, [...(by.get(r.group) ?? []), logloss(scores[i]!, r.yes)]))
-  return new Map([...by].map(([group, xs]) => [group, xs.reduce((a, b) => a + b, 0) / xs.length]))
+  const by = Map.groupBy(rows.keys(), (i) => rows[i]!.group)
+  return new Map([...by].map(([group, all]) => [group, all.reduce((sum, i) => sum + logloss(scores[i]!, rows[i]!.yes), 0) / all.length]))
 }
 
 const average = (xs: ReadonlyArray<number>) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length)
 
 export function train(type: string, rows: ReadonlyArray<Row>): Head {
-  const omitTask = spec(type).omitTask
-  const seen = rows.map((r) => ({ yes: r.yes, group: r.group, facts: facts(r.state), words: words(r.state, omitTask) }))
+  const { seen, list } = index(rows, spec(type).omitTask)
   const fold = folds(seen)
   const yes = seen.map((r) => r.yes)
   const tried: Record<string, Tried> = {}
@@ -314,7 +380,7 @@ export function train(type: string, rows: ReadonlyArray<Row>): Head {
   for (const inputs of INPUTS) {
     let mine: { strength: number; losses: Map<string, number>; loss: number; auc: number } | undefined
     for (const strength of inputs === "rule" ? [1] : STRENGTHS) {
-      const scores = crossed(seen, fold, inputs, strength)
+      const scores = crossed(seen, list, fold, inputs, strength)
       const losses = groupLoss(seen, scores)
       const loss = average([...losses.values()])
       if (!mine || loss < mine.loss) mine = { strength, losses, loss, auc: auc(scores, yes) }
@@ -329,9 +395,12 @@ export function train(type: string, rows: ReadonlyArray<Row>): Head {
     const noise = Math.sqrt(average(gains.map((g) => (g - gain) ** 2)) / Math.max(1, gains.length - 1))
     if (gain > 1.64 * noise) best = { inputs, ...mine! }
   }
+  const fitted = fitOn(seen, list, best!.inputs, best!.strength)
   return {
     inputs: best!.inputs,
-    ...fitOn(seen, best!.inputs, best!.strength),
+    bias: fitted.bias,
+    facts: fitted.facts,
+    words: Object.fromEntries(list.flatMap((word, i) => (fitted.words[i] ? [[word, fitted.words[i]]] : []))),
     n: rows.length,
     yes: yes.filter(Boolean).length,
     groups: new Set(rows.map((r) => r.group)).size,
@@ -341,7 +410,13 @@ export function train(type: string, rows: ReadonlyArray<Row>): Head {
 
 /** The probability of "yes". */
 export function answer(type: string, head: Head, state: DecisionState) {
-  return sigmoid(score(head, { facts: facts(state), words: head.inputs === "rule" || head.inputs === "facts" ? new Map() : words(state, spec(type).omitTask) }))
+  let sum = base(head, facts(state))
+  if (head.inputs === "words" || head.inputs === "facts+words") {
+    const said = words(state, spec(type).omitTask)
+    const by = shrink(said)
+    for (const [word, n] of said) sum += (head.words[word] ?? 0) * n * by
+  }
+  return sigmoid(sum)
 }
 
 // ---- the model file ----

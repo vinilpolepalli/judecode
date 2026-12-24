@@ -21,22 +21,26 @@ export function currentModel(catalog: Catalog, selection: Selection) {
 
 export function configOptions(catalog: Catalog, selection: Selection): SessionConfigOption[] {
   const model = currentModel(catalog, selection)
-  const variants = findModel(catalog.models, model)?.variants.map((variant) => variant.id) ?? []
+  const variants = (model && findModel(catalog.models, model)?.variants.map((variant) => variant.id)) ?? []
   return [
-    {
-      id: "model",
-      name: "Model",
-      category: "model",
-      type: "select",
-      currentValue: advertisedModel(model),
-      options: catalog.models
-        .toSorted((a, b) => Order.String(a.providerID, b.providerID) || a.name.localeCompare(b.name))
-        .map((item) => ({
-          value: advertisedModel(item),
-          name: `${catalog.providerNames.get(item.providerID) ?? item.providerID} / ${item.name}`,
-        })),
-    },
-    ...(variants.length > 0
+    ...(model
+      ? [
+          {
+            id: "model",
+            name: "Model",
+            category: "model",
+            type: "select",
+            currentValue: advertisedModel(model),
+            options: catalog.models
+              .toSorted((a, b) => Order.String(a.providerID, b.providerID) || a.name.localeCompare(b.name))
+              .map((item) => ({
+                value: advertisedModel(item),
+                name: `${catalog.providerNames.get(item.providerID) ?? item.providerID} / ${item.name}`,
+              })),
+          } satisfies SessionConfigOption,
+        ]
+      : []),
+    ...(model && variants.length > 0
       ? [
           {
             id: "effort",
@@ -89,7 +93,7 @@ export const resolveChange = Effect.fnUntraced(function* (
     case "model":
       return { model: yield* requireModel(catalog, value, current) }
     case "effort": {
-      const model = findModel(catalog.models, current)
+      const model = current && findModel(catalog.models, current)
       if (!model || (value !== DEFAULT_VARIANT_VALUE && !model.variants.some((variant) => variant.id === value)))
         return yield* new ACPError.InvalidEffortError({ effort: value })
       return { model: { ...current, variant: Model.VariantID.make(value) } }
@@ -119,7 +123,7 @@ export function parseModelSelection(value: string, models: ReadonlyArray<Model.I
   return { providerID: Provider.ID.make(value.slice(0, providerEnd)), id: Model.ID.make(value.slice(providerEnd + 1)) }
 }
 
-const requireModel = Effect.fnUntraced(function* (catalog: Catalog, value: string, current: Model.Ref) {
+const requireModel = Effect.fnUntraced(function* (catalog: Catalog, value: string, current: Model.Ref | undefined) {
   const selected = parseModelSelection(value, catalog.models)
   const model = findModel(catalog.models, selected)
   if (!model) return yield* new ACPError.InvalidModelError({ providerId: selected.providerID, modelId: value })
@@ -127,7 +131,7 @@ const requireModel = Effect.fnUntraced(function* (catalog: Catalog, value: strin
   if (selected.variant && !selectedVariant) return yield* new ACPError.InvalidEffortError({ effort: selected.variant })
   const variant =
     selectedVariant?.id ??
-    (current.providerID === model.providerID &&
+    (current?.providerID === model.providerID &&
     current.id === model.id &&
     (current.variant === DEFAULT_VARIANT_VALUE || model.variants.some((variant) => variant.id === current.variant))
       ? current.variant

@@ -3,13 +3,15 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { db } from "../db.ts"
-import { ensure, packageDir, selfCommand } from "../home.ts"
+import { waiting } from "../chats/learn.ts"
+import { ensure, packageDir, paths, selfCommand } from "../home.ts"
 import { PRICES } from "../prices.ts"
 import * as Dataset from "./dataset.ts"
 import * as Gate from "./gate.ts"
 import * as Heads from "./heads.ts"
 import { join } from "./joiner.ts"
 import * as Model from "./model.ts"
+import { readProgress } from "./progress.ts"
 import * as Policy from "./policy.ts"
 import { needsServer, review } from "./router.ts"
 import * as Store from "./store.ts"
@@ -20,9 +22,11 @@ import { SEED, spec } from "./types.ts"
  * a challenger (a head per yes/no type in this process, and one LoRA under memory limits for the others), gate it per type against the champion and against "agent decides" with the
  * rule pre-registered before the holdout is scored, promote atomically, and review shadow checks (rollback).
  *
- * `judecode daemon start` runs cycles in the background: a launchd user agent on a Mac where launchd works (it runs
- * only when the Mac is idle and on AC power, and pauses under load), or a supervised loop with a pid file elsewhere
- * (the same conditions, checked by the loop). `judecode daemon cycle` runs one cycle now.
+ * `judecode daemon start` runs this in the background: a launchd user agent on a Mac where launchd works, or a
+ * supervised loop with a pid file elsewhere. The heads train in seconds, so they follow new sessions as they come, also
+ * while the agent works: a low-priority process of its own (pass.ts) looks every few minutes. A cycle with the LoRA
+ * takes the GPU for minutes, so that one waits until the computer is idle and on AC power. `judecode daemon cycle` runs
+ * one whole cycle now.
  */
 
 export interface CycleResult {
@@ -34,12 +38,12 @@ export interface CycleResult {
   readonly seconds: number
 }
 
-function lock() {
-  const file = Policy.paths().lock
+export function lock(name: "cycle" | "pass" = "cycle") {
+  const file = path.join(Policy.dir(), `${name}.lock`)
   ensure(Policy.dir())
   try {
-    const stat = fs.statSync(file)
-    if (Date.now() - stat.mtimeMs < 6 * 3600_000) return undefined
+    const held = Number(fs.readFileSync(file, "utf8"))
+    if (Date.now() - fs.statSync(file).mtimeMs < 6 * 3600_000 && alive(held)) return undefined
     fs.rmSync(file)
   } catch {}
   try {
@@ -56,13 +60,54 @@ function nextName() {
   return `decide-v${n + 1}`
 }
 
-function lastCycle() {
+export interface Cycled extends CycleResult {
+  readonly t: string
+  readonly labelled?: Record<string, number>
+  /** It trained only the heads. */
+  readonly light?: boolean
+}
+
+/** The newest cycle that matches. */
+export function lastCycle(matches: (cycle: Cycled) => boolean = () => true) {
   try {
-    const lines = fs.readFileSync(Policy.paths().cycles, "utf8").trim().split("\n")
-    return JSON.parse(lines.at(-1)!) as { labelled?: Record<string, number> }
+    return fs.readFileSync(Policy.paths().cycles, "utf8").trim().split("\n").map((line) => JSON.parse(line) as Cycled).findLast(matches)
   } catch {
     return undefined
   }
+}
+
+/**
+ * A type is trained and tested again once it has a tenth more labelled records than at its last test. Testing after
+ * every session would let a model that is no better pass by luck sooner or later.
+ */
+const MORE = 0.1
+const MORE_AT_LEAST = 10
+
+/** Per head type with a dataset's worth of records: how many more it needs before the next training. */
+export function untilNext(labelled = labelledCounts()) {
+  const tested = lastCycle((c) => Boolean(c.name))?.labelled ?? {}
+  return Object.fromEntries(
+    Object.entries(labelled).flatMap(([type, n]) => {
+      const min = Policy.config().minRecords[type] ?? spec(type).minRecords
+      if (!spec(type).head) return []
+      const next = tested[type] !== undefined && tested[type] >= min ? tested[type] + Math.max(MORE_AT_LEAST, Math.ceil(tested[type] * MORE)) : min
+      return [[type, Math.max(0, next - n)]]
+    }),
+  )
+}
+
+/** Kept of past cycles, next to the model in use. Only the newest keeps its records: they are copies of your sessions. */
+const KEEP = 5
+
+function prune() {
+  const champion = Policy.read().champion
+  const models = Policy.paths().models
+  const inUse = new Set([champion?.heads, champion?.adapter].flatMap((file) => (file ? [path.basename(path.dirname(file))] : [])))
+  const names = fs.readdirSync(models).filter((d) => /^decide-v\d+$/.test(d)).sort((a, b) => Number(b.slice(8)) - Number(a.slice(8)))
+  names.forEach((name, i) => {
+    if (i >= KEEP && !inUse.has(name)) fs.rmSync(path.join(models, name), { recursive: true, force: true })
+    else if (i) for (const part of ["dataset", "scores"]) fs.rmSync(path.join(models, name, part), { recursive: true, force: true })
+  })
 }
 
 const rowOf = (e: Dataset.Example): Heads.Row[] => (e.state ? [{ id: e.id, group: e.group, state: e.state, yes: e.targets[0] === "yes" }] : [])
@@ -86,35 +131,45 @@ function tierPrices() {
   return { cheap: price(meta.cheap), frontier: price(meta.frontier) }
 }
 
-export async function cycle(options: { force?: boolean; settleMs?: number; iters?: number; log?: (line: string) => void } = {}): Promise<CycleResult> {
+/** How far back a light cycle looks for sessions whose outcome shows only now. */
+const RECENT_MS = 14 * 24 * 3600_000
+/** A light cycle learns from this many of the latest records per type, so a long history costs no more than this. */
+const NEWEST = 10_000
+
+/** `light` trains only the heads, once there is enough that is new: seconds of one core, no GPU and no server. */
+export async function cycle(options: { force?: boolean; light?: boolean; settleMs?: number; iters?: number; log?: (line: string) => void } = {}): Promise<CycleResult> {
   const say = options.log ?? (() => {})
   const started = Date.now()
   const done = (r: Omit<CycleResult, "seconds">): CycleResult => {
     const result = { ...r, seconds: Math.round((Date.now() - started) / 1000) }
-    fs.appendFileSync(Policy.paths().cycles, JSON.stringify({ t: new Date().toISOString(), ...result, labelled: labelledCounts() }) + "\n")
+    // A light cycle looks every few minutes; only those that trained are worth a line.
+    if (!options.light || r.name) fs.appendFileSync(Policy.paths().cycles, JSON.stringify({ t: new Date().toISOString(), ...(options.light ? { light: true } : {}), ...result, labelled: labelledCounts() }) + "\n")
     return result
   }
   const release = lock()
   if (!release) return { skipped: "another cycle holds the lock", seconds: 0 }
   try {
     // 1. mine
-    const joined = join({ settleMs: options.settleMs })
+    const joined = join({ settleMs: options.settleMs, since: options.light ? Date.now() - RECENT_MS : undefined })
     say(`mine: ${joined.labelled} records labelled from outcomes (${joined.checked} checked)`)
     // Rollback review runs every cycle, whether or not a challenger trains.
     for (const [type, t] of Object.entries(Policy.read().types)) if (t.enabled) review(type)
 
-    const before = lastCycle()?.labelled
     const now = labelledCounts()
-    if (!options.force && before && JSON.stringify(before) === JSON.stringify(now)) return done({ skipped: "no new labelled records since the last cycle" })
+    if (!options.force) {
+      const before = lastCycle((c) => !c.light)?.labelled
+      if (options.light ? !Object.values(untilNext(now)).some((n) => n === 0) : before && JSON.stringify(before) === JSON.stringify(now))
+        return done({ skipped: options.light ? "not enough new labelled records yet" : "no new labelled records since the last cycle" })
+    }
 
     // 2. datasets
     const name = nextName()
     const dir = ensure(path.join(Policy.paths().models, name))
-    const built = Dataset.build(path.join(dir, "dataset"))
+    const built = Dataset.build(path.join(dir, "dataset"), { newest: options.light ? NEWEST : undefined })
     const enough = Object.entries(built.types).filter(([, t]) => t.eligible).map(([type]) => type)
     const heads = enough.filter((t) => spec(t).head)
     // The LoRA takes minutes of GPU time: only when a type it serves can change what the agent does.
-    const others = enough.filter((t) => !spec(t).head)
+    const others = options.light ? [] : enough.filter((t) => !spec(t).head)
     const adapted = others.some((t) => !SEED[t] || SEED[t]!.lever) ? others : []
     const eligible = [...heads, ...adapted]
     say(`dataset: ${Object.entries(built.types).map(([t, s]) => `${t} ${s.labelled}/${s.min}${s.eligible ? "" : " (not enough)"}`).join(", ")}`)
@@ -139,7 +194,9 @@ export async function cycle(options: { force?: boolean; settleMs?: number; iters
         created: new Date().toISOString(),
         types: Object.fromEntries(heads.map((t) => [t, Heads.train(t, Gate.readExamples(path.join(dir, "dataset", "heads", `${t}.jsonl`)).flatMap(rowOf))])),
       }
-      Heads.write(headFile, model)
+      const championHeads = Heads.read(policy.champion?.heads)
+      // A type that is not trained this time keeps the head it has.
+      Heads.write(headFile, { ...model, types: { ...championHeads?.types, ...model.types } })
       for (const [t, h] of Object.entries(model.types))
         say(`train: ${t} reads ${h.inputs === "rule" ? "nothing (a fixed rule)" : h.inputs} (${h.n} records, ${h.groups} sessions or tasks; ${Object.entries(h.tried).map(([i, r]) => `${i} ${r.loss.toFixed(3)}`).join(", ")})`)
       if (adapted.length) {
@@ -158,7 +215,6 @@ export async function cycle(options: { force?: boolean; settleMs?: number; iters
       say("score: challenger on validation and the sealed holdout")
       if (adapted.length) Model.score({ jobs: jobs("challenger"), adapter, log })
       const hasAdapter = Boolean(policy.champion && fs.existsSync(path.join(policy.champion.adapter, "adapters.safetensors")))
-      const championHeads = Heads.read(policy.champion?.heads)
       const champion = policy.champion && (hasAdapter || championHeads) ? policy.champion : undefined
       if (champion) {
         say(`score: champion ${champion.name} on the same records`)
@@ -224,13 +280,13 @@ export async function cycle(options: { force?: boolean; settleMs?: number; iters
       }
       const challenger = results("challenger")
       const championResults = champion ? results("champion") : undefined
-      const on = Object.entries(policy.types).filter(([, t]) => t.enabled).map(([type]) => type)
+      const on = Object.entries(policy.types).filter(([type, t]) => t.enabled && (!options.light || eligible.includes(type))).map(([type]) => type)
       const comparison = Gate.compare(challenger, championResults, on)
 
       // 7. promote atomically: one policy write switches the champion and every type's thresholds together
       const next = Policy.read()
       const winner = comparison.promote ? challenger : championResults
-      if (comparison.promote) next.champion = { name, adapter: adapted.length ? adapter : "", base: Policy.config().base, created: new Date().toISOString(), ...(heads.length ? { heads: headFile } : {}) }
+      if (comparison.promote) next.champion = { name, adapter: adapted.length ? adapter : (policy.champion?.adapter ?? ""), base: adapted.length ? Policy.config().base : (policy.champion?.base ?? Policy.config().base), created: new Date().toISOString(), heads: headFile }
       if (winner)
         for (const [type, r] of Object.entries(winner)) {
           const was = next.types[type]
@@ -245,7 +301,7 @@ export async function cycle(options: { force?: boolean; settleMs?: number; iters
             gate: { model: comparison.promote ? name : champion?.name, ...strip(r) },
             since: enabled && !was?.enabled ? new Date().toISOString() : was?.since,
             reason: enabled ? undefined : r.pass ? (lever ? was?.reason : "gate passed; no lever in the loop yet") : `gate: ${r.reasons.join("; ")}`,
-            notice: enabled && !was?.enabled && spec(type).notice ? "pending" : was?.notice,
+            notice: enabled && !was?.enabled && spec(type).notice && Policy.acts(type) ? "pending" : was?.notice,
             message: spec(type).notice ?? `Jude now decides ${type.replace(/_/g, " ")}.`,
           }
           if (enabled !== Boolean(was?.enabled)) Policy.event(enabled ? "on" : "off", { type, model: next.champion?.name, gate: strip(r) })
@@ -261,10 +317,11 @@ export async function cycle(options: { force?: boolean; settleMs?: number; iters
       say(`gate: ${comparison.promote ? `PROMOTED ${name}` : `kept ${champion?.name ?? "no model"}: ${comparison.reasons.join("; ")}`}`)
       const types = Object.fromEntries(Object.entries(challenger).map(([t, r]) => [t, { ...strip(r), on: Boolean(Policy.read().types[t]?.enabled) } as Gate.TypeResult & { on: boolean }]))
       if (!comparison.promote) fs.rmSync(path.join(adapter, "data"), { recursive: true, force: true })
+      prune()
       return done({ name, promoted: comparison.promote, types, reasons: comparison.reasons })
     } finally {
       // 8. serve again if anything is ON (or it was serving before)
-      if (serving || needsServer()) await Model.startServer().catch((e) => say(`server: ${e}`))
+      if (serving || (!options.light && needsServer())) await Model.startServer().catch((e) => say(`server: ${e}`))
     }
   } finally {
     release()
@@ -275,7 +332,7 @@ const strip = (r: Gate.TypeResult & { calibration?: Gate.Calibration }) => ({ ..
 const mapStrip = (m: Record<string, Gate.TypeResult>) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, strip(v)]))
 
 function labelledCounts() {
-  return Object.fromEntries(Store.counts().map((c) => [c.type, c.labelled]))
+  return Object.fromEntries(Dataset.counts().map((c) => [c.type, c.labelled]))
 }
 
 function report(name: string, gate: Record<string, any>, policy: Policy.Policy) {
@@ -309,7 +366,7 @@ function report(name: string, gate: Record<string, any>, policy: Policy.Policy) 
   ].join("\n")
 }
 
-// ---- conditions: idle, on AC power, not under load ----
+// ---- conditions for a cycle with the LoRA: idle, on AC power, not under load ----
 
 export function onAC() {
   if (process.platform !== "darwin") return true
@@ -427,7 +484,7 @@ export async function start() {
   const existing = loopPid()
   if (existing) return { mode: m, pid: existing, already: true }
   const out = fs.openSync(Policy.paths().log, "a")
-  const child = Bun.spawn([...launcher(), "daemon", "run"], { stdout: out, stderr: out, stdin: "ignore", env: { ...process.env, JUDE_DAEMON_CHILD: "1" } })
+  const child = Bun.spawn(lowPriority([...launcher(), "daemon", "run"]), { stdout: out, stderr: out, stdin: "ignore", env: { ...process.env, JUDE_DAEMON_CHILD: "1" } })
   child.unref()
   fs.closeSync(out)
   fs.writeFileSync(Policy.paths().pid, String(child.pid))
@@ -443,20 +500,23 @@ export async function stop() {
     fs.rmSync(plistPath(), { force: true })
     stopped = "launchd agent removed"
   }
-  const pid = loopPid()
-  if (pid) {
+  // First the loop, which would start another pass, then a pass that setup left running.
+  for (const [name, pid] of [["loop", loopPid()], ["pass", passing()]] as const) {
+    if (!pid) continue
     process.kill(pid, "SIGTERM")
     for (let i = 0; i < 40 && alive(pid); i++) await Bun.sleep(250)
-    stopped = `loop pid ${pid}`
+    stopped = `${name} pid ${pid}`
   }
   fs.rmSync(Policy.paths().pid, { force: true })
   const server = await Model.stopServer()
   return { mode: m, stopped, server }
 }
 
+export const running = (m = mode()) => (m === "launchd" ? fs.existsSync(plistPath()) : Boolean(loopPid()))
+
 export async function status() {
   const m = mode()
-  const loaded = m === "launchd" ? fs.existsSync(plistPath()) : Boolean(loopPid())
+  const loaded = running(m)
   const server = await Model.health()
   let last: Record<string, unknown> | undefined
   try {
@@ -465,33 +525,93 @@ export async function status() {
   return { mode: m, running: loaded, pid: loopPid(), improver: Policy.improverOn(), server: server ?? null, conditions: conditions(), last }
 }
 
-/** The daemon's loop: keep the decision server up while any type is ON, and run a cycle when conditions allow. */
+/** The pid of a running pass, which writes its progress down. */
+function passing() {
+  const pid = readProgress()?.pid
+  return pid && pid !== process.pid && alive(pid) ? pid : undefined
+}
+
+/** The same command where it can't get in the way: on a Mac the efficiency cores and slow disk access, elsewhere nice. */
+export function lowPriority(command: string[]) {
+  if (process.platform === "darwin" && fs.existsSync("/usr/sbin/taskpolicy")) return ["/usr/sbin/taskpolicy", "-b", ...command]
+  return process.platform === "win32" ? command : ["nice", "-n", "19", ...command]
+}
+
+/** Whether a type outside this process's heads could train now: only those need the GPU, and an idle computer. */
+function heavyWork() {
+  return Dataset.counts().some((c) => !spec(c.type).head && (!SEED[c.type] || SEED[c.type]!.lever) && c.labelled >= (Policy.config().minRecords[c.type] ?? spec(c.type).minRecords))
+}
+
+/** When the call log or a session file last changed. */
+function lastChange() {
+  const log = paths().db
+  const files = [log, `${log}-wal`, ...(Policy.learningOn() ? waiting().map((t) => t.path) : [])]
+  return Math.max(0, ...files.map((file) => fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0))
+}
+
+const HEAVY_EVERY_MS = 30 * 60_000
+/** A pass is followed by at least this many times the processor time it took, however much there is to learn. */
+const REST = 20
+/** The last thing a change can lead to: whether an edit was kept is read this long after it was made. */
+const SETTLED_MS = 15 * 60_000
+
+/**
+ * The daemon's loop: keep the decision server up while any type needs it, look for something new to learn from every
+ * few minutes, and train the LoRA when conditions allow.
+ */
 export async function runLoop(options: { intervalS?: number; once?: boolean } = {}) {
-  const interval = (options.intervalS ?? Number(process.env.JUDE_DAEMON_INTERVAL_S ?? 1800)) * 1000
+  const interval = (options.intervalS ?? Number(process.env.JUDE_DAEMON_INTERVAL_S ?? 120)) * 1000
+  let child: Bun.Subprocess | undefined
   let stopping = false
   const quit = async () => {
     stopping = true
+    child?.kill("SIGTERM")
     await Model.stopServer().catch(() => undefined)
     fs.rmSync(Policy.paths().pid, { force: true })
     process.exit(0)
   }
   process.on("SIGTERM", quit)
   process.on("SIGINT", quit)
-  const line = (text: string) => console.log(`${new Date().toISOString()} ${text}`)
+  let said = ""
+  const line = (text: string) => {
+    if (text !== said) console.log(`${new Date().toISOString()} ${text}`)
+    said = text
+  }
+  let looked = 0
+  let checked = 0
+  let heavy = false
   while (!stopping) {
+    let took = 0
     try {
       if (needsServer() && !(await Model.health())) await Model.startServer().then(() => line("decision server started"))
-      const c = conditions()
       if (!Policy.improverOn()) line("improver off (judecode config improver on)")
-      else if (!c.ok && process.env.JUDE_DAEMON_IGNORE_CONDITIONS !== "1") line(`waiting: ${JSON.stringify(c)}`)
       else {
-        const r = await cycle({ log: line })
-        line(`cycle: ${r.skipped ?? (r.promoted ? `promoted ${r.name}` : `kept champion (${r.reasons?.join("; ")})`)} in ${r.seconds}s`)
+        const started = Date.now()
+        if (looked < lastChange() + SETTLED_MS + interval) {
+          child = Bun.spawn(lowPriority([...launcher(), "daemon", "pass"]), { stdin: "ignore", stdout: "inherit", stderr: "inherit" })
+          await child.exited
+          took = Number(child.resourceUsage()?.cpuTime.total ?? 0) / 1000
+          child = undefined
+          looked = started
+        }
+        if (Date.now() - checked >= HEAVY_EVERY_MS) {
+          checked = Date.now()
+          heavy = heavyWork()
+        }
+        if (heavy) {
+          const c = conditions()
+          if (!c.ok && process.env.JUDE_DAEMON_IGNORE_CONDITIONS !== "1") line("training on the GPU waits until this computer is idle and on AC power")
+          else {
+            heavy = false
+            const r = await cycle({ log: line })
+            line(`cycle: ${r.skipped ?? (r.promoted ? `promoted ${r.name}` : `kept champion (${r.reasons?.join("; ")})`)} in ${r.seconds}s`)
+          }
+        }
       }
     } catch (error) {
       line(`cycle failed: ${error instanceof Error ? error.message : String(error)}`)
     }
     if (options.once) break
-    await Bun.sleep(interval)
+    await Bun.sleep(Math.max(interval, took * REST))
   }
 }

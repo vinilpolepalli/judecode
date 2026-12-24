@@ -24,8 +24,37 @@ env:
   TAG: ${{ github.event.inputs.tag || github.ref_name }}
 
 jobs:
+  ui:
+    # The terminal UI, a Rust program (packages/pager). Linux builds all three; the Mac program comes out ad-hoc signed.
+    name: ui ${{ matrix.target }}
+    strategy:
+      matrix:
+        target: [darwin-arm64, linux-x64, linux-arm64]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+          sparse-checkout: packages/pager
+
+      - run: |
+          sudo apt-get update && sudo apt-get install -y protobuf-compiler
+          pip install --user "ziglang==0.17.1" "cargo-zigbuild==0.25.1"
+          echo "$HOME/.local/bin" >>"$GITHUB_PATH"
+
+      - run: |
+          packages/pager/prepare.sh "$RUNNER_TEMP/ui"
+          JUDECODE_VERSION="${TAG#v}" packages/pager/build.sh "$RUNNER_TEMP/ui" ${{ matrix.target }} judecode-tui-${{ matrix.target }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ui-${{ matrix.target }}
+          path: judecode-tui-*
+          if-no-files-found: error
+
   build:
     # Bun builds all three platforms from one machine; the Mac program comes out ad-hoc signed.
+    needs: ui
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -38,7 +67,13 @@ jobs:
 
       - run: bun install --frozen-lockfile
 
-      - run: sh script/release.sh "$TAG"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ui-*
+          path: ui
+          merge-multiple: true
+
+      - run: JUDECODE_TUI_DIR="$PWD/ui" sh script/release.sh "$TAG"
 
       - uses: actions/upload-artifact@v4
         with:

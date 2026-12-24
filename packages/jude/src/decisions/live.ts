@@ -80,6 +80,8 @@ interface Live {
   nextTool?: string
   retry?: { id: string; failed: ToolEvent }
   rank: Record<string, string>
+  /** The candidate files are still being worked out. */
+  ranking?: Promise<unknown>
   nudged: number
   /** task_tier: the session's own model, the provider's tier list, and the tier this session runs on now. */
   defaultModel?: string
@@ -200,7 +202,13 @@ export async function onStep(input: { session: string; providerID: string; model
     const st = state(s)
     const base = { session: input.session, step: s.step }
 
-    if (s.step === 1 && s.turn <= 1) emitRank(s, base)
+    if (s.step === 1 && s.turn <= 1) {
+      const ranking = safe("rank", () => emitRank(s, base))
+      s.ranking = ranking
+      void ranking.then(() => {
+        if (s.ranking === ranking) s.ranking = undefined
+      })
+    }
 
     const lastEvent = s.events.at(-1)
     if (s.step > 1 && lastEvent && !lastEvent.ok)
@@ -423,11 +431,12 @@ function finishStops(s: Live) {
   }
 }
 
-const real = (p: string) => {
+/** The path with links followed, also for a file that is not there yet or not any more. */
+const real = (p: string): string => {
   try {
     return fs.realpathSync(p)
   } catch {
-    return p.replace(/^\/tmp\//, "/private/tmp/").replace(/^\/var\//, "/private/var/")
+    return path.dirname(p) === p ? p : path.join(real(path.dirname(p)), path.basename(p))
   }
 }
 const rel = (cwd: string, file: string) => (path.isAbsolute(file) ? path.relative(real(cwd), real(file)) : file).replace(/^\.\//, "")
@@ -650,10 +659,11 @@ function taskFromLog(session: string) {
 const SOURCE = /\.(py|ts|tsx|js|jsx|mjs|go|rs|rb|java|kt|swift|c|cc|cpp|h|hpp|cs|php|scala|ex|exs)$/
 const isTest = (f: string) => /(^|\/)(tests?|__tests__|spec)(\/|$)|(^|\/)test_[^/]+$|_test\.\w+$|\.(test|spec)\.\w+$/.test(f)
 
-function git(cwd: string, args: string[]) {
+async function git(cwd: string, args: string[]) {
   if (!fs.existsSync(cwd)) return ""
-  const result = Bun.spawnSync(["git", ...args], { cwd, stdout: "pipe", stderr: "ignore" })
-  return result.exitCode === 0 ? result.stdout.toString() : ""
+  const child = Bun.spawn(["git", ...args], { cwd, env: process.env, stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout: 10_000 })
+  const text = await new Response(child.stdout).text()
+  return (await child.exited) === 0 ? text : ""
 }
 
 /** Identifiers the task names: code spans, calls and dotted names. */
@@ -666,16 +676,16 @@ export function identifiers(task: string) {
 }
 
 /** Ranked candidate files for a task: files that define the identifiers it names, then files whose paths match its words. */
-export function candidates(cwd: string, task: string, limit = 16) {
-  const files = git(cwd, ["ls-files"]).split("\n").filter((f) => SOURCE.test(f)).slice(0, 20000)
+export async function candidates(cwd: string, task: string, limit = 16) {
+  const files = (await git(cwd, ["ls-files"])).split("\n").filter((f) => SOURCE.test(f)).slice(0, 20000)
   const ids = identifiers(task)
   const words = new Set((task.toLowerCase().match(/[a-z][a-z0-9_]{2,}/g) ?? []).filter((w) => w.length > 3))
   const score = new Map<string, number>()
   const add = (f: string, n: number) => score.set(f, (score.get(f) ?? 0) + n)
   if (ids.length) {
-    const defs = git(cwd, ["grep", "-l", "-E", `(def|class|function|func|fn|const|let|var)\\s+(${ids.join("|")})\\b`])
+    const defs = await git(cwd, ["grep", "-l", "-E", `(def|class|function|func|fn|const|let|var)\\s+(${ids.join("|")})\\b`])
     for (const f of defs.split("\n").filter(Boolean)) add(f, 3)
-    const uses = git(cwd, ["grep", "-l", "-w", "-E", ids.join("|")])
+    const uses = await git(cwd, ["grep", "-l", "-w", "-E", ids.join("|")])
     for (const f of uses.split("\n").filter(Boolean)) add(f, 1)
   }
   for (const f of files) for (const part of f.toLowerCase().split(/[\/._-]+/)) if (words.has(part)) add(f, 0.5)
@@ -687,14 +697,17 @@ export function candidates(cwd: string, task: string, limit = 16) {
   }
 }
 
-function emitRank(s: Live, base: { session: string; step: number }) {
-  const c = candidates(s.cwd, s.task)
-  const st: DecisionState = { task: s.task, step: 0 }
+/** Runs beside the request, never before it: searching a large repository takes seconds. */
+async function emitRank(s: Live, base: { session: string; step: number }) {
+  const { rank, task } = s
+  const c = await candidates(s.cwd, task)
+  if (sessions.get(base.session) !== s) return
+  const st: DecisionState = { task, step: 0 }
   if (c.source.length >= 2) {
-    s.rank.files_to_read = Store.emit({ ...base, type: "files_to_read", kind: "rank", state: st, options: c.source, chooser: "agent" })!
-    s.rank.files_to_edit = Store.emit({ ...base, type: "files_to_edit", kind: "rank", state: st, options: c.source, chooser: "agent" })!
+    rank.files_to_read = Store.emit({ ...base, type: "files_to_read", kind: "rank", state: st, options: c.source, chooser: "agent" })!
+    rank.files_to_edit = Store.emit({ ...base, type: "files_to_edit", kind: "rank", state: st, options: c.source, chooser: "agent" })!
   }
-  if (c.tests.length >= 2) s.rank.tests_to_run = Store.emit({ ...base, type: "tests_to_run", kind: "rank", state: st, options: c.tests, chooser: "agent" })!
+  if (c.tests.length >= 2) rank.tests_to_run = Store.emit({ ...base, type: "tests_to_run", kind: "rank", state: st, options: c.tests, chooser: "agent" })!
 }
 
 /** Test files a test command names (pytest paths and node ids, jest/vitest/bun paths). */
@@ -712,9 +725,14 @@ function finishRank(s: Live) {
     const record = Store.get(id)
     if (record) Store.update(id, { choice: files.filter((f) => record.options.includes(f)), meta: { all: files.slice(0, 20) } })
   }
-  pick(s.rank.files_to_read, read)
-  pick(s.rank.files_to_edit, edited)
-  pick(s.rank.tests_to_run, tests)
+  const { rank } = s
+  const finish = () => {
+    pick(rank.files_to_read, read)
+    pick(rank.files_to_edit, edited)
+    pick(rank.tests_to_run, tests)
+  }
+  if (s.ranking) void s.ranking.then(finish)
+  else finish()
 }
 
 /** For tests. */

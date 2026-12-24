@@ -34,6 +34,7 @@ start=$(date +%s)
 has "it starts" "$(judecode --version)" "judecode v"
 [ $(($(date +%s) - start)) -le 2 ] && ok "at once" || fail "at once (the first start took $(($(date +%s) - start)) s)"
 has "help lists its commands" "$(judecode --help)" "setup, update, uninstall"
+[ "$("$data/factory/judecode-tui" --version)" = "$(judecode --version | sed 's/ v/ /')" ] && ok "the terminal UI starts and is of the same version" || fail "the terminal UI starts and is of the same version"
 
 echo "== first run"
 project="$HOME/smoke-project"
@@ -129,7 +130,7 @@ has "the same release is not installed twice" "$(judecode update)" "up to date"
 
 echo "== uninstall"
 judecode uninstall
-[ ! -e "$data/bin" ] && [ ! -e "$data/install.sh" ] && [ ! -e "$data/venv" ] && ok "the program is gone" || fail "the program is gone"
+[ ! -e "$data/bin" ] && [ ! -e "$data/factory" ] && [ ! -e "$data/install.sh" ] && [ ! -e "$data/venv" ] && ok "the program is gone" || fail "the program is gone"
 [ ! -e .claude ] && [ ! -e .mcp.json ] && ok "the add-on is gone from the project" || fail "the add-on is gone from the project"
 [ -f "$data/calls.db" ] && ok "your data stays without --purge" || fail "your data stays without --purge"
 ! grep -rqs "added by the judecode installer" "$HOME/.zshrc" "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.profile" && ok "the PATH line is gone" || fail "the PATH line is gone"

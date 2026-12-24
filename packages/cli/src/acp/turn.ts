@@ -195,6 +195,7 @@ export const make = Effect.fnUntraced(function* (input: {
       case "FormAsk":
         return Effect.gen(function* () {
           const capabilities = yield* Ref.get(input.capabilities)
+          if (capabilities.ownForms) return
           const requestedSchema = ACPElicitation.requestedSchema(output.form, capabilities)
           if (!requestedSchema) return yield* ACPElicitation.cancelUnshown(input.client, output.form)
           const elicitation = {
@@ -242,7 +243,8 @@ export const make = Effect.fnUntraced(function* (input: {
   const followBackground = Effect.fnUntraced(function* (turn: Turn) {
     while (true) {
       const folded = yield* advance(turn)
-      if (folded.terminal && !ACPTranslate.pending(folded.state)) return yield* asksSettled(turn.subscription)
+      if (folded.terminal && !turn.ctx.follow && !ACPTranslate.pending(folded.state))
+        return yield* asksSettled(turn.subscription)
     }
   })
 
@@ -335,7 +337,7 @@ export const make = Effect.fnUntraced(function* (input: {
     const close = Scope.close(turn.subscription.scope, Exit.void)
     if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)) return yield* close
     const state = yield* Ref.get(turn.state)
-    if (!ACPTranslate.pending(state)) {
+    if (!turn.ctx.follow && !ACPTranslate.pending(state)) {
       if (state.children.size > 0) backgrounds.set(attached, { state: turn.state })
       return yield* close
     }
@@ -374,7 +376,8 @@ export const make = Effect.fnUntraced(function* (input: {
       const used = state.usage ? TokenUsage.total(state.usage.last) : 0
       if (!used) return
       const catalog = yield* input.catalog.get(attached.cwd)
-      const model = findModel(catalog.models, currentModel(catalog, yield* Ref.get(attached.selection)))
+      const selected = currentModel(catalog, yield* Ref.get(attached.selection))
+      const model = selected && findModel(catalog.models, selected)
       if (!model?.limit.context) return
       const [info, subagents] = yield* Effect.all(
         [
@@ -414,6 +417,8 @@ export const make = Effect.fnUntraced(function* (input: {
           cwd: attached.cwd,
           start: prompt.start,
           childUpdates: capabilities.childSessionUpdates,
+          ...(capabilities.follow ? { follow: true } : {}),
+          toolProgress: capabilities.toolProgress,
           compaction: capabilities.compaction,
         },
         state,
@@ -446,9 +451,16 @@ export const make = Effect.fnUntraced(function* (input: {
     }),
     steer: Effect.fn("cli.acp.turn.steer")(function* (params) {
       const attached = yield* input.sessions.require(params.sessionId)
-      const active = yield* input.client.session.active().pipe(Effect.catch(ACPClient.classify))
-      if (!(attached.id in active)) return { outcome: "promptRequired", reason: "noRunningTurn" } as const
+      const { follow } = yield* Ref.get(input.capabilities)
+      const active = follow || (yield* input.client.session.active().pipe(Effect.catch(ACPClient.classify)))
+      if (active !== true && !(attached.id in active))
+        return { outcome: "promptRequired", reason: "noRunningTurn" } as const
       const prompt = yield* ACPPrompt.prepare(yield* input.catalog.get(attached.cwd), params.prompt)
+      // This client also shows turns it did not start, so the message may start one if the running turn has just ended.
+      if (follow) {
+        yield* submit(attached, prompt)
+        return { outcome: "injected" } as const
+      }
       yield* submitSynthetic(attached, prompt)
       // Without resume, a session that went idle after the check keeps the steer queued instead of starting a turn.
       yield* input.client.session
@@ -478,7 +490,8 @@ export const make = Effect.fnUntraced(function* (input: {
   } satisfies Interface
 })
 
-function subagentCost(client: OpenCodeClient, sessionID: Session.ID): Effect.Effect<number, ACPError.Error> {
+/** What the sessions below this one have cost. */
+export function subagentCost(client: OpenCodeClient, sessionID: Session.ID): Effect.Effect<number, ACPError.Error> {
   return Stream.paginate(undefined, (cursor: Session.ListCursor | undefined) =>
     client.session.list(cursor ? { cursor, limit: 100 } : { parentID: sessionID, limit: 100 }).pipe(
       Effect.catch(ACPClient.classify),

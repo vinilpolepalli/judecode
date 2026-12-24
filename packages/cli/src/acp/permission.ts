@@ -36,6 +36,8 @@ type Input = {
   readonly child?: ACPChild.Session
 }
 
+export const AskedMeta = "judecode/permission"
+
 const options: PermissionOption[] = [
   { optionId: "once", kind: "allow_once", name: "Allow once" },
   { optionId: "always", kind: "allow_always", name: "Always allow" },
@@ -68,6 +70,8 @@ export const ask = Effect.fnUntraced(function* (input: Input) {
       ...(input.child ? { _meta: ACPChild.meta(input.child) } : {}),
     },
     options,
+    // A script asks for each thing it does, and the tool call above is the whole script.
+    _meta: { [AskedMeta]: { action: input.event.data.action, resources: input.event.data.resources } },
   })
   const selected = result.outcome.outcome === "selected" ? result.outcome.optionId : undefined
   return selected === "once" || selected === "always" ? selected : "reject"

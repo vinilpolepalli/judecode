@@ -1,0 +1,25 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index d3aa3f76..6d40b2e3 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -5843,6 +5843,20 @@ dependencies = [
+  "simple_asn1",
+ ]
+ 
++[[package]]
++name = "judecode-tui"
++version = "0.2.0"
++dependencies = [
++ "anyhow",
++ "clap",
++ "tokio",
++ "xai-crash-handler",
++ "xai-grok-pager",
++ "xai-grok-pager-minimal",
++ "xai-grok-version",
++ "xai-tty-utils",
++]
++
+ [[package]]
+ name = "kamadak-exif"
+ version = "0.5.5"

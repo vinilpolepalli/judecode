@@ -634,6 +634,75 @@ describe("SessionModelTransport", () => {
     )
   })
 
+  test("gives up on a socket that takes a request and never answers, and stays on http after that", async () => {
+    const started = Deferred.makeUnsafe<void>()
+    const messages = queue<string | Uint8Array, AIError>()
+    const connector: WebSocketConnector = {
+      open: () =>
+        Effect.succeed({
+          sendText: () => Deferred.succeed(started, undefined),
+          messages: Stream.fromQueue(messages),
+          close: Queue.shutdown(messages),
+        }),
+    }
+
+    await runWithTestClock(
+      connector,
+      Effect.gen(function* () {
+        const transport = yield* SessionModelTransport.Service
+        const executor = transport.bind(session, undefined, undefined, 60_000)
+        const running = yield* collect(executor, exchange("mute")).pipe(Effect.forkChild({ startImmediately: true }))
+        yield* Deferred.await(started)
+        yield* Effect.yieldNow
+
+        yield* TestClock.adjust("60 seconds")
+        expect(yield* Effect.result(Fiber.join(running))).toMatchObject({
+          _tag: "Failure",
+          failure: {
+            isRetryable: true,
+            reason: { _tag: "Transport", code: "Timeout", message: expect.stringContaining("within 60 seconds") },
+          },
+        })
+        expect(yield* collect(executor, exchange("again"))).toEqual(["fallback:again"])
+      }),
+    )
+  })
+
+  test("waits past the answer limit once a socket has answered", async () => {
+    const started = Deferred.makeUnsafe<void>()
+    const messages = queue<string | Uint8Array, AIError>()
+    const connector: WebSocketConnector = {
+      open: () =>
+        Effect.succeed({
+          sendText: () => Deferred.succeed(started, undefined),
+          messages: Stream.fromQueue(messages),
+          close: Queue.shutdown(messages),
+        }),
+    }
+
+    await runWithTestClock(
+      connector,
+      Effect.gen(function* () {
+        const transport = yield* SessionModelTransport.Service
+        const item = exchange("thinking")
+        const running = yield* collect(transport.bind(session, undefined, undefined, 60_000), {
+          ...item,
+          driver: {
+            ...item.driver,
+            observe: (_create, frame) => Effect.succeed({ type: frame === "created" ? "frame" : "completed", frame }),
+          },
+        }).pipe(Effect.forkChild({ startImmediately: true }))
+        yield* Deferred.await(started)
+        yield* Queue.offer(messages, "created")
+        yield* Effect.yieldNow
+
+        yield* TestClock.adjust("10 minutes")
+        yield* Queue.offer(messages, "completed:thinking")
+        expect(yield* Fiber.join(running)).toEqual(["created", "completed:thinking"])
+      }),
+    )
+  })
+
   test("disables the idle timeout when chunkTimeout is false", async () => {
     const started = Deferred.makeUnsafe<void>()
     const messages = queue<string | Uint8Array, AIError>()

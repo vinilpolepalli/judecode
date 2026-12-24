@@ -334,7 +334,12 @@ export const ChatGPTPlugin = define({
           if (!chatgpt) return
           draft.compatibility = { ...draft.compatibility, supportsEffortUpdates: false }
           // Token sharing does not support native /responses/compact.
-          draft.settings = { ...draft.settings, compaction: { type: "summary" } }
+          draft.settings = {
+            ...draft.settings,
+            compaction: { type: "summary" },
+            // Without this, a model that nobody chose an effort for reasons for minutes without a sign of it.
+            ...(OpenAISubscriptionModels.reasons(draft) ? { reasoningSummary: "auto" } : {}),
+          }
           if (Schema.is(Schema.Struct({ mode: Schema.Literal("pro") }))(draft.body?.reasoning)) {
             draft.enabled = false
             return

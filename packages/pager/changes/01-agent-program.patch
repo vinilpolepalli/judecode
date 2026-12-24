@@ -1,0 +1,71 @@
+diff --git a/crates/codegen/xai-grok-pager/src/acp/mod.rs b/crates/codegen/xai-grok-pager/src/acp/mod.rs
+index d9f644e0..b609718a 100644
+--- a/crates/codegen/xai-grok-pager/src/acp/mod.rs
++++ b/crates/codegen/xai-grok-pager/src/acp/mod.rs
+@@ -3,6 +3,7 @@
+ //! This module spawns the agent process, initializes the protocol, authenticates, and provides the channel for communication.
+ /// Shared plan-file size cap for the pager keep.
+ pub(crate) const MAX_PLAN_FILE_BYTES: usize = 256 * 1024;
++pub mod external;
+ pub mod leader_bridge;
+ pub mod meta;
+ pub mod model_state;
+@@ -173,55 +174,10 @@ pub struct ConnectFlags {
+     /// Ignored when `default_yolo_mode` is true.
+     pub default_auto_mode: bool,
+ }
+-/// Connect to an agent: spawn, initialize, authenticate.
++/// Connect to the agent program: start it, initialize, authenticate.
+ pub async fn connect(cancel: &CancellationToken, flags: ConnectFlags) -> Result<AcpConnection> {
+-    startup::enter(StartupPhase::ConfigLoad);
+-    let raw_config = {
+-        let _t = xai_grok_telemetry::instrumentation::timer("startup.config_load.merge_layers");
+-        xai_grok_shell::config::load_effective_config()
+-            .map_err(|e| anyhow::anyhow!("Failed to load config: {}", e))?
+-    };
+-    let mut agent_config = {
+-        let _t = xai_grok_telemetry::instrumentation::timer("startup.config_load.parse");
+-        AgentConfig::new_from_toml_cfg(&raw_config)
+-            .map_err(|e| anyhow::anyhow!("Failed to create agent config: {}", e))?
+-    };
+-    {
+-        let _t = xai_grok_telemetry::instrumentation::timer("startup.config_load.resolve");
+-        agent_config.resolve_runtime_fields(
+-            &xai_grok_shell::agent::config::RuntimeResolutionContext {
+-                raw_config: &raw_config,
+-                remote_settings: flags.remote_settings.as_ref(),
+-                is_headless: false,
+-                cli_subagents: flags.no_subagents.then_some(false),
+-                cli_web_search_model: None,
+-                cli_session_summary_model: None,
+-                memory_enabled_override: flags.memory_enabled_override,
+-                disable_web_search: flags.disable_web_search,
+-                todo_gate: flags.todo_gate,
+-                laziness_debug_log: flags.laziness_debug_log.as_deref(),
+-                storage_mode: flags.storage_mode.as_deref(),
+-            },
+-        );
+-    }
+-    agent_config.default_yolo_mode = flags.default_yolo_mode;
+-    agent_config.default_auto_mode = flags.default_auto_mode && !flags.default_yolo_mode;
+-    if let Some(effort) = flags.reasoning_effort_override {
+-        agent_config.reasoning_effort_override = Some(effort);
+-    }
+-    if !flags.permission_rules.is_empty() {
+-        agent_config.cli_agent_overrides.permission_rules = flags.permission_rules.clone();
+-    }
+-    apply_config_writes(&flags);
+-    set_identity(ProcessIdentity {
+-        entrypoint: Entrypoint::Embedded,
+-        leader: LeaderMode::Standalone,
+-        interactivity: Interactivity::Interactive,
+-    });
+-    let memory_config = agent_config.memory_config.clone();
+-    let spawned = spawn::spawn_grok_shell(agent_config, cancel, memory_config).await?;
+-    let auth_manager = spawned.auth_manager.clone();
+-    initialize_connection(AgentEndpoint::from(spawned), &flags, auth_manager).await
++    startup::enter(StartupPhase::WorkerSpawn);
++    external::connect_external(cancel, flags).await
+ }
+ /// Finishes connecting to an agent. Sends it `initialize`, works out whether the user must log in first, and returns the `AcpConnection`.
+ /// Every agent target is connected through this function, so these steps are written once.

@@ -1,0 +1,20 @@
+[package]
+name = "judecode-tui"
+version = "0.2.0"
+edition.workspace = true
+license = "Apache-2.0"
+description = "Starts the terminal UI in front of `judecode acp`"
+
+[[bin]]
+name = "judecode-tui"
+path = "src/main.rs"
+
+[dependencies]
+xai-grok-pager = { path = "../../codegen/xai-grok-pager", default-features = false }
+xai-grok-pager-minimal = { path = "../../codegen/xai-grok-pager-minimal", default-features = false }
+xai-grok-version = { workspace = true }
+xai-crash-handler = { path = "../../codegen/xai-crash-handler" }
+xai-tty-utils = { workspace = true }
+anyhow = { workspace = true }
+clap = { workspace = true, features = ["derive"] }
+tokio = { workspace = true, features = ["rt", "rt-multi-thread"] }

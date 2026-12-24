@@ -31,19 +31,20 @@ function text(file: string) {
   }
 }
 
-export function refresh(options: { settleMs?: number; file?: string } = {}) {
+export function refresh(options: { settleMs?: number; file?: string; since?: number } = {}) {
   const settleMs = options.settleMs ?? Number(process.env.JUDE_SETTLE_MS ?? 15 * 60_000)
   const cutoff = Date.now() - settleMs
+  const since = options.since ?? 0
   const handle = db(options.file)
   let settled = 0
 
   const edits = handle
     .query(
       `SELECT t.id, t.call_id, t.session, t.file, t.pre_sha, t.post_sha, t.added FROM tool_events t
-       WHERE t.file IS NOT NULL AND t.post_sha IS NOT NULL AND t.status = 'completed' AND t.ts <= ?
+       WHERE t.file IS NOT NULL AND t.post_sha IS NOT NULL AND t.status = 'completed' AND t.ts <= ? AND t.ts >= ?
        AND NOT EXISTS (SELECT 1 FROM outcomes o WHERE o.tool_event_id = t.id AND o.signal = 'edit_kept')`,
     )
-    .all(cutoff) as { id: string; call_id: string | null; session: string | null; file: string; pre_sha: string; post_sha: string; added: string }[]
+    .all(cutoff, since) as { id: string; call_id: string | null; session: string | null; file: string; pre_sha: string; post_sha: string; added: string }[]
   for (const edit of edits) {
     const now = hash(edit.file)
     const added = JSON.parse(edit.added || "[]") as string[]
@@ -58,18 +59,18 @@ export function refresh(options: { settleMs?: number; file?: string } = {}) {
   const commits = handle
     .query(
       `SELECT t.id, t.call_id, t.session, t.cwd, t.commit_sha, t.commit_message, t.intent, t.ts FROM tool_events t
-       WHERE t.commit_sha IS NOT NULL AND t.ts <= ?
+       WHERE t.commit_sha IS NOT NULL AND t.ts <= ? AND t.ts >= ?
        AND NOT EXISTS (SELECT 1 FROM outcomes o WHERE o.tool_event_id = t.id AND o.signal = 'commit_kept')`,
     )
-    .all(cutoff) as { id: string; call_id: string | null; session: string | null; cwd: string; commit_sha: string; commit_message: string; intent: string; ts: number }[]
+    .all(cutoff, since) as { id: string; call_id: string | null; session: string | null; cwd: string; commit_sha: string; commit_message: string; intent: string; ts: number }[]
   for (const commit of commits) {
     if (commit.intent === "commit-suggestion") {
       // A suggestion has no commit of its own: find the first commit made after it and compare the messages.
       const base = commit.commit_sha.startsWith("pending:") ? commit.commit_sha.slice(8) : undefined
-      const since = new Date(commit.ts).toISOString()
+      const after = new Date(commit.ts).toISOString()
       const log = base
         ? git(commit.cwd, ["log", "--reverse", "--format=%H%x1f%B%x1e", `${base}..HEAD`])
-        : git(commit.cwd, ["log", `--since=${since}`, "--reverse", "--format=%H%x1f%B%x1e", "-20"])
+        : git(commit.cwd, ["log", `--since=${after}`, "--reverse", "--format=%H%x1f%B%x1e", "-20"])
       const first = log?.split("\x1e").map((entry) => entry.trim()).filter(Boolean)[0]
       if (!first) continue
       const [, message = ""] = first.split("\x1f")

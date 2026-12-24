@@ -22,6 +22,7 @@ import type {
   SessionMessageAssistantTool,
 } from "@opencode/client/promise"
 import type { Config } from "../config"
+import type { StepWaiting } from "../util/step-waiting"
 import type { Todo } from "../util/todo"
 import type { CliRenderer } from "@opentui/core"
 import type { SessionInbox } from "@opencode/schema/session-inbox"
@@ -183,6 +184,8 @@ export type FooterState = {
   first: boolean
   interrupt: number
   exit: number
+  // What a model step that has shown nothing yet waits for. The next status replaces it.
+  waiting?: Omit<StepWaiting.StepWaiting, "elapsed"> & { since: number }
 }
 
 // A partial update to FooterState. The footer merges this onto the current state.

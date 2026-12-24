@@ -14,7 +14,8 @@ export const builtinCommands = new Map([
 
 export type Catalog = {
   readonly models: ReadonlyArray<Model.Info>
-  readonly defaultModel: Model.Ref
+  /** Missing only when there are no models and the client can start a session without one. */
+  readonly defaultModel?: Model.Ref
   readonly modes: ReadonlyArray<{ id: Agent.ID; name: string; description?: string }>
   readonly defaultModeID: Agent.ID
   readonly commands: ReadonlyArray<Command.Info>
@@ -49,7 +50,12 @@ const reloadOn = new Set<OpenCodeEvent["type"]>([
   "provider.updated",
 ])
 
-export const make = Effect.fnUntraced(function* (client: OpenCodeClient) {
+export type Options = {
+  /** The client can sign in from inside a session, so having no models yet is not an error. */
+  readonly withoutModels?: boolean
+}
+
+export const make = Effect.fnUntraced(function* (client: OpenCodeClient, options: Options = {}) {
   const scope = yield* Effect.scope
   const entries = new Map<string, Deferred.Deferred<Entry, ACPError.CatalogError>>()
   const connected = yield* Deferred.make<void>()
@@ -62,7 +68,7 @@ export const make = Effect.fnUntraced(function* (client: OpenCodeClient) {
         Effect.suspend(() => {
           if (entry.loadedGeneration >= target) return Effect.void
           const generation = entry.requestedGeneration
-          return load(client, entry.cwd).pipe(
+          return load(client, entry.cwd, options).pipe(
             Effect.flatMap((next) => SubscriptionRef.set(entry.catalog, next)),
             Effect.ignore,
             Effect.andThen(
@@ -99,7 +105,7 @@ export const make = Effect.fnUntraced(function* (client: OpenCodeClient) {
     yield* Deferred.await(connected)
     return {
       cwd,
-      catalog: yield* SubscriptionRef.make<Catalog>(yield* load(client, cwd)),
+      catalog: yield* SubscriptionRef.make<Catalog>(yield* load(client, cwd, options)),
       lock: Semaphore.makeUnsafe(1),
       requestedGeneration: 0,
       loadedGeneration: 0,
@@ -136,18 +142,24 @@ export const make = Effect.fnUntraced(function* (client: OpenCodeClient) {
 })
 
 const poll = Schedule.spaced("25 millis").pipe(Schedule.upTo({ duration: "5 seconds" }))
+const brief = Schedule.spaced("25 millis").pipe(Schedule.upTo({ duration: "1 second" }))
 
 // A cold Location lists no plugins until activation finishes, and providers may still discover models after that.
-const load = Effect.fn("cli.acp.catalog.load")(function* (client: OpenCodeClient, cwd: string) {
+const load = Effect.fn("cli.acp.catalog.load")(function* (client: OpenCodeClient, cwd: string, options: Options) {
   yield* client.plugin
     .list({ location: { directory: cwd } })
     .pipe(Effect.repeat({ until: (plugins) => plugins.data.length > 0, schedule: poll }), Effect.ignore)
-  return yield* read(client, cwd).pipe(
-    Effect.retry({ while: (error) => error._tag === "ACPCatalogNotReadyError", schedule: poll }),
+  const ready = read(client, cwd, false).pipe(
+    Effect.retry({
+      while: (error) => error._tag === "ACPCatalogNotReadyError",
+      schedule: options.withoutModels ? brief : poll,
+    }),
   )
+  if (!options.withoutModels) return yield* ready
+  return yield* ready.pipe(Effect.catchTag("ACPCatalogNotReadyError", () => read(client, cwd, true)))
 })
 
-const read = Effect.fnUntraced(function* (client: OpenCodeClient, cwd: string) {
+const read = Effect.fnUntraced(function* (client: OpenCodeClient, cwd: string, withoutModels: boolean) {
   const location = { directory: cwd }
   const [modelResult, defaultResult, agentResult, commandResult, skillResult, providerResult] = yield* Effect.all(
     [
@@ -164,7 +176,7 @@ const read = Effect.fnUntraced(function* (client: OpenCodeClient, cwd: string) {
   const preferred = defaultResult.data
   // The parallel default read can name a model missing from this list.
   const defaultModel = preferred ? findModel(models, preferred) : models[0]
-  if (!defaultModel) return yield* new ACPError.CatalogNotReadyError({ reason: "models" })
+  if (!defaultModel && !withoutModels) return yield* new ACPError.CatalogNotReadyError({ reason: "models" })
   const agents = agentResult.data.filter((agent) => agent.mode !== "subagent" && !agent.hidden)
   // Core lists its resolved default agent first, the same one a new session runs.
   const defaultAgent = agents[0]
@@ -173,11 +185,15 @@ const read = Effect.fnUntraced(function* (client: OpenCodeClient, cwd: string) {
   const commandNames = new Set(commands.map((command) => command.name))
   return {
     models,
-    defaultModel: {
-      providerID: defaultModel.providerID,
-      id: defaultModel.id,
-      variant: defaultModel.variants.find((variant) => variant.id === "default")?.id,
-    },
+    ...(defaultModel
+      ? {
+          defaultModel: {
+            providerID: defaultModel.providerID,
+            id: defaultModel.id,
+            variant: defaultModel.variants.find((variant) => variant.id === "default")?.id,
+          },
+        }
+      : {}),
     modes: agents.map((agent) => ({ id: agent.id, name: agent.name, description: agent.description })),
     defaultModeID: defaultAgent.id,
     commands,

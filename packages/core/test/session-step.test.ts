@@ -11,6 +11,7 @@ import { Project } from "@opencode/core/project"
 import { ProjectTable } from "@opencode/core/project/sql"
 import { AbsolutePath, RelativePath } from "@opencode/core/schema"
 import { Session } from "@opencode/core/session"
+import { SessionEvent } from "@opencode/core/session/event"
 import { SessionMessage } from "@opencode/core/session/message"
 import { SessionProjector } from "@opencode/core/session/projector"
 import { SessionRunnerModel } from "@opencode/core/session/runner/model"
@@ -24,7 +25,8 @@ import { ToolOutput } from "@opencode/core/tool-output"
 import { Money } from "@opencode/schema/money"
 import { LayerNode } from "@opencode/util/effect/layer-node"
 import { asc, eq } from "drizzle-orm"
-import { Cause, Deferred, Effect, Exit, Fiber, Layer } from "effect"
+import { Cause, Deferred, Effect, Exit, Fiber, Layer, Stream } from "effect"
+import { TestClock } from "effect/testing"
 import { testEffect } from "./lib/effect"
 
 const it = testEffect(
@@ -227,6 +229,164 @@ it.effect("records the cost the endpoint reports instead of the catalog price", 
       .get()
     expect(message?.data).toMatchObject({ finish: "stop", cost: 0 })
     expect(yield* db.select().from(SessionTable).where(eq(SessionTable.id, sessionID)).get()).toMatchObject({ cost: 0 })
+  }),
+)
+
+// Runs one attempt against the given snapshots and events, and returns its fiber with everything it published.
+const attemptWith = (how: {
+  capture: () => Effect.Effect<Snapshot.ID | undefined>
+  response: ReturnType<TestLLM.Responder>
+  providerID?: string
+  executeTool?: Effect.Effect<void>
+}) =>
+  Effect.gen(function* () {
+    const db = (yield* Database.Service).db
+    const bus = yield* Bus.Service
+    const llm = yield* TestLLM.Test
+    const sessionID = Session.ID.create()
+    const assistantMessageID = SessionMessage.ID.create()
+    const steps = yield* SessionStep.make.pipe(
+      Effect.provide(
+        Layer.mock(Snapshot.Service)({
+          capture: how.capture,
+          files: () => Effect.succeed([RelativePath.make("changed.ts")]),
+        }),
+      ),
+    )
+    yield* db
+      .insert(ProjectTable)
+      .values({ id: Project.ID.global, worktree: AbsolutePath.make("/project"), sandboxes: [] })
+      .onConflictDoNothing()
+      .run()
+    yield* db
+      .insert(SessionTable)
+      .values({ id: sessionID, project_id: Project.ID.global, slug: "step", directory: "/project", version: "test" })
+      .run()
+    const model = SessionRunnerModel.resolved(
+      LanguageModel.make({ id: "test-model", provider: how.providerID ?? "test", route: OpenAIChat.route }),
+      {
+        capabilities: { tools: true, input: ["text"], output: ["text"] },
+        limit: { context: 100_000, output: 1_000 },
+        cost: [],
+      },
+    )
+    const waiting: SessionEvent.Step.Waiting["data"][] = []
+    yield* bus.subscribe(SessionEvent.Step.Waiting).pipe(
+      Stream.runForEach((event) => Effect.sync(() => waiting.push(event.data))),
+      Effect.forkScoped({ startImmediately: true }),
+    )
+    yield* llm.push(how.response)
+    const attempt = yield* steps
+      .attempt({
+        isLocationClosed: () => false,
+        sessionID,
+        assistantMessageID,
+        agent: Agent.defaultID,
+        model,
+        prepared: {
+          retry: () => Effect.void,
+          request: ai.request({ model: model.model, prompt: "hello" }),
+          options: {},
+          executeTool: () =>
+            (how.executeTool ?? Effect.void).pipe(Effect.as({ content: [{ type: "text" as const, text: "ran" }] })),
+        },
+        retry: (_cause, _error, retry) =>
+          Effect.succeed(retry ? { retry: true, attempt: 1, delay: 0 } : { retry: false }),
+        recoverContinuation: false,
+        recoverOverflow: Effect.succeed(false),
+      })
+      .pipe(Effect.forkChild({ startImmediately: true }))
+    const message = Effect.gen(function* () {
+      const [row] = yield* SessionHistory.withParts(
+        db,
+        yield* db.select().from(SessionMessageTable).where(eq(SessionMessageTable.id, assistantMessageID)).all(),
+      )
+      return row?.data
+    })
+    const recorded = Effect.map(message, (data) => (data && "snapshot" in data ? data.snapshot : undefined))
+    return { attempt, message, recorded, waiting }
+  })
+
+it.effect("shows an answer while the snapshot is still being taken, and records the snapshot at the end", () =>
+  Effect.gen(function* () {
+    const slow = yield* Deferred.make<Snapshot.ID>()
+    let captures = 0
+    const step = yield* attemptWith({
+      capture: () => (captures++ === 0 ? Deferred.await(slow) : Effect.succeed(Snapshot.ID.make("after"))),
+      response: TestLLM.text("Hello!", "text-1"),
+    })
+    yield* TestClock.adjust("2 seconds")
+    expect(yield* step.message).toMatchObject({ content: [{ type: "text", text: "Hello!" }] })
+    expect(yield* step.recorded).toBeUndefined()
+
+    yield* Deferred.succeed(slow, Snapshot.ID.make("before"))
+    expect(yield* Fiber.join(step.attempt)).toEqual(SessionStep.Outcome.Completed({ needsContinuation: false }))
+    expect(yield* step.message).toMatchObject({
+      finish: "stop",
+      snapshot: { start: "before", end: "after", files: ["changed.ts"] },
+    })
+  }),
+)
+
+it.effect("goes on without a snapshot that takes too long, and doesn't record it once a tool may have run", () =>
+  Effect.gen(function* () {
+    const slow = yield* Deferred.make<Snapshot.ID>()
+    const ran = yield* Deferred.make<void>()
+    const step = yield* attemptWith({
+      capture: () => Deferred.await(slow),
+      response: TestLLM.toolCall("call-1", "test", {}),
+      executeTool: Deferred.succeed(ran, undefined).pipe(Effect.asVoid),
+    })
+    yield* TestClock.adjust("9 seconds")
+    expect(yield* Deferred.isDone(ran)).toBe(false)
+    yield* TestClock.adjust("2 seconds")
+    yield* Deferred.await(ran)
+    expect(yield* Fiber.join(step.attempt)).toEqual(SessionStep.Outcome.Completed({ needsContinuation: true }))
+    yield* Deferred.succeed(slow, Snapshot.ID.make("too-late"))
+    expect(yield* step.message).toMatchObject({ finish: "tool-calls", content: [{ state: { status: "completed" } }] })
+    expect(yield* step.recorded).toBeUndefined()
+  }),
+)
+
+it.effect("says what a step is waiting for until it shows something", () =>
+  Effect.gen(function* () {
+    const answered = yield* Deferred.make<void>()
+    const step = yield* attemptWith({
+      capture: () => Effect.succeed(undefined),
+      response: Stream.fromIterable([LLMEvent.stepStart({ index: 0 }), LLMEvent.reasoningStart({ id: "r" })]).pipe(
+        Stream.concat(Stream.fromEffect(Deferred.await(answered)).pipe(Stream.drain)),
+        Stream.concat(
+          Stream.fromIterable([LLMEvent.reasoningEnd({ id: "r" }), ...TestLLM.text("Hello!", "text-1").slice(1)]),
+        ),
+      ),
+    })
+    yield* TestClock.adjust("4 seconds")
+    expect(step.waiting).toEqual([])
+    yield* TestClock.adjust("2 seconds")
+    expect(step.waiting).toMatchObject([{ phase: "thinking", elapsed: 5_000, model: { id: "test-model" } }])
+    yield* TestClock.adjust("15 seconds")
+    expect(step.waiting.map((item) => item.elapsed)).toEqual([5_000, 20_000])
+    yield* Deferred.succeed(answered, undefined)
+    yield* Fiber.join(step.attempt)
+    yield* TestClock.adjust("1 minute")
+    expect(step.waiting).toHaveLength(2)
+  }),
+)
+
+it.effect("retries an OpenAI stream that stays open and never answers", () =>
+  Effect.gen(function* () {
+    const step = yield* attemptWith({
+      capture: () => Effect.succeed(undefined),
+      response: TestLLM.hangAfter(LLMEvent.stepStart({ index: 0 })),
+      providerID: "openai",
+    })
+    yield* TestClock.adjust("14 minutes")
+    expect(step.waiting.at(-1)).toMatchObject({ phase: "accepted" })
+    yield* TestClock.adjust("2 minutes")
+    expect(yield* Fiber.join(step.attempt)).toMatchObject({
+      _tag: "Retry",
+      error: { message: expect.stringContaining("sent nothing for 15 minutes") },
+    })
   }),
 )
 

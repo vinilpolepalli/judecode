@@ -112,17 +112,21 @@ export function split() {
   const db = open()
   const sessions = db.query("SELECT session, MIN(ts) AS first, COUNT(*) AS n FROM decisions GROUP BY session ORDER BY first DESC, session").all() as { session: string; first: number; n: number }[]
   const total = sessions.reduce((sum, s) => sum + s.n, 0)
-  const set = db.query("UPDATE decisions SET meta = json_set(meta, '$.split', ?) WHERE session = ?")
   const taken = { holdout: 0, valid: 0, train: 0 }
   let cut = Number.MAX_SAFE_INTEGER
+  const parts = sessions.map((s) => {
+    const part = taken.holdout < total * HOLDOUT ? "holdout" : taken.valid < total * VALID ? "valid" : "train"
+    if (part === "holdout") cut = s.first
+    taken[part] += s.n
+    return { session: s.session, part }
+  })
+  // Most sessions stay where they are, so only what moves is written.
+  const set = db.query("UPDATE decisions SET meta = json_set(meta, '$.split', ?1) WHERE session = ?2 AND (ts >= ?3) = ?4 AND json_extract(meta, '$.split') IS NOT ?1")
   db.transaction(() => {
-    for (const s of sessions) {
-      const part = taken.holdout < total * HOLDOUT ? "holdout" : taken.valid < total * VALID ? "valid" : "train"
-      if (part === "holdout") cut = s.first
-      set.run(part, s.session)
-      taken[part] += s.n
+    for (const { session, part } of parts) {
+      set.run(part, session, cut, 0)
+      set.run(part === "holdout" ? part : "late", session, cut, 1)
     }
-    db.query("UPDATE decisions SET meta = json_set(meta, '$.split', 'late') WHERE ts >= ? AND json_extract(meta, '$.split') != 'holdout'").run(cut)
   })()
   return cut
 }

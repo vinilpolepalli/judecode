@@ -23,7 +23,7 @@ export interface Access {
 export const NAMES = { anthropic: "Anthropic", openai: "OpenAI", "amazon-bedrock": "Amazon Bedrock" } as const
 
 /** Claude Sonnet 5.5 is the model the short prompt was measured on; GPT-6.2 Sol has the same list price. */
-const MODELS = { anthropic: "claude-sonnet-5-5", openai: "gpt-6.2-sol", "amazon-bedrock": "global.anthropic.claude-sonnet-5-5" } as const
+export const MODELS = { anthropic: "claude-sonnet-5-5", openai: "gpt-6.2-sol", "amazon-bedrock": "global.anthropic.claude-sonnet-5-5" } as const
 
 const access = (provider: Access["provider"], from: string, more: Partial<Access> = {}): Access => ({ provider, from, model: MODELS[provider], ...more })
 

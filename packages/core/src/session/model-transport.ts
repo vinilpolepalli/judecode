@@ -77,6 +77,8 @@ export interface Interface {
     sessionID: SessionSchema.ID,
     interceptor?: Interceptor,
     idleTimeout?: number | false,
+    /** Milliseconds to the first frame after a send. Later frames can be minutes apart while a model reasons. */
+    answerTimeout?: number,
   ) => WebSocketChannelExecutor
   readonly close: (sessionID: SessionSchema.ID) => Effect.Effect<void>
   readonly closeAll: Effect.Effect<void>
@@ -297,6 +299,7 @@ export const makeLayer = (connector: WebSocketConnector) =>
         input: WebSocketChannelExchange,
         interceptor?: Interceptor,
         idleTimeout?: number | false,
+        answerTimeout?: number,
       ) {
         if (owner.closed)
           return yield* transportError("Session WebSocket owner is closed", {
@@ -413,7 +416,32 @@ export const makeLayer = (connector: WebSocketConnector) =>
 
         let terminal: ChannelObservation | undefined
         const token = {}
+        const unanswered =
+          answerTimeout === undefined
+            ? Effect.never
+            : Effect.sleep(Duration.millis(answerTimeout)).pipe(
+                Effect.andThen(
+                  Effect.suspend(() => {
+                    if (active.delivery !== "send-attempted") return Effect.never
+                    // A socket that takes a request and never answers would cost every retry the same wait.
+                    owner.httpFallback = true
+                    return Effect.fail(
+                      transportError(
+                        `No answer from ${new URL(exchange.connect.url).host} within ${answerTimeout / 1000} seconds`,
+                        {
+                          url: exchange.connect.url,
+                          operation: "read",
+                          code: "Timeout",
+                          phase: "receive",
+                          delivery: "ambiguous",
+                        },
+                      ),
+                    )
+                  }),
+                ),
+              )
         const frames = Stream.fromQueue(active.queue).pipe(
+          Stream.interruptWhen(unanswered),
           Stream.timeoutOrElse({
             duration: idleTimeout === false ? Duration.infinity : (idleTimeout ?? IDLE_TIMEOUT),
             orElse: () =>
@@ -510,6 +538,7 @@ export const makeLayer = (connector: WebSocketConnector) =>
         sessionID: SessionSchema.ID,
         interceptor?: Interceptor,
         idleTimeout?: number | false,
+        answerTimeout?: number,
       ): WebSocketChannelExecutor => ({
         execute: (exchange) => {
           const owner = state(sessionID)
@@ -520,7 +549,7 @@ export const makeLayer = (connector: WebSocketConnector) =>
             },
             frames: Stream.unwrap(
               Effect.acquireRelease(owner.lock.take(1), () => owner.lock.release(1), { interruptible: true }).pipe(
-                Effect.andThen(start(owner, exchange, interceptor, idleTimeout)),
+                Effect.andThen(start(owner, exchange, interceptor, idleTimeout, answerTimeout)),
                 Effect.tap((started) =>
                   Effect.sync(() => {
                     execution = started

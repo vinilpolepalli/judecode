@@ -257,7 +257,7 @@ const layer = Layer.effect(
           .sort((left, right) => right.time.released - left.time.released)
         other.forEach((models) => models.sort((left, right) => right.time.released - left.time.released))
         cached = freeze(
-          { data, all, available: preferFree(all.filter((model) => model.enabled)), other, byProvider },
+          { data, all, available: preferDefault(preferFree(all.filter((model) => model.enabled))), other, byProvider },
           true,
         )
         return cached
@@ -357,6 +357,15 @@ function preferFree(models: Info[]) {
   if (!freeOnly) return models
   const picks = PREFERRED_FREE.flatMap((id) => models.find((model) => model.id === id) ?? [])
   return [...picks, ...models.filter((model) => !picks.includes(model))]
+}
+
+// The newest OpenAI model is often its largest, which thinks for longest and uses up a plan fastest.
+const OPENAI_DEFAULT = "gpt-6.2-sol"
+
+function preferDefault(models: Info[]) {
+  if (models.find(supportsText)?.providerID !== Provider.ID.openai) return models
+  const pick = models.find((model) => model.providerID === Provider.ID.openai && model.id === OPENAI_DEFAULT)
+  return pick ? [pick, ...models.filter((model) => model !== pick)] : models
 }
 
 export function supportsText(model: Pick<Info, "capabilities">) {

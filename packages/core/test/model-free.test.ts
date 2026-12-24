@@ -93,6 +93,30 @@ for (const flag of [undefined, "1"]) {
     )
 }
 
+it.effect("OpenAI starts on GPT-6.2 Sol instead of its newest model, and other providers on their newest", () =>
+  Effect.gen(function* () {
+    const providers = yield* Provider.Service
+    const models = yield* Model.Service
+    const add = (providerID: Provider.ID, released: Record<string, number>) =>
+      providers.transform((editor) => {
+        editor.update(providerID, () => {})
+        for (const [id, time] of Object.entries(released))
+          editor.models.update(providerID, Model.ID.make(id), (model) => {
+            model.time.released = time
+            model.capabilities = { ...model.capabilities, input: ["text"], output: ["text"] }
+          })
+      })
+    yield* add(Provider.ID.openai, { "gpt-6.2-astra": 3000, "gpt-6.2-sol": 2000 })
+    expect((yield* models.default())?.id).toBe(Model.ID.make("gpt-6.2-sol"))
+    expect((yield* models.available()).map((model) => model.id).sort()).toEqual([
+      Model.ID.make("gpt-6.2-astra"),
+      Model.ID.make("gpt-6.2-sol"),
+    ])
+    yield* add(other, { newest: 4000 })
+    expect((yield* models.default())?.id).toBe(Model.ID.make("newest"))
+  }).pipe(Effect.provide(layer)),
+)
+
 it.effect("a model's speeds are offered only while the model is", () =>
   Effect.gen(function* () {
     const providers = yield* Provider.Service

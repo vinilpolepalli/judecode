@@ -4,14 +4,17 @@
 
 Jude Code (`judecode`) is a coding agent for the terminal. It is a fork of
 [OpenCode](https://github.com/anomalyco/opencode) (MIT) with a much shorter prompt: the first request of a task is
-about a third of the size of OpenCode's. On 150 short bug fixes a task cost over a third less than with OpenCode, and
-about as many were solved. On 41 longer tasks that saving did not show. See [Results](#results).
+about a third of the size of OpenCode's. Its terminal UI is the one of [Grok Build](https://github.com/xai-org/grok-build)
+(Apache 2.0), changed to run on judecode's own engine. OpenCode's UI is included too.
+
+On 150 short bug fixes a task cost over a third less than with OpenCode, and about as many were solved. On 41 longer tasks
+that saving did not show. See [Results](#results).
 
 It can also train small decision models on your own past sessions, on your computer. That part is an experiment, and none
 of these models makes a choice today: the model you pick decides everything. See [the experiment](#experiment-learn-from-your-past-sessions).
 
 You bring your own model access, and it works by itself or from inside Claude Code and Codex. It is not built by the
-OpenCode team and is not affiliated with OpenCode or Anomaly. See [NOTICE](NOTICE).
+OpenCode team or by SpaceXAI, and is not affiliated with either. See [NOTICE](NOTICE).
 
 ## Install
 
@@ -21,9 +24,9 @@ macOS on Apple silicon, and Linux on arm64 or x64 (glibc):
 curl -fsSL https://raw.githubusercontent.com/vinilpolepalli/judecode/main/install | sh
 ```
 
-This needs `curl` and `tar`, and nothing else: no Bun, Node, Python or GPU. It downloads one program (about 100 MB),
-checks its SHA-256, puts it in `~/.jude-code/bin` and adds that folder to your `PATH`. `sh install --help` lists the
-options.
+This needs `curl` and `tar`, and nothing else: no Bun, Node, Python or GPU. It downloads one archive (110 to 125 MB) with
+two programs, `judecode` and its terminal UI, checks its SHA-256, puts them in `~/.jude-code` and adds
+`~/.jude-code/bin` to your `PATH`. `sh install --help` lists the options.
 
 ```sh
 judecode update              # the latest release; --check only looks
@@ -32,6 +35,7 @@ judecode uninstall --purge   # and everything it recorded, in ~/.jude-code
 ```
 
 From source, with [Bun](https://bun.sh) 1.4.4 or newer: `git clone https://github.com/vinilpolepalli/judecode && cd judecode && bun install && ./bin/judecode`.
+That opens the classic UI. [packages/pager](packages/pager/README.md) says how to build the new one.
 
 ## Start
 
@@ -43,8 +47,19 @@ judecode
 The first run looks for model access you already have and asks which one to use: `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`
 in your environment, an AWS profile for Amazon Bedrock, or an API key that Codex or OpenCode saved. It shows where each
 one is, never its value. If there is none, it helps you sign in with ChatGPT or add a key for another provider. Then it
-asks what it may keep on your computer. `judecode setup` asks again later, and `judecode setup --yes` takes the first
-one it finds without questions.
+asks what it may keep on your computer, and whether it may learn from your past sessions. It gets ready while you watch,
+or in the background if you press Enter and start working. `judecode setup` asks again later, and `judecode setup --yes`
+takes the first one it finds without questions.
+
+**Two terminal UIs.** `judecode` opens the new one. The classic UI, which comes from OpenCode, is one flag away:
+
+```sh
+judecode --classic            # this time
+judecode config ui classic    # from now on; "new" switches back
+```
+
+Both send the model the same requests and share your sessions, settings and sign-ins. The classic UI also opens by itself,
+and says why, if the new one cannot start on your computer. A few commands, such as `/diff`, exist only there.
 
 For one task without the terminal UI: `judecode run "fix the failing test in parser.ts"`. It ends with the answer, unless a
 command is still working in the background, such as a long test suite. Then it waits up to 30 minutes, so that the agent
@@ -92,6 +107,30 @@ judecode claude-code uninstall    # removes exactly what install added
 
 Details: [packages/jude/CLAUDE_CODE.md](packages/jude/CLAUDE_CODE.md).
 
+**It also runs inside [T3 Code](https://github.com/pingdotgg/t3code)**, an app that runs other coding agents. Set up judecode
+first, so that it works in a terminal with your model. Then put this in `~/.t3/userdata/settings.json`, with the full path that
+`which judecode` prints. If the file already has settings, add only the `jude_code` part.
+
+```json
+{
+  "providerInstances": {
+    "jude_code": {
+      "driver": "acpRegistry",
+      "displayName": "Jude Code",
+      "enabled": true,
+      "config": {
+        "source": "local",
+        "commandPath": "/full/path/to/judecode",
+        "commandArgs": ["acp"]
+      }
+    }
+  }
+}
+```
+
+Start T3 Code and pick Jude Code as the agent. We tried this with T3 Code 0.1.17 on Linux, from the command line. We did not try
+the Mac app.
+
 ## Experiment: learn from your past sessions
 
 An agent keeps deciding small things. Is the work finished? Does the model need all of this output? The idea is to train
@@ -100,20 +139,25 @@ small models for such choices on your own past sessions, so that the large model
 **It does not help yet.** A model is switched on only after it passes a test on sessions it never saw. On our own sessions
 none has passed, so all of them are off, and the model you pick decides everything.
 
-```sh
-judecode learn               # reads the Claude Code, Codex, OpenCode and saved Capy sessions on this computer
-judecode decisions train     # trains and tests, in seconds, without a GPU or a server
-judecode status              # what passed, and why the rest is off
-```
+Setup asks before it reads the Claude Code, Codex, OpenCode and saved Capy sessions on this computer. If you agree, it
+trains on them at once, and goes on in the background with every new session: a model is trained and tested again when it
+has a tenth more examples. This needs no GPU or server. It runs at low priority, while you work too, and no message waits
+for it. All of it stays on your computer.
 
-All of this runs on your computer. With your consent, the background improver repeats it when the computer is idle:
-`judecode daemon start|stop|status`. `judecode learn --help` has the ways to leave sessions or projects out.
+```sh
+judecode status              # when it last trained and on how much, what passed, and why the rest is off
+judecode learn               # reads your past sessions now; --help has the ways to leave sessions or projects out
+judecode decisions train     # trains and tests now
+judecode config learn off    # reads no more sessions of your other agents
+judecode learn --forget      # the same, and deletes what it learned and every small model
+```
 
 ## What leaves your computer
 
 There is no telemetry, no analytics and no account. Your prompts and code go to the model provider you chose. When the
-agent searches the web or opens a page, the search text or the address goes to that service. The first time the terminal
-UI shows code in a language, it downloads that language's syntax highlighting from GitHub.
+agent searches the web or opens a page, the search text or the address goes to that service. Setup downloads the search
+tool ripgrep from GitHub if you don't have it. The first time the classic UI shows code in a language, it downloads that
+language's syntax highlighting from GitHub. The new UI has its highlighting built in and makes no connections of its own.
 
 A task makes one request for each step of the agent. A new session makes one more, which sends your first message to a
 small model of the family you chose for a session title: Claude Haiku if you use Claude, GPT Luna if you use GPT, and
@@ -161,7 +205,8 @@ forgets more.
 | `judecode config log off` | keep only prompt templates, not the full text |
 | `JUDE_CALL_LOG=off` | the agent writes nothing to `calls.db` |
 | `JUDE_COMPACTION_RECORD=off` | no plain-text copy of a summarised session |
-| `judecode config improver off` | no background improver |
+| `judecode config improver off` | no training in the background |
+| `judecode config learn off` | new sessions of your other coding agents are not read |
 | `judecode config decisions off` | no trained decision model acts, even one that passed its test |
 | `"warming": false` in the config file | no keep-alive requests |
 | `JUDE_SLIM=off` | OpenCode's longer prompt and tools in place of the short ones |
@@ -175,27 +220,38 @@ catalog, which comes with the program instead. `OPENCODE_DISABLE_MODELS_FETCH=0`
 
 On 22 December 2026 we tested both modes on 150 bug fixes from SWE-bench Verified that had not been used to build
 judecode, with two runs of each. The plan and its two claims, one for each mode, were fixed before the first run. Both
-claims held. The results were measured on build bf13a4666a, and release 0.2.0-alpha.1 differs from it only by an unused
-package that was taken out and an added licence file.
+claims held. On 23 December we ran jcode, Goose, Crush and Grok Build on the same tasks.
 
-| Agent | Solved | Cost per task | Time per task |
-| --- | --- | --- | --- |
-| **judecode, normal mode** | 252 of 300, 84.0% | $0.036 | 31 s |
-| **judecode, fast mode** | 236 of 300, 78.7% | $0.026 | 13 s |
-| Claude Code 2.1.355 | 237 of 300, 79.0% | $0.071 | 21 s |
-| Codex 0.179.0 | 232 of 300, 77.3% | $0.054 | 17 s |
-| OpenCode 2.6.7 | 255 of 300, 85.0% | $0.058 | 34 s |
-| OpenCode 2.6.7 at medium effort | 236 of 300, 78.7% | $0.046 | 21 s |
-| pi 1.11.0 | 235 of 300, 78.3% | $0.026 | 14 s |
-| mini-swe-agent 3.1.0 | 263 of 300, 87.7% | $0.043 | 41 s |
+**These results were measured on build bf13a4666a.** Release 0.2.0-alpha.1 differs from it only by an unused
+package that was taken out and an added licence file. Release 0.2.0-alpha.2 has a new terminal UI, a new setup and fixes, and
+we did not repeat the tests with it. In the cases we compared, it sends Claude the same requests.
 
-All of them ran Claude Sonnet 5.5 on Amazon Bedrock, except Codex, which only runs OpenAI's models: it ran GPT-6.2
-Sol, which has the same list price. Each agent ran as it ships, apart from the effort where the name says so. Cost is
-at list price, and cost and time are averages over all runs. Square brackets below are 95% intervals.
+| Agent | Solved | Cost per task | Cost against Claude Code | Time per task | Typical time against Claude Code |
+| --- | --- | --- | --- | --- | --- |
+| **judecode, fast mode** | 78.7% | $0.026 | 64% cheaper | 13 s | 20% less |
+| **judecode, normal mode** | 84.0% | $0.036 | 49% cheaper | 31 s | 22% more |
+| pi 1.11.0 | 78.3% | $0.026 | 64% cheaper | 14 s | 11% less |
+| mini-swe-agent 3.1.0 | 87.7% | $0.043 | 39% cheaper | 41 s | 133% more |
+| OpenCode 2.6.7 at medium effort | 78.7% | $0.046 | 35% cheaper | 21 s | 12% less |
+| Goose 1.64.0 | 84.0% | $0.049 | 32% cheaper | 28 s | 14% more |
+| Codex 0.179.0 | 77.3% | $0.054 | 24% cheaper | 17 s | 19% more |
+| OpenCode 2.6.7 | 85.0% | $0.058 | 19% cheaper | 34 s | 30% more |
+| Claude Code 2.1.355 | 79.0% | $0.071 | | 21 s | |
+| jcode 1.11.7 | 78.7% | $0.087 | 22% dearer | 12 s | 24% less |
+| Crush 1.1.0 | 84.7% | $0.087 | 22% dearer | 35 s | 57% more |
+| Grok Build 1.0.116 | 86.0% | $0.098 | 38% dearer | 49 s | 88% more |
 
-![Bar chart of the average cost per short coding task, with the share of tasks solved. pi 2.6¢, 78.3%; Jude Code fast 2.6¢, 78.7%; Jude Code normal 3.6¢, 84.0%; mini-swe-agent 4.3¢, 87.7%; Codex 5.4¢, 77.3%; OpenCode 5.8¢, 85.0%; Claude Code 7.1¢, 79.0%. 150 SWE-bench Verified tasks, 2 runs each, all on Claude Sonnet 5.5 except Codex, on GPT-6.2 Sol.](benchmarks/graphs/cost.png)
+*150 SWE-bench Verified tasks on Claude Sonnet 5.5, cost at list price, each tool at its default effort unless its name says
+otherwise. Two runs per task; Goose, Crush and Grok Build one. jcode, Goose, Crush and Grok Build ran on 23 Dec 2026, the others
+on 22 Dec.*
 
-![Bar chart of the time on a typical short coding task (geometric mean), then the average time and the share solved. Jude Code fast 9.8 s, 13 s, 78.7%; OpenCode, medium effort 10.9 s, 21 s, 78.7%; pi 10.9 s, 14 s, 78.3%; Claude Code 12.3 s, 21 s, 79.0%; Codex 14.6 s, 17 s, 77.3%; Jude Code normal 15.0 s, 31 s, 84.0%; OpenCode 16.0 s, 34 s, 85.0%. Fast mode runs at medium effort, which is most of its lead over OpenCode. 150 SWE-bench Verified tasks, 2 runs each, all on Claude Sonnet 5.5 except Codex, on GPT-6.2 Sol.](benchmarks/graphs/speed.png)
+Codex is the exception: it only runs OpenAI's models, so it ran GPT-6.2 Sol, which has the same list price. All models ran on
+Amazon Bedrock. Cost and time per task are averages over all runs. Typical time is the geometric mean, so that a few very long
+tasks do not decide it. Square brackets below are 95% intervals.
+
+![Bar chart of the average cost per short coding task, with the share of tasks solved. pi 2.6¢, 78.3%; Jude Code fast 2.6¢, 78.7%; Jude Code normal 3.6¢, 84.0%; mini-swe-agent 4.3¢, 87.7%; Goose 4.9¢, 84.0%; Codex 5.4¢, 77.3%; OpenCode 5.8¢, 85.0%; Claude Code 7.1¢, 79.0%; jcode 8.7¢, 78.7%; Crush 8.7¢, 84.7%; Grok Build 9.8¢, 86.0%. 150 SWE-bench Verified tasks, 2 runs each (Crush, Goose and Grok Build: 1 run). Claude Sonnet 5.5 on Amazon Bedrock; Codex on GPT-6.2 Sol. Cost at list price. Each tool at the effort it ships with. jcode, Crush, Goose and Grok Build ran on 23 Dec 2026, the others on 22 Dec.](benchmarks/graphs/cost.png)
+
+![Bar chart of the time on a typical short coding task (geometric mean). jcode 9.3 s, average 12.0 s, 78.7% solved; Jude Code fast 9.8 s, average 12.9 s, 78.7% solved; pi 10.9 s, average 14.0 s, 78.3% solved; Claude Code 12.3 s, average 21.1 s, 79.0% solved; Goose 14.0 s, average 27.9 s, 84.0% solved; Codex 14.6 s, average 16.9 s, 77.3% solved; Jude Code normal 15.0 s, average 31.3 s, 84.0% solved; OpenCode 16.0 s, average 34.3 s, 85.0% solved; Crush 19.3 s, average 34.7 s, 84.7% solved; Grok Build 23.1 s, average 49.3 s, 86.0% solved; mini-swe-agent 28.7 s, average 41.1 s, 87.7% solved. 150 SWE-bench Verified tasks, 2 runs each (Crush, Goose and Grok Build: 1 run). Claude Sonnet 5.5 on Amazon Bedrock; Codex on GPT-6.2 Sol. Cost at list price. Each tool at the effort it ships with. jcode, Crush, Goose and Grok Build ran on 23 Dec 2026, the others on 22 Dec.](benchmarks/graphs/time.png)
 
 - **Normal mode costs less. It is not faster.** A task cost 0.51 of what it cost with Claude Code, 0.67 of Codex and
   0.62 of OpenCode. Normal mode solved 1.0 point fewer than OpenCode, the best of the three [-4.0, +1.7]. A typical
@@ -209,10 +265,18 @@ at list price, and cost and time are averages over all runs. Square brackets bel
 - **Most of fast mode's speed is the effort setting.** OpenCode at medium effort, which any OpenCode user can choose,
   already takes 0.68 of OpenCode's time on a typical task and solves the same 6.3 points fewer. Against that, fast
   mode takes 0.90 of the time on a typical task (0.61 over all tasks together), at 0.56 of the cost.
-- **pi and mini-swe-agent each match or beat it on one count.** pi costs the same as fast mode and solves as many.
-  mini-swe-agent solves 3.7 points more than normal mode [0.7, 6.7]; it costs more and takes about twice as long on a
-  typical task. With other models, Claude Code on Opus 5.5 solved the most (89.3%, $0.176 a task, one run of each) and
-  OpenCode on Haiku 5.5 cost the least (76.3%, $0.005).
+- **Other tools match or beat it on some counts.** pi costs the same as fast mode and solves as many. mini-swe-agent solves
+  3.7 points more than normal mode [0.7, 6.7]; it costs more and takes about twice as long on a typical task. jcode is as fast
+  as fast mode and solves as many, at 3.3 times the cost, and it is faster than normal mode. Goose, Crush and Grok Build solve
+  5 to 7 points more than fast mode and about as many as normal mode, at 1.35 to 2.7 times the cost of normal mode. With
+  other models, Claude Code on Opus 5.5 solved the most (89.3%, $0.176 a task, one run of each) and OpenCode on Haiku 5.5
+  cost the least (76.3%, $0.005).
+
+**Jude Code starts slowly and uses a lot of memory.** It took 562 ms until we could type, and one session used 390 MB. OpenCode
+was about the same. Claude Code took 260 ms and 145 MB, and jcode 27 ms and 80 MB. This was the classic UI; we have not measured
+the new one yet.
+
+![Two bar charts: time until a typed word shows, and memory of one session at an empty prompt. Codex 20 ms, 373 MB, 19 MB for each further session; jcode 27 ms, 80 MB, 6 MB for each further session; Grok Build 52 ms, 116 MB, 7 MB for each further session; Crush 83 ms, 89 MB, 28 MB for each further session; Goose 124 ms, 48 MB, 16 MB for each further session; Claude Code 260 ms, 145 MB, 32 MB for each further session; pi 307 ms, 120 MB, 70 MB for each further session; Jude Code 562 ms, 390 MB, 112 MB for each further session; OpenCode 562 ms, 397 MB, 108 MB for each further session. Empty prompt on one arm64 Linux server, 23 Dec 2026. Start: median of 10, with nothing of the tool running before. Memory: median of 5, proportional share (PSS) of every process the tool starts.](benchmarks/graphs/start-memory.png)
 
 **On longer tasks the results did not repeat.** We also ran 41 tasks from Terminal-Bench 2.1, once each. Neither mode
 was cheaper or faster than Codex: in total, normal mode cost 1.81 times as much and fast mode 1.09 times, and a
@@ -234,7 +298,8 @@ trained decision model was on. The savings come from the shorter prompt and othe
 partly from the effort setting.
 
 The [plan](benchmarks/PLAN.md), the [full results](benchmarks/RESULTS.md) and [every run](benchmarks/runs.csv) are in
-this repository.
+this repository. So are the [results of jcode, Goose, Crush and Grok Build](benchmarks/PEERS.md) and
+[their runs](benchmarks/runs-peers.csv).
 
 **Keep-alive** was measured by itself. One long session, built to have three waits of seven minutes, cost $0.46 with
 it and $0.92 without, in one run each. A session without long waits saves nothing.
@@ -255,11 +320,15 @@ using their output to build competing models. Whether that applies to your own c
 ## Configuration
 
 Jude Code reads OpenCode's configuration format (`opencode.json`, and `.opencode/` in a project), so OpenCode's
-[documentation](https://opencode.ai/docs/) applies to agents, tools, permissions, MCP servers and themes. Global
-settings live in `~/.jude-code/config`. OpenCode's hosted features (the Zen and Go gateways, OpenCode Console,
-session sharing, remote access through its relay, self-update) are not available in this fork.
+[documentation](https://opencode.ai/docs/) applies to agents, tools, permissions and MCP servers, and to the themes and
+keys of the classic UI. The new UI has its own themes (`/theme`). Global settings live in `~/.jude-code/config`.
+OpenCode's hosted features (the Zen and Go gateways, OpenCode Console, session sharing, remote access through its relay,
+self-update) are not available in this fork.
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE) (OpenCode's licence, kept unchanged) and [NOTICE](NOTICE). The programs contain software by
-others, some of it under other licences: [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES) has the list and the texts.
+MIT, except `packages/pager`, the terminal UI, which is under the Apache License 2.0 like the program it comes from. See
+[LICENSE](LICENSE) (OpenCode's licence, kept unchanged), [packages/pager/LICENSE](packages/pager/LICENSE) and
+[NOTICE](NOTICE). The programs contain software by others, some of it under other licences:
+[THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES) and, for the terminal UI,
+[packages/pager/THIRD_PARTY_LICENSES](packages/pager/THIRD_PARTY_LICENSES) have the lists and the texts.

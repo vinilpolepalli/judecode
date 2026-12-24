@@ -14,5 +14,11 @@ Anomaly. "OpenCode" and the OpenCode logo are trademarks of Anomaly; they are us
 code came from. Jude Code does not use OpenCode's hosted services (the Zen and Go model gateways, OpenCode Console,
 session sharing, the update service, the remote-access relay).
 
+The terminal UI (packages/pager) is built from Grok Build, https://github.com/xai-org/grok-build,
+Copyright 2023-2026 SpaceXAI, at commit 2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8 (29 Sep 2026), with our changes. It is
+released under the Apache License 2.0; the licence text is in packages/pager/LICENSE, and packages/pager/README.md says
+what we changed. SpaceXAI does not build, sponsor or endorse Jude Code. Its names and logos are its own and are used here
+only to say where the code came from.
+
 Claude and Claude Code are trademarks of Anthropic. ChatGPT is a trademark of OpenAI. "Jude for Claude Code" and the
 sign-in options describe compatibility only; neither company builds or endorses Jude Code.

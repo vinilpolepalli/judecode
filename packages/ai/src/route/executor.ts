@@ -283,7 +283,14 @@ export const layer: Layer.Layer<Service, never, HttpClient.HttpClient> = Layer.e
         const raw = yield* send.pipe(
           Effect.timeoutOrElse({
             duration: headersLimit,
-            orElse: () => Effect.fail(timeoutError(request.url, "request", "Timed out waiting for response headers")),
+            orElse: () =>
+              Effect.fail(
+                timeoutError(
+                  request.url,
+                  "request",
+                  `No answer from ${URL.parse(request.url)?.host ?? "the provider"} within ${Duration.toSeconds(headersLimit)} seconds`,
+                ),
+              ),
           }),
         )
         const deadline = Duration.isFinite(total) ? started + Duration.toMillis(total) : undefined

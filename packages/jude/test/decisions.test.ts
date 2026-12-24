@@ -110,6 +110,8 @@ describe("joiner", () => {
       Live.onTool({ session, tool: "shell", input: { command: "python -m pytest tests/test_core.py" }, status: "completed", exitCode: 0, output: "1 passed", cwd })
       await Live.onStep({ session, providerID: "none", modelID: "m", cwd })
       await Live.onIdle({ session })
+      // The candidate files are worked out beside the request, so they can arrive after the answer.
+      while (!Store.list({ session, type: "tests_to_run" })[0]?.choice) await Bun.sleep(5)
 
       Joiner.resolve(session, true)
       const r = Joiner.join({ settleMs: 0, session })
@@ -265,8 +267,8 @@ describe("router", () => {
     expect(Live.action([], "done").cls).toBe("answer")
   })
 
-  test("candidate files: definitions of named identifiers rank first; tests are separate", () => {
-    const c = Live.candidates(repo, "Calling `join(1, 2)` gives the wrong answer")
+  test("candidate files: definitions of named identifiers rank first; tests are separate", async () => {
+    const c = await Live.candidates(repo, "Calling `join(1, 2)` gives the wrong answer")
     expect(c.source[0]).toBe("pkg/core.py")
     expect(c.tests).toContain("tests/test_core.py")
     expect(Live.testTargets("python -m pytest tests/test_core.py::test_join -q")).toEqual(["tests/test_core.py"])

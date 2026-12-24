@@ -1285,6 +1285,33 @@ test("direct subagent panel closes when moving up from the first item", async ()
   }
 })
 
+test("direct footer says what a quiet step waits for", async () => {
+  const waiting = {
+    phase: "sent" as const,
+    provider: "ai",
+    model: "gpt-5",
+    timeout: 60_000,
+    since: Date.now() - 7_000,
+  }
+  const app = await renderFooter({
+    width: 120,
+    providers: [{ ...provider(), id: "ai", name: "Some AI" }],
+    state: { phase: "running", waiting },
+  })
+  try {
+    await app.renderOnce()
+    expect(app.captureCharFrame()).toMatch(/interrupt \u00b7 Some AI hasn't answered yet \u00b7 [78]s of 60s/)
+    app.setState((previous) => ({ ...previous, waiting: { ...waiting, phase: "thinking" } }))
+    await app.renderOnce()
+    expect(app.captureCharFrame()).toMatch(/interrupt \u00b7 GPT-5 is thinking \u00b7 [78]s/)
+    app.setState((previous) => ({ ...previous, waiting: undefined }))
+    await app.renderOnce()
+    expect(app.captureCharFrame()).not.toContain("thinking")
+  } finally {
+    app.renderer.destroy()
+  }
+})
+
 test.each(["queue", "steer"] as const)("direct footer toggles and deletes pending %s prompts", async (delivery) => {
   const actions: string[] = []
   const app = await renderFooter({

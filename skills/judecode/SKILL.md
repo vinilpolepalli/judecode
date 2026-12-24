@@ -43,8 +43,8 @@ known to be cheaper or faster overall: this session still pays for the brief and
 
 - `judecode learn` reads the coding-agent sessions already on this computer and turns them into labelled yes/no
   decisions. `judecode decisions train` trains on them and switches on only the kinds that pass a held-out test.
-  `judecode status` shows the result. All of it runs on this computer. Run `learn` only when the user asks, because it
-  reads their past sessions.
+  `judecode status` shows the result. All of it runs on this computer. Run `learn`, or `setup` with `--learn`, only when
+  the user asks, because it reads their past sessions. After `setup --learn` it also reads new ones as they come.
 - No decision has passed that test on its developers' own sessions, so do not tell the user to expect one. A decision that
   passes acts inside judecode only and changes nothing about how you work.
 

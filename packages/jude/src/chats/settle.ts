@@ -21,9 +21,10 @@ import { isTestFile, likeness, sameFile } from "./tests.ts"
 
 const WEEK = 7 * 24 * 3600_000
 
-export function settle(db: Database, file: string) {
+/** `tests_to_run` is made anew every time, and no small model learns from it, so a look in the background leaves it out. */
+export function settle(db: Database, file: string, options: { tests?: boolean } = {}) {
   stops(db, file)
-  tests(db, file)
+  if (options.tests ?? true) tests(db, file)
 }
 
 interface StopMeta {
@@ -51,15 +52,11 @@ function stops(db: Database, file: string) {
       .sort((a, b) => a.ts - b.ts)[0]
     const pull = Pulls.verdict(pulls, meta.files, r.ts)
     const no = again ? "a later request changed the same files" : meta.corrected ? "the next message was a correction" : pull?.no
-    Store.update(
-      r.id,
-      {
-        label: no ? "no" : "yes",
-        labelSource: no ?? pull?.yes ?? "nothing further changed",
-        meta: { again: again && { hours: (again.ts - r.ts) / 3600_000, session: again.session === r.session }, pull: pull && (pull.no ?? pull.yes) },
-      },
-      file,
-    )
+    const label = no ? "no" : "yes"
+    const labelSource = no ?? pull?.yes ?? "nothing further changed"
+    const more = { again: again && { hours: (again.ts - r.ts) / 3600_000, session: again.session === r.session }, pull: pull && (pull.no ?? pull.yes) }
+    if (r.label === label && r.label_source === labelSource && Object.entries(more).every(([key, value]) => Bun.deepEquals(r.meta[key], value))) continue
+    Store.update(r.id, { label, labelSource, meta: more }, file)
   }
 }
 

@@ -90,6 +90,14 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
       Flag.optional,
     ),
     prompt: Flag.String("prompt").pipe(Flag.withDescription("Prompt to use"), Flag.optional),
+    inline: Flag.Boolean("inline").pipe(
+      Flag.withDescription("Write into the terminal's own scrollback instead of using the whole screen"),
+      Flag.withDefault(false),
+    ),
+    classic: Flag.Boolean("classic").pipe(
+      Flag.withDescription("Use the classic terminal UI (always: judecode config ui classic)"),
+      Flag.withDefault(false),
+    ),
   },
   commands: [
     Spec.make("upgrade", {
@@ -128,6 +136,10 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
           Flag.withDescription("Run auth login instead of starting the server"),
           Flag.withDefault(false),
         ),
+        pager: Flag.Boolean("pager").pipe(
+          Flag.withDescription("Speak to the Rust terminal UI, which adds its own methods to the protocol"),
+          Flag.withDefault(false),
+        ),
       },
     }),
     Spec.make("api", {
@@ -162,6 +174,7 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
             ),
           },
         }),
+        Spec.make("tools", { description: "Fetch the search tool (ripgrep) if this computer doesn't have it" }),
         Spec.make("paths", {
           description: "Show global paths (data, config, cache, state)",
           params: {

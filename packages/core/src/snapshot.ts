@@ -128,7 +128,16 @@ const layer = Layer.effect(
       return RelativePath.make(path.relative(worktree, directory).replaceAll("\\", "/") || ".")
     })
 
-    const enabled = () => location.vcs?.type === "git" && state.get().enabled
+    // A repository in the home folder would copy everything the user owns: their documents, mail and photos.
+    const everything = yield* Effect.all([fs.realPath(location.directory), fs.realPath(global.home)]).pipe(
+      Effect.map(([directory, home]) => FSUtil.contains(directory, home)),
+      Effect.orElseSucceed(() => false),
+    )
+    if (everything && location.vcs?.type === "git")
+      yield* Effect.logWarning("no undo snapshots here, because this folder holds the whole home folder", {
+        directory: location.directory,
+      })
+    const enabled = () => location.vcs?.type === "git" && !everything && state.get().enabled
 
     // `objects.pack` takes a cross-process lock, so a run that outlasts the interval never overlaps the next.
     let lastPackCheck = Number.NEGATIVE_INFINITY

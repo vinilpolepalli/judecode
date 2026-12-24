@@ -560,6 +560,7 @@ export class RunFooter implements FooterApi {
           : prev.interrupt,
       exit:
         typeof next.exit === "number" && Number.isFinite(next.exit) ? Math.max(0, Math.floor(next.exit)) : prev.exit,
+      waiting: "waiting" in next || typeof next.status === "string" ? next.waiting : prev.waiting,
     }
 
     if (state.phase === "idle") {

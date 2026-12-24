@@ -335,6 +335,7 @@ export async function session(snapshots: "on" | "off", ttft: number) {
         ),
       ),
       Effect.provide(Logger.layer([])),
+      Effect.scoped,
     ),
   )
   return spawns - before

@@ -539,6 +539,41 @@ describe("runNonInteractivePrompt", () => {
     expect(seen.filter((event) => event.type === "step_finish")).toHaveLength(1)
   })
 
+  test("says what a quiet step is waiting for, once a minute, and keeps it out of JSON", async () => {
+    const waiting = (elapsed: number, phase: "sent" | "thinking" = "sent"): V2Event => ({
+      id: `evt_waiting_${phase}_${elapsed}`,
+      created: 1,
+      type: "session.step.waiting",
+      data: {
+        sessionID: "ses_1",
+        assistantMessageID: "msg_assistant",
+        model: { providerID: "openai", id: "gpt-6.2-sol" },
+        phase,
+        elapsed,
+        ...(phase === "sent" ? { timeout: 60_000 } : {}),
+      },
+    })
+    const turn = (inboxID: string) => [
+      prompted(inboxID),
+      waiting(5_000),
+      waiting(20_000),
+      waiting(30_000, "thinking"),
+      waiting(45_000, "thinking"),
+      waiting(90_000, "thinking"),
+      stepStarted(),
+      settled(),
+    ]
+    const text = await capture({ turn })
+    expect((text.stdout + text.stderr).match(/^.*(hasn't answered|is thinking).*$/gm)?.map(Bun.stripANSI)).toEqual([
+      "openai hasn't answered yet · 5s of 60s",
+      "gpt-6.2-sol is thinking · 30s",
+      "gpt-6.2-sol is thinking · 90s",
+    ])
+    const json = await capture({ turn, format: "json" })
+    expect(json.stdout + json.stderr).not.toContain("waiting")
+    expect(json.stdout + json.stderr).not.toContain("thinking")
+  })
+
   test("reports an observed execution failure before prompt promotion", async () => {
     const output = await capture({
       format: "json",

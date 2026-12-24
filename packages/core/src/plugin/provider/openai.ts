@@ -31,6 +31,12 @@ const headlessMethodID = Integration.MethodID.make("chatgpt-headless")
 const codexDisallowed = new Set(["gpt-5.6"])
 // The image models the Codex client generates and edits with on the Codex login.
 const codexImageModels = new Set(["gpt-image-2"])
+// OpenAI answers a streamed request at once and reasons after that, so a minute of nothing is a dead request.
+const answerTimeout = 60_000
+// The catalog gives OpenAI's own address, so an address alone doesn't mean that the user chose another host.
+const isOpenAI = (baseURL: unknown) =>
+  typeof baseURL !== "string" ||
+  (URL.canParse(baseURL) && ["api.openai.com", "chatgpt.com"].includes(new URL(baseURL).hostname))
 
 type Pkce = {
   verifier: string
@@ -272,6 +278,9 @@ export const OpenAIPlugin = define({
       providers.update(item.provider.id, (provider) => {
         provider.settings = Provider.mergeOverlay(provider.settings, {
           transport: provider.settings?.transport ?? "websocket",
+          ...(isOpenAI(configured?.baseURL)
+            ? { headerTimeout: provider.settings?.headerTimeout ?? answerTimeout }
+            : {}),
           ...(chatgpt ? { baseURL: codexBaseURL } : {}),
           // The ChatGPT backend rejects uncompressed bodies over ~1 MiB and decodes zstd.
           ...(chatgpt && configured?.baseURL === undefined ? { encoding: provider.settings?.encoding ?? "zstd" } : {}),
@@ -290,6 +299,8 @@ export const OpenAIPlugin = define({
         // subscription covers usage, so hide the rest and zero the cost.
         models.update(model.providerID, model.id, (draft) => {
           if (!chatgpt) return
+          // Without this, a model that nobody chose an effort for reasons for minutes without a sign of it.
+          if (OpenAISubscriptionModels.reasons(draft)) draft.settings = { ...draft.settings, reasoningSummary: "auto" }
           if (plan.current) {
             if (plan.current.has(draft.id)) draft.cost = []
             else draft.enabled = false

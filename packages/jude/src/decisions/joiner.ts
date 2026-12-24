@@ -199,13 +199,11 @@ function labelOne(r: DecisionRecord, facts: SessionFacts): Store.Patch | undefin
 }
 
 /** Join outcomes into every record that has no label yet (or only a heuristic one, once a verdict exists). */
-export function join(options: { settleMs?: number; file?: string; session?: string } = {}) {
-  refresh({ settleMs: options.settleMs, file: options.file })
+export function join(options: { settleMs?: number; file?: string; session?: string; since?: number } = {}) {
+  refresh({ settleMs: options.settleMs, file: options.file, since: options.since })
   // task_tier and escalate depend on other runs of the same task (which may come later): always recomputed.
   const crossRun = new Set(["task_tier", "escalate"])
-  const records = Store.list({ session: options.session }, options.file).filter(
-    (r) => r.label_value === null || (r.label_source?.startsWith("heuristic") ?? false) || crossRun.has(r.type),
-  )
+  const records = Store.list({ session: options.session, since: options.since, open: true }, options.file)
   const outcomes = taskOutcomes(options.file)
   const facts = new Map<string, SessionFacts>()
   let labelled = 0

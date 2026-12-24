@@ -5,6 +5,7 @@ import { Effect, Stream } from "effect"
 import { Bus } from "../../bus.js"
 import { Config } from "../../config.js"
 import { Flag } from "../../flag.js"
+import type { Model } from "../../model.js"
 import { Provider } from "../../provider.js"
 import { ModelsDev } from "../../models-dev.js"
 
@@ -52,6 +53,10 @@ export const track = Effect.fnUntraced(function* (
   yield* update
   return state
 })
+
+/** Whether a model takes a reasoning effort, and so can also be asked to summarize its reasoning. */
+export const reasons = (model: Pick<Model.Info, "variants">) =>
+  model.variants.some((variant) => typeof variant.settings?.reasoningEffort === "string")
 
 function same(left: ReadonlySet<string> | undefined, right: ReadonlySet<string> | undefined) {
   if (!left || !right) return left === right

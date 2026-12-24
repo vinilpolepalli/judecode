@@ -1,7 +1,9 @@
 import fs from "node:fs"
 import path from "node:path"
 import { parseArgs } from "node:util"
-import { close } from "../db.ts"
+import { close, setSetting, setting } from "../db.ts"
+import * as Policy from "../decisions/policy.ts"
+import { forgetChats } from "../decisions/store.ts"
 import { program } from "./capy-export.ts"
 import { capy } from "./capy.ts"
 import { claudeCode } from "./claude-code.ts"
@@ -21,16 +23,46 @@ const out = (text: string) => process.stdout.write(text + "\n")
 const count = (n: number) => n.toLocaleString("en-US")
 const day = (ts: number) => new Date(ts).toISOString().slice(0, 10)
 
+/** What to read. The background improver reads new sessions with the choices of the last `judecode learn`. */
+const CHOICES = {
+  from: { type: "string", multiple: true },
+  dir: { type: "string" },
+  "skip-with": { type: "string" },
+  "skip-in": { type: "string", multiple: true },
+  types: { type: "string" },
+  without: { type: "string" },
+} as const
+
+interface Choices {
+  readonly from?: string[]
+  readonly dir?: string
+  readonly "skip-with"?: string
+  readonly "skip-in"?: string[]
+  readonly types?: string
+  readonly without?: string
+}
+
+const CHOSEN = "learn.choices"
+
+/** Read what is new, with the last choices, and leave out sessions that changed in the last `quietMs`: they are still going. */
+export async function more(options: { quietMs: number; progress?: (done: number, total: number) => void }) {
+  const choices = JSON.parse(setting(CHOSEN) ?? "{}") as Choices
+  const result = await read(choices, { ...options, say: () => {} })
+  close(Learned.file())
+  return result
+}
+
+/** The session files the background improver would read now. */
+export function waiting() {
+  const choices = JSON.parse(setting(CHOSEN) ?? "{}") as Choices
+  return (choices.from ?? Object.keys(SOURCES)).flatMap((name) => SOURCES[name]!.list(choices.dir ?? SOURCES[name]!.home()))
+}
+
 export async function command(args: string[]): Promise<number> {
   const { values } = parseArgs({
     args,
     options: {
-      from: { type: "string", multiple: true },
-      dir: { type: "string" },
-      "skip-with": { type: "string" },
-      "skip-in": { type: "string", multiple: true },
-      types: { type: "string" },
-      without: { type: "string" },
+      ...CHOICES,
       pulls: { type: "string" },
       "capy-export": { type: "boolean", default: false },
       status: { type: "boolean", default: false },
@@ -42,11 +74,6 @@ export async function command(args: string[]): Promise<number> {
     return 0
   }
   if (values.pulls) out(Pulls.fetch(values.pulls) ? `your pull requests since ${values.pulls}: ${count(Pulls.read().length)}` : "could not read your pull requests (is gh signed in?)")
-  const leftOut = values.without ? new LeftOut(parseList(fs.readFileSync(values.without, "utf8"))) : undefined
-  // Read again when the list changes.
-  const types = values.types?.split(",")
-  const folders = (values["skip-in"] ?? []).map((f) => path.resolve(expand(f)))
-  const rules = [values["skip-with"], ...folders, values.types, leftOut && hash(fs.readFileSync(values.without!, "utf8"))].filter(Boolean).join("|")
   const names = values.from ?? Object.keys(SOURCES)
   const unknown = names.find((n) => !SOURCES[n])
   if (unknown || (values.dir && names.length !== 1)) {
@@ -54,24 +81,55 @@ export async function command(args: string[]): Promise<number> {
     return 2
   }
   if (values.forget) {
+    // Off first, so that the background improver does not read it all again.
+    setSetting("learn", "off")
     close(Learned.file())
     fs.rmSync(Learned.dir(), { recursive: true, force: true })
-    out(`deleted ${Learned.dir()}`)
+    const records = forgetChats()
+    const models = Policy.forgetModels()
+    out(`deleted ${Learned.dir()}${records ? `, its ${count(records)} records in the call log` : ""}${models ? `, and the ${models} small models trained so far` : ""}. New sessions are no longer read (judecode config learn on).`)
     return 0
   }
   if (values.status) {
     out(report(Learned.summary()))
     return 0
   }
+  const { from, dir, types, without } = values
+  const choices: Choices = {
+    from,
+    dir: dir && path.resolve(dir),
+    "skip-with": values["skip-with"],
+    "skip-in": values["skip-in"]?.map((f) => path.resolve(expand(f))),
+    types,
+    without: without && path.resolve(without),
+  }
+  setSetting(CHOSEN, JSON.stringify(choices))
+  const { failed, tried, stopping } = await read(choices, { say: out })
+  out(`\n${report(Learned.summary())}`)
+  if (stopping) out("\nStopped early. Run it again to go on from here.")
+  else if (!Policy.learningOn()) out("\nTo read new sessions too, as they come: judecode config learn on")
+  return stopping ? 130 : failed.length && failed.length === tried ? 1 : 0
+}
 
+async function read(values: Choices, options: { say: (line: string) => void; quietMs?: number; progress?: (done: number, total: number) => void }) {
+  const say = options.say
+  const leftOut = values.without ? new LeftOut(parseList(fs.readFileSync(values.without, "utf8"))) : undefined
+  // Read again when the list changes.
+  const types = values.types?.split(",")
+  const folders = values["skip-in"] ?? []
+  const rules = [values["skip-with"], ...folders, values.types, leftOut && hash(fs.readFileSync(values.without!, "utf8"))].filter(Boolean).join("|")
+  const before = Date.now() - (options.quietMs ?? 0)
+  const quiet = (t: Transcript) => !options.quietMs || (fs.statSync(t.path, { throwIfNoEntry: false })?.mtimeMs ?? 0) < before
   const work: { source: Source; transcript: Transcript }[] = []
-  for (const name of names) {
+  for (const name of values.from ?? Object.keys(SOURCES)) {
     const source = SOURCES[name]!
     const all = source.list(values.dir ?? source.home())
-    const todo = Learned.pending(all, rules)
-    out(all.length ? `${name}: ${count(all.length)} session files, ${count(todo.length)} to read` : `${name}: no sessions found`)
+    const todo = Learned.pending(all, rules).filter(quiet)
+    say(all.length ? `${name}: ${count(all.length)} session files, ${count(todo.length)} to read` : `${name}: no sessions found`)
     work.push(...todo.map((transcript) => ({ source, transcript })))
   }
+  // With nothing new there is nothing to work out again either.
+  if (options.quietMs && !work.length) return { tried: 0, failed: [], stopping: false }
 
   let stopping = false
   const stop = () => {
@@ -81,7 +139,8 @@ export async function command(args: string[]): Promise<number> {
   }
   process.on("SIGINT", stop)
   process.on("SIGTERM", stop)
-  const progress = meter(work.reduce((sum, w) => sum + w.transcript.bytes, 0), work.length)
+  const bytes = work.reduce((sum, w) => sum + w.transcript.bytes, 0)
+  const progress = options.progress ? follow(options.progress, bytes) : meter(bytes, work.length)
   const skip = values["skip-with"] ? new RegExp(values["skip-with"]) : undefined
   const failed: string[] = []
   try {
@@ -102,12 +161,15 @@ export async function command(args: string[]): Promise<number> {
     process.off("SIGINT", stop)
     process.off("SIGTERM", stop)
   }
-  settle(Learned.open(), Learned.file())
+  settle(Learned.open(), Learned.file(), { tests: !options.quietMs })
   Learned.split()
-  if (failed.length) out(`\ncould not read ${failed.length} session files (tried again next time):\n${failed.slice(0, 5).join("\n")}`)
-  out(`\n${report(Learned.summary())}`)
-  if (stopping) out("\nStopped early. Run it again to go on from here.")
-  return stopping ? 130 : failed.length && failed.length === work.length ? 1 : 0
+  if (failed.length) say(`\ncould not read ${failed.length} session files (tried again next time):\n${failed.slice(0, 5).join("\n")}`)
+  return { tried: work.length, failed, stopping }
+}
+
+function follow(progress: (done: number, total: number) => void, total: number) {
+  let done = 0
+  return (size: number) => progress((done += size), total)
 }
 
 /** Passes the events on and notes whether any text in them matches, or the session ran in one of the folders. */

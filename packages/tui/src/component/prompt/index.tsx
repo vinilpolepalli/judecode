@@ -72,6 +72,7 @@ import { useWorkingDirectoryActions } from "../../ui/working-directory-actions"
 import { truncateFilePath } from "../../ui/file-path"
 import { PromptMetadataRow } from "./metadata"
 import { limitLabel, useUsageLimits } from "../usage"
+import { StepWaiting } from "../../util/step-waiting"
 
 export type PromptProps = {
   sessionID?: string
@@ -143,6 +144,63 @@ export function PromptInterruptStatus(props: {
         {props.armed ? "again to interrupt" : "interrupt"}
       </span>
     </text>
+  )
+}
+
+/** Says what a model step is waiting for once it has shown nothing for several seconds. */
+function PromptWaitingStatus(props: { sessionID?: string; text: RGBA }) {
+  const data = useData()
+  const location = useLocation()
+  const [waiting, setWaiting] = createSignal<Omit<StepWaiting.StepWaiting, "elapsed"> & { since: number }>()
+  const [now, setNow] = createSignal(Date.now())
+  const clear = (event: { data: { sessionID: string } }) => {
+    if (event.data.sessionID === props.sessionID) setWaiting(undefined)
+  }
+  const subscriptions = [
+    data.on("session.step.waiting", (event) => {
+      if (event.data.sessionID !== props.sessionID) return
+      const ref = event.data.model
+      setNow(Date.now())
+      setWaiting({
+        phase: event.data.phase,
+        provider:
+          data.location.provider.list(location.ref)?.find((item) => item.id === ref.providerID)?.name ?? ref.providerID,
+        model:
+          data.location.model
+            .list(location.ref)
+            ?.find((item) => item.providerID === ref.providerID && item.id === ref.id)?.name ?? ref.id,
+        timeout: event.data.timeout,
+        since: Date.now() - event.data.elapsed,
+      })
+    }),
+    data.on("session.text.delta", clear),
+    data.on("session.reasoning.delta", clear),
+    data.on("session.tool.input.started", clear),
+    data.on("session.retry.scheduled", clear),
+    data.on("session.step.ended", clear),
+    data.on("session.step.failed", clear),
+  ]
+  onCleanup(() => subscriptions.forEach((unsubscribe) => unsubscribe()))
+  createEffect(
+    on(
+      () => props.sessionID,
+      () => setWaiting(undefined),
+      { defer: true },
+    ),
+  )
+  createEffect(() => {
+    if (!waiting()) return
+    const timer = setInterval(() => setNow(Date.now()), 1_000)
+    onCleanup(() => clearInterval(timer))
+  })
+  return (
+    <Show when={waiting()}>
+      {(value) => (
+        <text fg={props.text} wrapMode="none" truncate flexShrink={1}>
+          {StepWaiting.describe({ ...value(), elapsed: now() - value().since })}
+        </text>
+      )}
+    </Show>
   )
 }
 
@@ -1969,6 +2027,7 @@ export function Prompt(props: PromptProps) {
                         warning={theme.text.feedback.warning.base}
                         flash={theme.decrease(theme.text.feedback.warning.base, 2)}
                       />
+                      <PromptWaitingStatus sessionID={props.sessionID} text={theme.text.muted} />
                     </box>
                   </Match>
                   <Match when={move.progress()}>

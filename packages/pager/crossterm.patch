@@ -1,0 +1,470 @@
+--- a/src/event/source/unix/mio.rs
++++ b/src/event/source/unix/mio.rs
+@@ -1,4 +1,9 @@
+-use std::{collections::VecDeque, io, time::Duration};
++use std::{
++    collections::VecDeque,
++    io,
++    os::fd::BorrowedFd,
++    time::{Duration, Instant},
++};
+ 
+ use mio::{unix::SourceFd, Events, Interest, Poll, Token};
+ use signal_hook_mio::v1_0::Signals;
+@@ -62,6 +67,51 @@
+             waker,
+         })
+     }
++
++    fn nothing_to_read(&self) -> bool {
++        // SAFETY: tty_fd is open for as long as self is.
++        let fd = unsafe { BorrowedFd::borrow_raw(self.tty_fd.raw_fd()) };
++        matches!(rustix::io::ioctl_fionread(fd), Ok(0))
++    }
++}
++
++/// How long the first bytes of a sequence wait for the rest. Without it they are a key: Esc, or Alt with P, ] or _.
++const KEY_WAIT: Duration = Duration::from_millis(50);
++
++/// How long a reply that has begun waits for its next bytes.
++const REPLY_WAIT: Duration = Duration::from_secs(2);
++
++const ESC: u8 = b'\x1B';
++
++/// Terminals answer some questions with a string: ESC P, ESC ] or ESC _, then text, then BEL or ESC \. It can come at any
++/// time, long after the question and in pieces, and no key sends one. None of it may become keys.
++#[derive(Debug, PartialEq, Eq)]
++enum Reply {
++    /// Not a reply.
++    No,
++    /// The start of a reply, or a key.
++    Maybe,
++    /// The first part of a reply.
++    Open,
++    Done,
++    /// A reply without its end. This many of the last bytes belong to what came after it.
++    Cut(usize),
++}
++
++fn reply(bytes: &[u8]) -> Reply {
++    match bytes {
++        [ESC] | [ESC, b'P' | b']' | b'_'] => Reply::Maybe,
++        [ESC, b'P', b' '..=b'?', ..] | [ESC, b']', b'0'..=b'9', ..] | [ESC, b'_', b'G', ..] => {
++            match bytes {
++                [.., b'\x07'] | [.., ESC, b'\\'] => Reply::Done,
++                [.., ESC] => Reply::Open,
++                [.., ESC, _] => Reply::Cut(2),
++                [.., b'\0'..=b'\x1F' | b'\x7F'] => Reply::Cut(1),
++                _ => Reply::Open,
++            }
++        }
++        _ => Reply::No,
++    }
+ }
+ 
+ impl EventSource for UnixInternalEventSource {
+@@ -73,7 +123,11 @@
+         let timeout = PollTimeout::new(timeout);
+ 
+         loop {
+-            if let Err(e) = self.poll.poll(&mut self.events, timeout.leftover()) {
++            let left = match (timeout.leftover(), self.parser.wait()) {
++                (Some(left), Some(wait)) => Some(left.min(wait)),
++                (left, wait) => left.or(wait),
++            };
++            if let Err(e) = self.poll.poll(&mut self.events, left) {
+                 // Mio will throw an interrupted error in case of cursor position retrieval. We need to retry until it succeeds.
+                 // Previous versions of Mio (< 0.7) would automatically retry the poll call if it was interrupted (if EINTR was returned).
+                 // https://docs.rs/mio/0.7.0/mio/struct.Poll.html#notes
+@@ -85,14 +139,26 @@
+             };
+ 
+             if self.events.is_empty() {
+-                // No readiness events = timeout
+-                return Ok(None);
++                // No readiness events = timeout, that of the caller or of what waits in the parser
++                self.parser.settle();
++                if let Some(event) = self.parser.next() {
++                    return Ok(Some(event));
++                }
++                if timeout.elapsed() {
++                    return Ok(None);
++                }
++                continue;
+             }
+ 
+             for token in self.events.iter().map(|x| x.token()) {
+                 match token {
+                     TTY_TOKEN => {
+                         loop {
++                            // A read would wait for the next key when there is nothing left, as after a reply,
++                            // from which no event comes. Nobody could stop that wait
++                            if self.nothing_to_read() {
++                                break;
++                            }
+                             match self.tty_fd.read(&mut self.tty_buffer) {
+                                 Ok(read_count) => {
+                                     if read_count > 0 {
+@@ -168,6 +234,10 @@
+ struct Parser {
+     buffer: Vec<u8>,
+     internal_events: VecDeque<InternalEvent>,
++    /// When the last bytes were read.
++    read_at: Instant,
++    /// The start of a sequence whose rest did not come in time, and when that was decided.
++    given_up: Option<(Vec<u8>, Instant)>,
+ }
+ 
+ impl Default for Parser {
+@@ -190,32 +260,91 @@
+             // method implementation, all events are consumed before the next TTY_BUFFER
+             // is processed -> events pushed.
+             internal_events: VecDeque::with_capacity(128),
++            read_at: Instant::now(),
++            given_up: None,
+         }
+     }
+ }
+ 
+ impl Parser {
+     fn advance(&mut self, buffer: &[u8], more: bool) {
++        if let Some((start, at)) = self.given_up.take() {
++            // The rest came after all. Several bytes in one read are not typing
++            let whole = [start.as_slice(), buffer].concat();
++            let continues = reply(&whole[..whole.len().min(3)]) != Reply::No
++                || matches!(whole[..], [ESC, b'[', b'0'..=b'?', ..]);
++            if buffer.len() > 1 && at.elapsed() < REPLY_WAIT && continues {
++                self.buffer = start;
++            }
++        }
++        self.read_at = Instant::now();
+         for (idx, byte) in buffer.iter().enumerate() {
+-            let more = idx + 1 < buffer.len() || more;
+-
+-            self.buffer.push(*byte);
++            self.push(*byte, idx + 1 < buffer.len() || more);
++        }
++    }
+ 
+-            match parse_event(&self.buffer, more) {
+-                Ok(Some(ie)) => {
+-                    self.internal_events.push_back(ie);
+-                    self.buffer.clear();
+-                }
+-                Ok(None) => {
+-                    // Event can't be parsed, because we don't have enough bytes for
+-                    // the current sequence. Keep the buffer and process next bytes.
+-                }
+-                Err(_) => {
+-                    // Event can't be parsed (not enough parameters, parameter is not a number, ...).
+-                    // Clear the buffer and continue with another sequence.
+-                    self.buffer.clear();
++    fn push(&mut self, byte: u8, more: bool) {
++        let held = reply(&self.buffer) == Reply::Maybe;
++        self.buffer.push(byte);
++        match reply(&self.buffer) {
++            Reply::Maybe | Reply::Open => {}
++            Reply::Done => self.buffer.clear(),
++            Reply::Cut(count) => {
++                let rest = self.buffer.split_off(self.buffer.len() - count);
++                self.buffer.clear();
++                for byte in rest {
++                    self.push(byte, more);
+                 }
+             }
++            // The held bytes were a key, and this byte starts something new
++            Reply::No if held && (byte == ESC || self.buffer.len() > 2) => {
++                self.buffer.pop();
++                self.parse(false);
++                self.push(byte, more);
++            }
++            Reply::No => self.parse(more),
++        }
++    }
++
++    fn parse(&mut self, more: bool) {
++        match parse_event(&self.buffer, more) {
++            Ok(Some(ie)) => {
++                self.internal_events.push_back(ie);
++                self.buffer.clear();
++            }
++            Ok(None) => {
++                // Event can't be parsed, because we don't have enough bytes for
++                // the current sequence. Keep the buffer and process next bytes.
++            }
++            Err(_) => {
++                // Event can't be parsed (not enough parameters, parameter is not a number, ...).
++                // Clear the buffer and continue with another sequence.
++                self.buffer.clear();
++            }
++        }
++    }
++
++    /// How much longer the bytes read so far may wait for the rest. None when nothing waits.
++    fn wait(&self) -> Option<Duration> {
++        let limit = match reply(&self.buffer) {
++            Reply::Maybe => KEY_WAIT,
++            Reply::Open => REPLY_WAIT,
++            _ => return None,
++        };
++        Some(limit.saturating_sub(self.read_at.elapsed()))
++    }
++
++    /// Ends a wait that is over: what can be a key is one, and part of a reply is dropped.
++    fn settle(&mut self) {
++        if self.wait() != Some(Duration::ZERO) {
++            return;
++        }
++        let start = self.buffer[..self.buffer.len().min(3)].to_vec();
++        self.given_up = Some((start, Instant::now()));
++        if reply(&self.buffer) == Reply::Maybe {
++            self.parse(false);
++        } else {
++            self.buffer.clear();
+         }
+     }
+ }
+@@ -227,3 +356,227 @@
+         self.internal_events.pop_front()
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use crate::event::{KeyCode, KeyEvent, KeyModifiers};
++
++    const REPLIES: &[&[u8]] = &[
++        b"\x1BP>|libghostty\x1B\\",
++        b"\x1BP>|XTerm(388)\x07",
++        b"\x1BP!|00000000\x1B\\",
++        b"\x1BP1+r524742=38\x1B\\",
++        b"\x1BP1$r0m\x1B\\",
++        b"\x1B]11;rgb:1e1e/1e1e/2e2e\x1B\\",
++        b"\x1B]11;rgb:1e1e/1e1e/2e2e\x07",
++        b"\x1B]4;1;rgb:cdcd/0000/0000\x1B\\",
++        b"\x1B]52;c;aGVsbG8=\x07",
++        b"\x1B_Gi=31;OK\x1B\\",
++        b"\x1B[>1;10;0c",
++        b"\x1B[=1;2c",
++        b"\x1B[?2026;2$y",
++        b"\x1B[?997;1n",
++        b"\x1B[0n",
++        b"\x1B[4;900;1440t",
++        b"\x1B[8;40;120t",
++    ];
++
++    /// The keys that come out of what is read in these pieces, with the given silence after each piece.
++    fn keys(pieces: &[&[u8]], silence: Duration) -> Vec<KeyEvent> {
++        let mut parser = Parser::default();
++        for piece in pieces {
++            parser.advance(piece, false);
++            parser.read_at -= silence;
++            parser.settle();
++        }
++        parser.read_at -= REPLY_WAIT;
++        parser.settle();
++        assert_eq!(parser.wait(), None);
++        parser
++            .filter_map(|event| match event {
++                InternalEvent::Event(Event::Key(key)) => Some(key),
++                InternalEvent::Event(event) => panic!("{event:?}"),
++                _ => None,
++            })
++            .collect()
++    }
++
++    fn key(code: KeyCode, modifiers: KeyModifiers) -> KeyEvent {
++        KeyEvent::new(code, modifiers)
++    }
++
++    fn typed(text: &str) -> Vec<KeyEvent> {
++        text.chars().map(|c| KeyCode::Char(c).into()).collect()
++    }
++
++    #[test]
++    fn a_reply_is_never_keys() {
++        for whole in REPLIES {
++            assert_eq!(keys(&[whole], Duration::ZERO), [], "{whole:?}");
++            let bytes: Vec<&[u8]> = whole.chunks(1).collect();
++            assert_eq!(keys(&bytes, Duration::from_millis(40)), [], "{whole:?}");
++            for at in 1..whole.len() {
++                let (a, b) = whole.split_at(at);
++                assert_eq!(keys(&[a, b], Duration::from_millis(40)), [], "{a:?} {b:?}");
++            }
++        }
++    }
++
++    #[test]
++    fn a_reply_with_a_long_gap_leaves_no_text() {
++        for whole in REPLIES {
++            for silence in [
++                Duration::from_millis(60),
++                Duration::from_millis(1500),
++                Duration::from_secs(3),
++            ] {
++                for at in 1..whole.len() - 1 {
++                    let (a, b) = whole.split_at(at);
++                    let left = keys(&[a, b], silence);
++                    // Only what was a key by itself when the gap began
++                    let alone = if at == 1 || at == 2 && whole[1] != b'[' {
++                        1
++                    } else {
++                        0
++                    };
++                    assert_eq!(left.len(), alone, "{a:?} {b:?} {left:?}");
++                    assert!(
++                        left.iter()
++                            .all(|k| k.code == KeyCode::Esc
++                                || k.modifiers.contains(KeyModifiers::ALT))
++                    );
++                }
++            }
++        }
++    }
++
++    #[test]
++    fn typing_around_a_reply_stays() {
++        for whole in REPLIES {
++            let read = [b"ab".as_slice(), whole, b"cd"].concat();
++            assert_eq!(keys(&[&read], Duration::ZERO), typed("abcd"), "{whole:?}");
++            let read = [b"\x1B".as_slice(), whole, whole, b"x"].concat();
++            let mut expected = vec![KeyCode::Esc.into()];
++            expected.extend(typed("x"));
++            assert_eq!(keys(&[&read], Duration::ZERO), expected, "{whole:?}");
++        }
++    }
++
++    #[test]
++    fn keys_that_start_like_a_reply_are_keys() {
++        let alt = KeyModifiers::ALT;
++        let cases: &[(&[u8], Vec<KeyEvent>)] = &[
++            (b"\x1B", vec![KeyCode::Esc.into()]),
++            (
++                b"\x1BP",
++                vec![key(KeyCode::Char('P'), alt | KeyModifiers::SHIFT)],
++            ),
++            (b"\x1B]", vec![key(KeyCode::Char(']'), alt)]),
++            (b"\x1B_", vec![key(KeyCode::Char('_'), alt)]),
++            (b"\x1B\\", vec![key(KeyCode::Char('\\'), alt)]),
++            (b"\x1Bb", vec![key(KeyCode::Char('b'), alt)]),
++            (b"\x1B\r", vec![key(KeyCode::Enter, alt)]),
++            (
++                b"\x1C",
++                vec![key(KeyCode::Char('4'), KeyModifiers::CONTROL)],
++            ),
++            (b"\x1B[A", vec![KeyCode::Up.into()]),
++            (b"\x1BOA", vec![KeyCode::Up.into()]),
++            (
++                b"\x1B]x",
++                vec![key(KeyCode::Char(']'), alt), KeyCode::Char('x').into()],
++            ),
++            (
++                b"\x1BP\r",
++                vec![
++                    key(KeyCode::Char('P'), alt | KeyModifiers::SHIFT),
++                    KeyCode::Enter.into(),
++                ],
++            ),
++            (
++                b"\x1B]\x1B[B",
++                vec![key(KeyCode::Char(']'), alt), KeyCode::Down.into()],
++            ),
++            (b"\x1B\x1B[A", vec![KeyCode::Esc.into(), KeyCode::Up.into()]),
++        ];
++        for (read, expected) in cases {
++            assert_eq!(
++                &keys(&[read], Duration::from_millis(60)),
++                expected,
++                "{read:?}"
++            );
++        }
++        // One after the other
++        for silence in [
++            Duration::from_millis(60),
++            Duration::from_millis(300),
++            Duration::from_secs(5),
++        ] {
++            let mut expected = vec![
++                KeyCode::Esc.into(),
++                key(KeyCode::Char('P'), KeyModifiers::SHIFT),
++            ];
++            expected.extend(typed(">|x"));
++            assert_eq!(keys(&[b"\x1B", b"P", b">", b"|", b"x"], silence), expected);
++        }
++    }
++
++    #[test]
++    fn a_key_after_half_a_reply_works() {
++        let mut expected = vec![KeyCode::Enter.into()];
++        expected.extend(typed("hi"));
++        assert_eq!(
++            keys(&[b"\x1BP>|libgh", b"\r", b"h", b"i"], Duration::ZERO),
++            expected
++        );
++        assert_eq!(
++            keys(&[b"\x1BP>|libgh", b"\x1B[A"], Duration::ZERO),
++            [KeyCode::Up.into()]
++        );
++        assert_eq!(
++            keys(&[b"\x1BP>|libgh", b"h", b"i"], Duration::from_secs(3)),
++            typed("hi")
++        );
++    }
++
++    #[test]
++    fn reading_ends_in_time() {
++        use std::{io::Write, os::unix::net::UnixStream};
++        let (mut terminal, input) = UnixStream::pair().unwrap();
++        let fd = FileDesc::Owned(std::os::fd::OwnedFd::from(input));
++        let mut source = UnixInternalEventSource::from_file_descriptor(fd).unwrap();
++        let mut next = |sent: &[u8], wait| {
++            terminal.write_all(sent).unwrap();
++            let start = Instant::now();
++            let event = source.try_read(Some(Duration::from_millis(wait))).unwrap();
++            (event, start.elapsed())
++        };
++        let esc = InternalEvent::Event(Event::Key(KeyCode::Esc.into()));
++        for whole in REPLIES {
++            let (event, took) = next(whole, 5);
++            assert_eq!(event, None, "{whole:?}");
++            assert!(took < Duration::from_millis(500));
++        }
++        assert_eq!(next(b"\x1B", 0).0, None);
++        let (event, took) = next(b"", 1000);
++        assert_eq!(event, Some(esc.clone()));
++        assert!(took < Duration::from_millis(500));
++        assert_eq!(next(b"\x1B", 5).0, None);
++        assert_eq!(next(b"P>|name\x1B\\", 100).0, None);
++        assert_eq!(next(b"\x1B", 1000).0, Some(esc));
++    }
++
++    #[test]
++    fn a_paste_with_replies_in_it_stays_whole() {
++        let mut parser = Parser::default();
++        parser.advance(b"\x1B[200~a\x1BP>|x\x1B\\b\x1B[201~", false);
++        assert_eq!(
++            parser.next(),
++            Some(InternalEvent::Event(Event::Paste(
++                "a\x1BP>|x\x1B\\b".into()
++            )))
++        );
++        assert_eq!(parser.next(), None);
++    }
++}
+--- a/src/event/sys/unix/parse.rs
++++ b/src/event/sys/unix/parse.rs
+@@ -180,6 +180,13 @@
+         b'?' => match buffer[buffer.len() - 1] {
+             b'u' => return parse_csi_keyboard_enhancement_flags(buffer),
+             b'c' => return parse_csi_primary_device_attributes(buffer),
++            // The answer to a question that was not ours, such as whether a mode is on
++            b'@'..=b'~' => return Err(could_not_parse_event_error()),
++            _ => None,
++        },
++        // The same, such as the version of the terminal. All of it goes, not only its start
++        b'>' | b'=' => match buffer[buffer.len() - 1] {
++            b'@'..=b'~' => return Err(could_not_parse_event_error()),
+             _ => None,
+         },
+         b'0'..=b'9' => {

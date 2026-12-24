@@ -64,6 +64,12 @@ export const make = (bus: Bus.Interface, sessionID: SessionSchema.ID) =>
     }) =>
       Effect.gen(function* () {
         const scheduled = yield* Clock.currentTimeMillis
+        yield* Effect.logWarning("retrying the model step", {
+          sessionID,
+          attempt: input.decision.attempt,
+          seconds: Math.round(input.decision.delay / 1000),
+          because: input.error.message,
+        })
         yield* bus.publish(SessionEvent.RetryScheduled, {
           sessionID,
           assistantMessageID: input.assistantMessageID,

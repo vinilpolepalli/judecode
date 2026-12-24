@@ -1,4 +1,5 @@
 import type { OpenCodeClient } from "@opencode/client/effect"
+import type { Model } from "@opencode/schema/model"
 import { Project } from "@opencode/schema/project"
 import { AbsolutePath } from "@opencode/schema/schema"
 import { Session } from "@opencode/schema/session"
@@ -36,7 +37,7 @@ import type {
 } from "@agentclientprotocol/sdk"
 import { OPENCODE_VERSION } from "../version"
 import { ACPCapabilities, type Capabilities } from "./capabilities"
-import type { ACPCatalog } from "./catalog"
+import type { ACPCatalog, Catalog } from "./catalog"
 import { ACPChild } from "./child"
 import { ACPClient } from "./client"
 import { configOptions, resolveChange } from "./config-option"
@@ -48,6 +49,11 @@ import type { ACPSessions, Attached, SupportedMcpServer } from "./sessions"
 import type { ACPTurn } from "./turn"
 
 const AuthMethodID = "opencode-login"
+
+export type Options = {
+  /** The model a new session starts with, for a client that remembers the last one. */
+  readonly initialModel?: (catalog: Catalog, cwd: string) => Effect.Effect<Model.Ref | undefined>
+}
 
 export interface Interface {
   readonly initialize: (input: InitializeRequest) => Effect.Effect<InitializeResponse>
@@ -75,6 +81,7 @@ export function make(input: {
   readonly sessions: ACPSessions.Interface
   readonly capabilities: Ref.Ref<Capabilities>
   readonly turn: ACPTurn.Interface
+  readonly options: Options
 }): Interface {
   const currentOptions = Effect.fnUntraced(function* (attached: Attached) {
     return configOptions(yield* input.catalog.get(attached.cwd), yield* Ref.get(attached.selection))
@@ -163,9 +170,14 @@ export function make(input: {
       const directories = yield* ACPDirectories.parse(params.cwd, params.additionalDirectories)
       const mcpServers = yield* supportedMcpServers(params.mcpServers)
       // Load first so a catalog failure leaves no session.
-      yield* input.catalog.get(params.cwd)
+      const catalog = yield* input.catalog.get(params.cwd)
+      const model = yield* input.options.initialModel?.(catalog, params.cwd) ?? Effect.succeed(undefined)
       const created = yield* input.client.session
-        .create({ location: { directory: AbsolutePath.make(params.cwd) }, ...ACPDirectories.grant(directories) })
+        .create({
+          location: { directory: AbsolutePath.make(params.cwd) },
+          ...(model ? { model } : {}),
+          ...ACPDirectories.grant(directories),
+        })
         .pipe(Effect.catch(ACPClient.classify))
       const attachment = yield* input.sessions.attach(created, params.cwd, mcpServers)
       unprompted.add(attachment.attached.id)

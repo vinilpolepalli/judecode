@@ -471,6 +471,7 @@ export const layer = Layer.effect(
                     .pipe(Effect.map((event) => event.frame)),
               },
               model.chunkTimeout,
+              model.answerTimeout,
             )
           : undefined
 
