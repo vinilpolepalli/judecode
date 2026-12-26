@@ -477,6 +477,9 @@ export async function start() {
     fs.writeFileSync(plistPath(), plist())
     const uid = process.getuid?.() ?? 0
     Bun.spawnSync(["launchctl", "bootout", `gui/${uid}/${LABEL}`], { stdout: "ignore", stderr: "ignore" })
+    // bootout returns before launchd has let go of an agent that was running, and bootstrap fails until then.
+    const held = () => Bun.spawnSync(["launchctl", "print", `gui/${uid}/${LABEL}`], { stdout: "ignore", stderr: "ignore" }).exitCode === 0
+    for (const until = Date.now() + 20_000; held() && Date.now() < until; ) await Bun.sleep(50)
     const r = Bun.spawnSync(["launchctl", "bootstrap", `gui/${uid}`, plistPath()], { stdout: "pipe", stderr: "pipe" })
     if (r.exitCode !== 0) throw new Error(`launchctl bootstrap failed: ${r.stderr.toString().trim()}`)
     return { mode: m, plist: plistPath() }

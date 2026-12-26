@@ -123,6 +123,7 @@ import { JudeDecisionsPlugin } from "./jude-decisions.js"
 import { PlanPlugin } from "./plan.js"
 import { GoalPlugin } from "./goal.js"
 import { LastCheckPlugin } from "./last-check.js"
+import { LookPlugin } from "./look.js"
 import { ModelsDevPlugin } from "./models-dev.js"
 import { McpCodeModeDefaultsPlugin } from "./mcp-codemode-defaults.js"
 import { ProviderPlugins } from "./provider.js"
@@ -297,6 +298,7 @@ const pre = [
   ...OptimizePlugin.Plugins,
   VerbosityPlugin.Plugin,
   IdentityPlugin.Plugin,
+  LookPlugin.Plugin,
   LastCheckPlugin.Plugin,
   EditTool.Plugin,
   GlobTool.Plugin,

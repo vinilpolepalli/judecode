@@ -83,12 +83,32 @@ less than half, but fast mode solved 6.3 points fewer tasks. That cost is from a
 **`direct`** is for building something new from one request, such as a game or a web page. It is a setting of Claude Sonnet 5.5 and of no
 other model. The model starts to work without thinking first, and when it has built something with a screen, it is sent back once to use it
 from start to end with the keys alone. Building three 3D games, it [cost 62% less than Claude Code and took 70% less time, and passed 119 of
-126 checks against 125](#results). We measured that on Amazon Bedrock only.
+126 checks against 125](#results). We measured that on Amazon Bedrock only, before judecode planned the look of what it builds.
 
 - For one task: `judecode run --model amazon-bedrock/global.anthropic.claude-sonnet-5-5#direct "..."`. With an Anthropic API key the model is
   `anthropic/claude-sonnet-5-5#direct`.
 - In the new terminal UI: `/effort direct`. In the classic UI: `/variants`, then `direct`. Both remember it: new sessions with Sonnet 5.5 start in
   `direct` until you pick another effort. "Default" in the same lists is normal mode.
+
+**Pages, games and app screens.** When you ask for something people look at, judecode plans the look before it writes: the palette, the light,
+the lettering and what you see first. You can read the plan in a comment at the top of the first file. This adds about 700 words to the prompt,
+with every model. We tried it with Claude Sonnet 5.5 and GPT-6.2 Sol. Fast mode is the cheaper choice for pages:
+
+| Claude Sonnet 5.5 on Amazon Bedrock | Without the plan | With it |
+| --- | --- | --- |
+| A page for a bakery, normal mode | $0.18, 87 s | $0.25, 127 s |
+| The same page, fast mode | $0.07, 35 s | $0.08, 41 s |
+| Three app screens together, normal mode | $1.21, 603 s | $1.38, 688 s |
+| The same three, fast mode | $0.41, 191 s | $0.41, 193 s |
+
+*One to three builds each, so this is not a benchmark. The wording changed a little after these builds.*
+
+- It goes by the words of your request, in English. "Build a settings page" and "Build a todo web app" count, and so does asking to redesign a page.
+  "Build a todo app" counts only in an empty folder. "Build a CLI todo app" and "Build a todo app for Android" do not count.
+- In a folder that already has code it is rarely used for a new screen. "Build a settings page" works there, "Add a settings page" does not.
+- Bug fixes are sent as before, and so is almost all other work on code you already have.
+- Tables can still come out with a cut heading or label.
+- `JUDE_LOOK=off` turns it off. If you use the classic UI, run `judecode service restart` after setting it.
 
 For bug fixes and other work in code you already have, use normal or fast mode. We tried an earlier version of `direct` on 60 small bug
 fixes: it cost more and took longer than fast mode and solved about as many. The version in this release has not been measured on bug fixes.
@@ -231,11 +251,12 @@ forgets more.
 | `judecode config decisions off` | no trained decision model acts, even one that passed its test |
 | `"warming": false` in the config file | no keep-alive requests |
 | `JUDE_SLIM=off` | OpenCode's longer prompt and tools in place of the short ones |
+| `JUDE_LOOK=off` | no [plan for the look](#start) of a page, a game or an app screen |
 | `judecode config fast on` | [fast mode](#start) for new sessions |
 | `JUDE_CC_HOOKS=off` | the Claude Code add-on logs nothing |
 
 Two OpenCode features that contact OpenCode's servers are off in this fork: the update check and the refresh of the model
-catalog, which comes with the program instead. The one in 0.2.0-alpha.5 is from 24 December 2026.
+catalog, which comes with the program instead. The one in 0.2.0-alpha.6 is from 24 December 2026.
 `OPENCODE_DISABLE_MODELS_FETCH=0` turns the refresh on.
 
 ## Results
@@ -246,8 +267,9 @@ claims held. On 23 December we ran jcode, Goose, Crush and Grok Build on the sam
 
 **These results were measured on build bf13a4666a.** Release 0.2.0-alpha.1 differs from it only by an unused
 package that was taken out and an added licence file. Release 0.2.0-alpha.2 has a new terminal UI, a new setup and fixes, 0.2.0-alpha.3
-has changes in the engine, 0.2.0-alpha.4 has `direct`, and 0.2.0-alpha.5 has a newer model list and more changes in the engine. We did
-not repeat the tests with them. In the cases we compared, a task's first requests to Claude in fast and normal mode are the same.
+has changes in the engine, 0.2.0-alpha.4 has `direct`, 0.2.0-alpha.5 has a newer model list and more changes in the engine, and
+0.2.0-alpha.6 plans the look of pages, games and app screens. We did not repeat the tests with them. In the cases we compared, a
+task's first requests to Claude in fast and normal mode are the same.
 The test on GPT-6.3 Astra further down is a separate one, on 0.2.0-alpha.5.
 
 | Agent | Solved | Cost per task | Cost against Claude Code, on Bedrock | Time per task | Typical time against Claude Code |
@@ -346,11 +368,12 @@ fast mode about 1.5 times. We have not measured it.
 took 0.62 of Claude Code's time and 0.49 of its cost on the same model on Bedrock, but passed fewer checks: 157 of 177, against
 173. Codex took 0.76 of fast mode's time, cost less and passed 162. Normal mode was the slowest and the most
 expensive: 1.64 times what Claude Code cost there. Three runs per request are a demo, not a benchmark.
-[Every run](benchmarks/demos) is in this repository.
+[Every run](benchmarks/demos) is in this repository. They are from before judecode planned the look of a page, which
+[costs more in normal mode](#start), and we did not repeat them.
 
 **Building 3D browser games from one prompt, with `direct`.** On 24 December [`direct`](#start) and Claude Code got the same three published
 prompts, three runs each, both on Claude Sonnet 5.5 and Amazon Bedrock. judecode cost 62% less and took 70% less time, and passed 119 of
-126 checks against Claude Code's 125.
+126 checks against Claude Code's 125. Since 0.2.0-alpha.6 judecode plans the look of a game first, and we did not repeat these runs.
 
 | judecode against Claude Code | Cost | Time | Cheaper by | Less time by | Checks passed |
 | --- | --- | --- | --- | --- | --- |

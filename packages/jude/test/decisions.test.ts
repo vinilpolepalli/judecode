@@ -532,6 +532,34 @@ process.exit(3)
     expect(typeof c.ok).toBe("boolean")
     expect(c.load).toBeGreaterThanOrEqual(0)
   })
+
+  test("starting it again waits until launchd has let go of the running one", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "jude-launchd-"))
+    // Like launchd: after bootout the agent is still there for a moment, and bootstrap fails while it is.
+    fs.writeFileSync(
+      path.join(dir, "launchctl"),
+      `#!/bin/sh
+cd "${dir}"
+case "$1" in
+  bootout) echo xxx > leaving ;;
+  bootstrap) if [ -s leaving ]; then echo "Bootstrap failed: 5: Input/output error" >&2; exit 5; fi; echo "$3" >> started ;;
+  print) case "$2" in */com.judecode.daemon) [ -s leaving ] || exit 113; left=$(cat leaving); printf %s "\${left%x}" > leaving ;; esac ;;
+esac
+`,
+      { mode: 0o755 },
+    )
+    // In a process of its own, because a running one keeps its home folder and the programs it finds.
+    const child = Bun.spawn(
+      [process.execPath, "-e", `console.log(JSON.stringify(await (await import(${JSON.stringify(path.join(import.meta.dir, "../src/decisions/daemon.ts"))})).start()))`],
+      { env: { PATH: `${dir}:${process.env.PATH}`, HOME: dir, JUDE_CODE_HOME: path.join(dir, ".jude-code"), JUDE_DAEMON_MODE: "launchd" }, stdout: "pipe", stderr: "pipe" },
+    )
+    const [out, err] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()])
+    expect(err).toBe("")
+    const plist = path.join(dir, "Library", "LaunchAgents", `${Daemon.LABEL}.plist`)
+    expect(JSON.parse(out)).toEqual({ mode: "launchd", plist })
+    expect(fs.readFileSync(path.join(dir, "started"), "utf8")).toBe(`${plist}\n`)
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
 })
 
 test("call rows of routed steps are tagged", () => {
