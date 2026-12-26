@@ -38,6 +38,8 @@ Every cost and time difference in this table is outside chance (95%).
 **These costs hold for Amazon Bedrock, where every tool ran.** On Anthropic's own API Claude Code costs less, so the savings against
 it are smaller there: see [OPUS56.md](OPUS56.md).
 
+**They are also from an empty prompt cache.** [COLD-CACHE.md](COLD-CACHE.md) calculates a warm one, but not for the four new tools.
+
 ## The four new tools, with 95% intervals
 
 A ratio below 1 means cheaper or faster than the tool in the heading.

@@ -18,6 +18,8 @@ gives us no permission to pass it on, and by an added licence file, THIRD_PARTY_
 
 No decision type was on. Every saving here is plain engineering or, in fast mode, partly the effort setting.
 
+**Every cost here is from an empty prompt cache.** [COLD-CACHE.md](COLD-CACHE.md) calculates what a warm one would change.
+
 ## SWE-bench: each claim, part by part
 
 A ratio below 1 means that judecode is cheaper or faster. Intervals are 95%.

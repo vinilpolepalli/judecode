@@ -2,14 +2,15 @@
 
 **Calculated on 26 December 2026 from the raw runs of 22 and 26 December, not measured.** No model was called for it.
 
-Every run of the bug-fix tests on Amazon Bedrock started with an empty prompt cache, like the first session of the day
+Every run of these tests on Amazon Bedrock started with an empty prompt cache, like the first session of the day
 ([PLAN.md](PLAN.md) says how). This page works out the other end: every tool's session starts within minutes of its last one and
 reads its whole fixed prompt from Bedrock's cache, where in our runs it had to store it first.
 
 ## Verdict
 
 **Jude Code's lead shrinks against every tool with a long prompt. Fast mode stays clearly cheaper than Claude Code, Codex and
-OpenCode. Normal mode stays cheaper than Claude Code and OpenCode, but no longer than Codex.**
+OpenCode. Normal mode stays cheaper than Claude Code and OpenCode, but no longer than Codex.** That is on the 150 short bug fixes.
+On the 41 longer tasks, where Jude Code was not cheaper than Codex, [Codex's lead grows](#on-the-41-longer-tasks).
 
 Cost of Jude Code divided by the cost of the other tool, with 95% intervals. Below 1, Jude Code is cheaper.
 
@@ -30,6 +31,23 @@ Cost of Jude Code divided by the cost of the other tool, with 95% intervals. Bel
 | [GPT-6.3 Astra](ASTRA.md), Jude Code at low effort over | Cold cache, measured | Warm cache, calculated | In words |
 |---|---|---|---|
 | Codex | 0.49 [0.47, 0.51] | 0.75 [0.70, 0.79] | 25% cheaper instead of 51% |
+
+### On the 41 longer tasks
+
+**With a warm cache, normal mode would cost about 2.5 times as much as Codex, and fast mode about 1.5 times.** Calculated in the same
+way from the Terminal-Bench runs of 22 December, one per task, and not measured either.
+
+| Jude Code on longer tasks | Cold cache, measured | Warm cache, calculated | In words |
+|---|---|---|---|
+| **Fast** over Codex | 1.09 [0.69, 1.63] | 1.47 [0.86, 2.35] | 47% dearer instead of 9%, neither outside chance |
+| **Fast** over Claude Code | 0.62 [0.48, 0.78] | 0.76 [0.59, 0.96] | 24% cheaper instead of 38% |
+| **Fast** over OpenCode | 0.58 [0.46, 0.68] | 0.63 [0.50, 0.74] | 37% cheaper instead of 42% |
+| **Normal** over Codex | 1.81 [1.15, 2.62] | 2.53 [1.52, 3.88] | **153% dearer** instead of 81% |
+| **Normal** over Claude Code | 1.04 [0.76, 1.32] | 1.30 [0.95, 1.71] | no clear difference, as before |
+| **Normal** over OpenCode | 0.96 [0.76, 1.19] | 1.07 [0.85, 1.37] | no clear difference, as before |
+
+The fixed prompts came out up to 4% smaller in these runs than in the table below. They were the same in every task, apart from the
+working folder in one task and, for Codex, the time zone in four.
 
 **Not to be mixed up with the 39% and 15% that the [README](../README.md#results) estimates for Anthropic's own API.** There only
 Claude Code's prompt was taken as warm, because Anthropic shares that cache between all users. Here every tool's prompt is warm.
@@ -56,9 +74,9 @@ Claude Code's prompt was taken as warm, because Anthropic shares that cache betw
 | Jude Code at low effort, GPT-6.3 Astra | 2,858 | $0.0735 | $0.0460 |
 | Codex, GPT-6.3 Astra | 9,122 | $0.1493 | $0.0617 |
 
-**What it read:** 300 runs of each tool on the 150 tasks of 22 December, and 40 of each on GPT-6.3 Astra. From each run it took the
-first request the tool sent, the token counts that Bedrock returned, and the cost. The raw requests are not in this repository, so
-the script is not here either.
+**What it read:** 300 runs of each tool on the 150 tasks of 22 December, 41 of each on the longer tasks, and 40 of each on GPT-6.3
+Astra. From each run it took the first request the tool sent, the token counts that Bedrock returned, and the cost. The raw
+requests are not in this repository, so the script is not here either.
 
 **You can redo the last step from the files that are here.** Take a tool's fixed prompt from the table, times $2.40 per million
 tokens ($9.60 on GPT-6.3 Astra), off the cost of each of its runs in [runs.csv](runs.csv) and [runs-astra.csv](runs-astra.csv), and
@@ -79,7 +97,6 @@ divide the averages.
   prompt anyway. For Bedrock we don't know. If it could not, its cost would stay at $0.071 and Jude Code's lead would grow, not
   shrink.
 - **The cache is short.** All Claude tools here stored for five minutes. OpenAI models on Bedrock keep it for 30 minutes.
-- **Only the tools and tasks above are covered.** jcode, Goose, Crush and Grok Build, the longer tasks, the web pages and the games
-  are not.
+- **Only the tools and tasks above are covered.** jcode, Goose, Crush and Grok Build, the web pages and the games are not.
 - **The intervals cover the choice of tasks**, not whether the assumption holds.
 - **Time** could change with a warm cache too. It was not calculated. Solves should not change.
